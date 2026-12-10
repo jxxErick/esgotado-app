@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
@@ -22,6 +23,8 @@ import org.springframework.security.web.SecurityFilterChain;
 /** Stateless resource server: Keycloak signs the token, this service checks it again (docs/02-design.md §9). */
 @Configuration
 public class SecurityConfig {
+
+    private static final String ORGANIZER = "organizer";
 
     private static final String UNAUTHENTICATED = """
             {"type":"urn:soldout:problem:unauthenticated","title":"Não autenticado","status":401,\
@@ -39,6 +42,13 @@ public class SecurityConfig {
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(requests -> requests.requestMatchers("/actuator/health/**", "/actuator/info")
                         .permitAll()
+                        // before the public GET below, which would also match /events/mine
+                        .requestMatchers(HttpMethod.GET, "/events/mine")
+                        .hasRole(ORGANIZER)
+                        .requestMatchers(HttpMethod.GET, "/events", "/events/{eventId}")
+                        .permitAll()
+                        .requestMatchers("/venues", "/venues/**", "/events", "/events/**")
+                        .hasRole(ORGANIZER)
                         .anyRequest()
                         .authenticated())
                 .oauth2ResourceServer(server -> server.jwt(jwt -> jwt.jwtAuthenticationConverter(realmRolesConverter()))

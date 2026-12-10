@@ -6,6 +6,7 @@ import java.util.Locale;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -62,6 +63,16 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     @ExceptionHandler(ForbiddenException.class)
     ProblemDetail forbidden(ForbiddenException exception) {
         return problem(HttpStatus.FORBIDDEN, typeOf(exception), "Acesso negado", exception.getMessage());
+    }
+
+    /** Two requests changed the same event at once; the one that lost reloads and tries again. */
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    ProblemDetail concurrentChange(OptimisticLockingFailureException exception) {
+        return problem(
+                HttpStatus.CONFLICT,
+                "concurrent-change",
+                "Conflito",
+                "Outra alteração chegou ao mesmo tempo. Recarregue e tente de novo.");
     }
 
     @ExceptionHandler(Exception.class)
