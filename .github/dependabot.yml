@@ -1,0 +1,50 @@
+version: 2
+updates:
+  - package-ecosystem: maven
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      spring:
+        patterns: ["org.springframework.boot:*", "org.springframework.cloud:*"]
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule:
+      interval: weekly
+    groups:
+      angular:
+        patterns: ["@angular/*", "@angular-devkit/*"]
+    ignore:
+      # Angular pins its TypeScript range; majors come with the Angular upgrade
+      - dependency-name: typescript
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker
+    directories:
+      - /services/catalog-service
+      - /services/booking-service
+      - /services/payment-service
+      - /psp-simulator
+      - /gateway
+      - /frontend
+    schedule:
+      interval: weekly
+    groups:
+      java-images:
+        patterns: ["maven", "eclipse-temurin"]
+    ignore:
+      # the build tag floats on Maven 3.9 + JDK 25 and a version rule misses its JDK part: it moves by hand
+      - dependency-name: maven
+      - dependency-name: eclipse-temurin
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+    ignore:
+      # a Postgres major needs a dump and restore of the volume
+      - dependency-name: postgres
+        update-types: ["version-update:semver-major"]
