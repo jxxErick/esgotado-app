@@ -1,0 +1,14 @@
+# The Java images build from the repository root: send only the poms and the sources
+**/target/
+**/node_modules/
+frontend/
+docs/
+infra/
+load-tests/
+.git/
+.github/
+.idea/
+.vscode/
+*.iml
+.env
+.env.*

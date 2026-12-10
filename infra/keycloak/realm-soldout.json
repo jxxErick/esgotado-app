@@ -1,0 +1,94 @@
+{
+  "realm": "soldout",
+  "displayName": "Esgotado",
+  "enabled": true,
+  "sslRequired": "none",
+  "registrationAllowed": true,
+  "registrationEmailAsUsername": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": false,
+  "rememberMe": true,
+  "bruteForceProtected": true,
+  "internationalizationEnabled": true,
+  "supportedLocales": ["pt-BR"],
+  "defaultLocale": "pt-BR",
+  "accessTokenLifespan": 900,
+  "roles": {
+    "realm": [
+      { "name": "customer", "description": "Compra ingressos" },
+      { "name": "organizer", "description": "Cria locais e eventos e publica as vendas" },
+      { "name": "gate", "description": "Confere ingressos na portaria" },
+      { "name": "admin", "description": "Liga e desliga o modo caos do banco" },
+      {
+        "name": "default-roles-soldout",
+        "description": "Quem cria a conta já pode comprar",
+        "composite": true,
+        "composites": { "realm": ["customer"] }
+      }
+    ]
+  },
+  "defaultRole": { "name": "default-roles-soldout" },
+  "clients": [
+    {
+      "clientId": "soldout-web",
+      "name": "Esgotado (site)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": ["${SITE_URL}/*", "http://localhost:4200/*"],
+      "webOrigins": ["+"],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "${SITE_URL}/*##http://localhost:4200/*"
+      }
+    },
+    {
+      "clientId": "soldout-cli",
+      "name": "Esgotado (scripts e k6)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": true,
+      "serviceAccountsEnabled": false
+    }
+  ],
+  "users": [
+    {
+      "username": "cliente",
+      "email": "cliente@example.com",
+      "firstName": "Clara",
+      "lastName": "Cliente",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "${DEMO_PASSWORD}", "temporary": false }],
+      "realmRoles": ["default-roles-soldout"]
+    },
+    {
+      "username": "organizador",
+      "email": "organizador@example.com",
+      "firstName": "Otávio",
+      "lastName": "Organizador",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "${DEMO_PASSWORD}", "temporary": false }],
+      "realmRoles": ["default-roles-soldout", "organizer", "admin"]
+    },
+    {
+      "username": "portaria",
+      "email": "portaria@example.com",
+      "firstName": "Paula",
+      "lastName": "Portaria",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [{ "type": "password", "value": "${DEMO_PASSWORD}", "temporary": false }],
+      "realmRoles": ["default-roles-soldout", "gate"]
+    }
+  ]
+}

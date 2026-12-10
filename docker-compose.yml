@@ -1,0 +1,219 @@
+# Esgotado: cp .env.example .env && docker compose up -d --build, then http://localhost:8040
+name: esgotado
+
+x-java-app: &java-app
+  restart: unless-stopped
+  mem_limit: 512m
+
+x-jwt: &jwt
+  # Tokens carry the public issuer; the keys come over the internal network
+  JWT_ISSUER: http://localhost:${PORT:-8040}/auth/realms/soldout
+  JWT_JWK_SET_URI: http://keycloak:8080/auth/realms/soldout/protocol/openid-connect/certs
+
+x-booking: &booking
+  <<: *java-app
+  image: esgotado/booking-service
+  build:
+    context: .
+    dockerfile: services/booking-service/Dockerfile
+  depends_on:
+    postgres:
+      condition: service_healthy
+    kafka:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+  environment:
+    <<: *jwt
+    DB_URL: jdbc:postgresql://postgres:5432/booking_db
+    DB_USER: booking
+    DB_PASSWORD: ${BOOKING_DB_PASSWORD}
+    KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    REDIS_HOST: redis
+    REDIS_PASSWORD: ${REDIS_PASSWORD}
+    TZ: America/Sao_Paulo
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?copy .env.example to .env}
+      CATALOG_DB_PASSWORD: ${CATALOG_DB_PASSWORD:?copy .env.example to .env}
+      BOOKING_DB_PASSWORD: ${BOOKING_DB_PASSWORD:?copy .env.example to .env}
+      PAYMENT_DB_PASSWORD: ${PAYMENT_DB_PASSWORD:?copy .env.example to .env}
+      KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?copy .env.example to .env}
+      TZ: America/Sao_Paulo
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # over TCP: during the first start the init scripts run on a socket-only server
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    image: redis:8.8-alpine
+    restart: unless-stopped
+    # Holds and the waiting room are short-lived: no disk
+    command: ["redis-server", "--save", "", "--appendonly", "no", "--requirepass", "${REDIS_PASSWORD:?copy .env.example to .env}"]
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  kafka:
+    image: apache/kafka:4.4.0
+    restart: unless-stopped
+    environment:
+      CLUSTER_ID: 4L6g3nShT-eMCtK--X86sw
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      # The services create their topics (docs/02-design.md §13)
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_NUM_PARTITIONS: 3
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx512m
+    volumes:
+      - kafkadata:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 15s
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.2
+    restart: unless-stopped
+    command: ["start-dev", "--import-realm"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak_db
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?copy .env.example to .env}
+      KC_HTTP_RELATIVE_PATH: /auth
+      # One issuer for everyone; services reach the keys by the internal name
+      KC_HOSTNAME: http://localhost:${PORT:-8040}/auth
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_HEALTH_ENABLED: "true"
+      # Read by infra/keycloak/realm-soldout.json on the first import
+      SITE_URL: http://localhost:${PORT:-8040}
+      DEMO_PASSWORD: ${DEMO_PASSWORD:?copy .env.example to .env}
+    volumes:
+      - ./infra/keycloak:/opt/keycloak/data/import:ro
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/9000 && printf 'GET /auth/health/ready HTTP/1.1\\r\\nHost: localhost\\r\\nConnection: close\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+
+  catalog-service:
+    <<: *java-app
+    build:
+      context: .
+      dockerfile: services/catalog-service/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    environment:
+      <<: *jwt
+      DB_URL: jdbc:postgresql://postgres:5432/catalog_db
+      DB_USER: catalog
+      DB_PASSWORD: ${CATALOG_DB_PASSWORD}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      TZ: America/Sao_Paulo
+
+  # Two instances on purpose: every lock has to hold between processes (RNF05)
+  booking-service-1:
+    <<: *booking
+
+  booking-service-2:
+    <<: *booking
+
+  payment-service:
+    <<: *java-app
+    build:
+      context: .
+      dockerfile: services/payment-service/Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    environment:
+      <<: *jwt
+      DB_URL: jdbc:postgresql://postgres:5432/payment_db
+      DB_USER: payment
+      DB_PASSWORD: ${PAYMENT_DB_PASSWORD}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      TZ: America/Sao_Paulo
+
+  psp-simulator:
+    <<: *java-app
+    build:
+      context: .
+      dockerfile: psp-simulator/Dockerfile
+    environment:
+      TZ: America/Sao_Paulo
+
+  gateway:
+    <<: *java-app
+    build:
+      context: .
+      dockerfile: gateway/Dockerfile
+    depends_on:
+      catalog-service:
+        condition: service_healthy
+      booking-service-1:
+        condition: service_healthy
+      booking-service-2:
+        condition: service_healthy
+      payment-service:
+        condition: service_healthy
+      psp-simulator:
+        condition: service_healthy
+    environment:
+      CATALOG_URI: http://catalog-service:8081
+      BOOKING_1_URI: http://booking-service-1:8082
+      BOOKING_2_URI: http://booking-service-2:8082
+      PAYMENT_URI: http://payment-service:8083
+      PSP_URI: http://psp-simulator:8084
+      TZ: America/Sao_Paulo
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    depends_on:
+      gateway:
+        condition: service_healthy
+      keycloak:
+        condition: service_healthy
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:${PORT:-8040}:80"
+
+volumes:
+  pgdata:
+  kafkadata:
