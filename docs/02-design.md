@@ -274,8 +274,10 @@ Pelo gateway, tudo fica em `/api/<serviço>/…`; dentro do serviço a rota não
 |---|---|---|
 | `/api/catalog/**` | `catalog-service` | GET público |
 | `/api/booking/**` | `lb://booking-service` (2 instâncias) | Rate limit em `POST /holds` e na fila: 5/s por usuário, rajada de 10 (Redis) |
-| `/api/payments/**` | `payment-service` | `/api/payments/webhooks/**` bloqueado |
-| `/api/psp/charges/**`, `/api/psp/chaos` | `psp-simulator` | `cancel` e `refunds` bloqueados; caos só `admin` |
+| `GET /api/payments/orders/{orderId}` | `payment-service` | Só essa rota: o webhook fica na rede interna |
+| `GET /api/psp/charges/{id}`, `POST /api/psp/charges/{id}/pay`, `GET`/`PUT /api/psp/chaos` | `psp-simulator` | Lista fechada: criar, cancelar e estornar cobrança só pela rede interna; caos só `admin` |
+
+Pagamento e banco são **lista fechada** (só o que está na tabela passa); catálogo e booking passam inteiros, porque cada serviço confere os próprios papéis.
 
 SSE passa direto (sem buffer no gateway nem no nginx).
 

@@ -11,15 +11,15 @@
 ## Marco 0 — Fundação
 *Pronto quando:* `mvn verify` passa com as regras de arquitetura nos 5 apps, `docker compose up -d --build` sobe tudo, `http://localhost:8040` abre o site vazio e o CI fica verde.
 
-- [ ] **T0.1** Repo **público** `esgotado-app` com a branch `develop` como padrão, `.gitignore`, `.gitattributes`, `.editorconfig`, `.env.example` e README inicial
-- [ ] **T0.2** Maven multi-módulo: `pom.xml` pai (Spring Boot 4.2.0, Spring Cloud 2026.0.0, Java 21), Maven Wrapper, Spotless e JaCoCo
-- [ ] **T0.3** `architecture-rules`: as regras do [04 §2](04-code-standards.md#2-regras-que-o-build-confere) em ArchUnit, com testes das próprias regras usando classes de exemplo certas e erradas **(RNF08)**
-- [ ] **T0.4** Esqueleto dos 5 apps (`gateway`, `catalog-service`, `booking-service`, `payment-service`, `psp-simulator`): só pastas de camada, health, `ApiExceptionHandler` com Problem Details em pt-BR, `ArchitectureTest` e teste de contexto
-- [ ] **T0.5** Infra no compose: Postgres 17 (um banco e um usuário por serviço + Keycloak), Redis, Kafka (KRaft) e Keycloak com o realm `soldout`, os papéis e os usuários de demonstração **(RNF09, RF29 parte)**
-- [ ] **T0.6** Segurança base nos serviços: resource server JWT (chaves pela rede interna, emissor público), papéis do `realm_access`, testes com JWT falso **(RNF07 parte)**
-- [ ] **T0.7** Um `Dockerfile` por app, gateway com as rotas, nginx do front com `/api` e `/auth` **(RNF11 parte)**
-- [ ] **T0.8** Front Angular 22 vazio: shell com topo e página inicial, build no Docker
-- [ ] **T0.9** CI no GitHub Actions (`mvn -B verify` + build do front) e Dependabot **(RNF10)**
+- [x] **T0.1** Repo **público** `esgotado-app` com a branch `develop` como padrão, `.gitignore`, `.gitattributes`, `.editorconfig`, `.env.example` e README inicial
+- [x] **T0.2** Maven multi-módulo: `pom.xml` pai (Spring Boot 4.2.0, Spring Cloud 2026.0.0, Java 21), Maven Wrapper, Spotless e JaCoCo
+- [x] **T0.3** `architecture-rules`: as regras do [04 §2](04-code-standards.md#2-regras-que-o-build-confere) em ArchUnit, com testes das próprias regras usando classes de exemplo certas e erradas **(RNF08)**
+- [x] **T0.4** Esqueleto dos 5 apps (`gateway`, `catalog-service`, `booking-service`, `payment-service`, `psp-simulator`): só pastas de camada, health, `ApiExceptionHandler` com Problem Details em pt-BR, `ArchitectureTest` e teste de contexto
+- [x] **T0.5** Infra no compose: Postgres 17 (um banco e um usuário por serviço + Keycloak), Redis, Kafka (KRaft) e Keycloak com o realm `soldout`, os papéis e os usuários de demonstração **(RNF09, RF29 parte)**
+- [x] **T0.6** Segurança base nos serviços: resource server JWT (chaves pela rede interna, emissor público), papéis do `realm_access`, testes com JWT falso **(RNF07 parte)**
+- [x] **T0.7** Um `Dockerfile` por app, gateway com as rotas, nginx do front com `/api` e `/auth` **(RNF11 parte)**
+- [x] **T0.8** Front Angular 22 vazio: shell com topo e página inicial, build no Docker
+- [x] **T0.9** CI no GitHub Actions (`mvn -B verify` + build do front) e Dependabot **(RNF10)**
 
 ## Marco 1 — Catálogo
 *Pronto quando:* com o token do organizador, crio um local, um evento e os preços e publico; a vitrine pública lista o evento e a mensagem `EventPublished` chega ao Kafka.
