@@ -56,7 +56,7 @@ A estrutura de pastas de cada serviço está em [04-code-standards.md §1](04-co
 | `venue` | `id`, `organizer_id`, `name`, `city`, `address`, `created_at` |
 | `sector` | `id`, `venue_id`, `name`, `row_count`, `seats_per_row`, `position` |
 | `seat` | `id`, `sector_id`, `row_label` (A, B…), `number`; único (`sector_id`, `row_label`, `number`) |
-| `event` | `id`, `organizer_id`, `venue_id`, `title`, `description`, `category`, `starts_at`, `status` (DRAFT, PUBLISHED), `max_seats_per_order`, `waiting_room_enabled`, `admission_batch_size`, `admission_interval_seconds`, `published_at`, `version` |
+| `event` | `id`, `organizer_id`, `venue_id`, `title`, `description`, `category`, `starts_at`, `status` (DRAFT, PUBLISHED), `max_seats_per_order`, `waiting_room_enabled`, `admission_batch_size`, `admission_interval_seconds`, `created_at`, `published_at`, `version` |
 | `event_price` | `event_id`, `sector_id`, `price`; PK (`event_id`, `sector_id`) |
 | `outbox_message` | ver §6 |
 
@@ -96,11 +96,12 @@ Redis (booking): `seat-lock:{eventId}:{seatId}` (trava rápida, §5), `waiting-r
 | `seat.status` | eventId | booking | booking (todas as instâncias, para o SSE) | `SeatsChanged` |
 
 ```jsonc
-// EventPublished
+// EventPublished: assentos agrupados por setor, e um local de 5.000 lugares cabe em ~300 KB (o limite do Kafka é 1 MB)
 { "eventId": "…", "organizerId": "…", "title": "Banda X — Turnê 2027", "category": "SHOW",
   "venueName": "Arena Centro", "city": "São Paulo", "startsAt": "2027-03-20T23:00:00Z", "maxSeatsPerOrder": 4,
   "waitingRoom": { "enabled": true, "batchSize": 50, "intervalSeconds": 10 },
-  "seats": [ { "seatId": "…", "sectorId": "…", "sectorName": "Cadeira Inferior", "row": "A", "number": 1, "price": 180.00 } ] }
+  "sectors": [ { "sectorId": "…", "name": "Cadeira Inferior", "price": 180.00,
+                 "seats": [ { "seatId": "…", "row": "A", "number": 1 } ] } ] }
 
 // OrderPlaced
 { "orderId": "…", "customerId": "…", "eventId": "…", "amount": 396.00, "paymentMethod": "PIX", "expiresAt": "…" }
@@ -146,7 +147,7 @@ Se o número de linhas alteradas for menor que o de assentos pedidos, a transaç
 
 ## 6. Outbox e inbox
 
-- **Outbox:** a mensagem de negócio é gravada em `outbox_message` (`id`, `topic`, `message_key`, `message_type`, `payload`, `created_at`, `published_at`) na **mesma transação** da mudança. O `OutboxRelayService` lê a cada 200 ms o que não foi publicado, em ordem, envia ao Kafka (`acks=all`, idempotente) e marca `published_at`. Só um relay publica por vez (`pg_try_advisory_xact_lock`), o que mantém a ordem mesmo com duas instâncias. Publicadas há mais de 7 dias são apagadas por um job.
+- **Outbox:** a mensagem de negócio é gravada em `outbox_message` (`id`, `sequence_number`, `topic`, `message_key`, `message_type`, `payload`, `created_at`, `published_at`) na **mesma transação** da mudança. O `OutboxRelayService` lê a cada 200 ms o que não foi publicado, na ordem de `sequence_number`, envia ao Kafka (`acks=all`, idempotente) e marca `published_at`. Só um relay publica por vez (`pg_try_advisory_xact_lock`), o que mantém a ordem mesmo com duas instâncias. Publicadas há mais de 7 dias são apagadas por um job.
 - **Inbox:** o consumidor grava o `message-id` em `processed_message` na mesma transação do efeito. Mensagem repetida encontra o id e é ignorada: efeito exatamente uma vez.
 - **Erro no consumidor:** 3 tentativas com backoff; depois vai para `<tópico>.DLT`.
 - **Exceção consciente:** `SeatsChanged` só serve para a tela. Ela sai **depois do commit**, sem outbox; perder uma é inofensivo, porque o cliente recarrega o mapa ao reconectar.

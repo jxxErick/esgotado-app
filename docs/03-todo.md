@@ -24,13 +24,13 @@
 ## Marco 1 — Catálogo
 *Pronto quando:* com o token do organizador, crio um local, um evento e os preços e publico; a vitrine pública lista o evento e a mensagem `EventPublished` chega ao Kafka.
 
-- [ ] **T1.1** Flyway V1 do catálogo (`venue`, `sector`, `seat`, `event`, `event_price`, `outbox_message`)
-- [ ] **T1.2** Locais: `POST`/`GET /venues` e geração dos assentos (`SeatLayoutService`: fileiras A…Z, AA…; até 5.000 assentos) **(RF01)**
-- [ ] **T1.3** Eventos: rascunho, preço por setor e regra de dono **(RF02, RF03, RF06)**
-- [ ] **T1.4** Publicar: confere os preços, `PUBLISHED` e outbox `EventPublished` com os assentos **(RF04)**
-- [ ] **T1.5** Outbox: `MessagePublisher` → `OutboxMessagePublisher`, `OutboxRelayService` (advisory lock), `KafkaMessageBrokerClient` e limpeza **(RNF03)**
-- [ ] **T1.6** Vitrine pública com busca por texto, categoria e cidade, e detalhe do evento **(RF05)**
-- [ ] **T1.7** Testes: unitários dos services, `@WebMvcTest` com papéis e integração com Postgres e Kafka reais (Testcontainers) lendo a mensagem do tópico
+- [x] **T1.1** Flyway V1 do catálogo (`venue`, `sector`, `seat`, `event`, `event_price`, `outbox_message`)
+- [x] **T1.2** Locais: `POST`/`GET /venues` e geração dos assentos (`SeatLayoutService`: fileiras A…Z, AA…; até 5.000 assentos) **(RF01)**
+- [x] **T1.3** Eventos: rascunho, preço por setor e regra de dono **(RF02, RF03, RF06)**
+- [x] **T1.4** Publicar: confere os preços, `PUBLISHED` e outbox `EventPublished` com os assentos **(RF04)**
+- [x] **T1.5** Outbox: `MessagePublisher` → `OutboxMessagePublisher`, `OutboxRelayService` (advisory lock), `KafkaMessageBrokerClient` e limpeza **(RNF03)**
+- [x] **T1.6** Vitrine pública com busca por texto, categoria e cidade, e detalhe do evento **(RF05)**
+- [x] **T1.7** Testes: unitários dos services, `@WebMvcTest` com papéis e integração com Postgres e Kafka reais (Testcontainers) lendo a mensagem do tópico
 
 ## Marco 2 — Reserva
 *Pronto quando:* com o evento publicado, seguro assentos e vejo o mapa mudar; com 500 threads no mesmo assento, só uma vence, nas duas travas.

@@ -4,7 +4,7 @@
 
 > Venda de ingressos que aguenta a abertura das vendas: **fila virtual justa**, **mapa de assentos ao vivo** e **nenhum lugar vendido duas vezes**, nem com milhares de pessoas clicando no mesmo segundo.
 
-**Status:** Marco 0 (fundação) pronto em 10/12/2026: os cinco apps sobem no Docker, com login no Keycloak, gateway, regras de arquitetura e CI. Os próximos marcos estão no [plano](docs/03-todo.md).
+**Status:** Marco 1 (catálogo) pronto em 10/12/2026: o organizador cadastra locais e eventos e publica, a vitrine pública já busca, e o mapa de assentos chega ao Kafka pela outbox. Os próximos marcos estão no [plano](docs/03-todo.md).
 
 **Stack:** Java 21 (roda no JRE 25) · Spring Boot 4.2 · Spring Cloud Gateway 5 · Kafka 4 (KRaft) · PostgreSQL 17 · Redis 8 · Keycloak 26 · Angular 22 · Docker Compose (porta 8040).
 
@@ -55,6 +55,25 @@ Abra http://localhost:8040. O Keycloak fica em http://localhost:8040/auth e já 
 | `portaria` | customer, gate |
 
 Quem cria a conta pela tela de login já entra como `customer`.
+
+## O que já funciona
+
+**Catálogo** (`/api/catalog`):
+
+| O quê | Rota | Quem |
+|---|---|---|
+| Cadastrar um local com setores; os assentos nascem numerados (A1, A2… Z, AA…), até 5.000 | `POST /venues` | organizador |
+| Criar o evento em rascunho, com limite de assentos por pedido e fila virtual | `POST /events` | organizador |
+| Definir o preço de cada setor | `PUT /events/{id}/prices` | organizador |
+| Publicar: confere os preços e manda o mapa de assentos ao Kafka pela outbox | `POST /events/{id}/publish` | organizador |
+| Vitrine com busca por texto, categoria e cidade, sem ligar para acento | `GET /events?q=&category=&city=` | qualquer um |
+
+Para ver o `EventPublished` chegar no Kafka:
+
+```bash
+docker compose exec kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 \
+  --topic catalog.events --from-beginning --property print.headers=true
+```
 
 ## Desenvolvimento
 
