@@ -1,0 +1,7 @@
+# LF everywhere (CI and containers run Linux; Spotless and Prettier expect it)
+* text=auto eol=lf
+*.cmd text eol=crlf
+*.png binary
+*.jpg binary
+*.gif binary
+*.ico binary

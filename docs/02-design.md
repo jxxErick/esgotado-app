@@ -1,0 +1,311 @@
+# Esgotado — Design
+
+> **Versão:** 0.1 · **Data:** 10/12/2026
+> **Base:** [01-requirements.md](01-requirements.md) · **Padrões:** [04-code-standards.md](04-code-standards.md) · **Decisões:** [adr/](adr/)
+
+---
+
+## 1. Visão geral
+
+```
+                 navegador (Angular): vitrine · mapa ao vivo · checkout · ingressos · portaria · organizador · caos
+                                                      │
+                                          :8040 nginx │  /auth ──► Keycloak (OIDC)
+                                                      ▼ /api
+                                          ┌───────────────────────┐
+                                          │        gateway        │  JWT · rate limit (Redis) · rotas · balanceamento
+                                          └───┬────────┬───────┬──┘
+                         ┌────────────────────┘        │       └──────────────────┐
+                         ▼                             ▼                          ▼
+               ┌───────────────────┐       ┌───────────────────────┐   ┌───────────────────┐   HTTP   ┌───────────────┐
+               │  catalog-service  │       │ booking-service  (×2) │   │  payment-service  │ ───────► │ psp-simulator │
+               │  eventos, locais, │       │ fila, holds, pedidos, │   │ cobranças, webhook│ ◄─────── │ (banco falso) │
+               │  setores, preços  │       │ ingressos, check-in   │   │ estornos          │  webhook └───────────────┘
+               └─────────┬─────────┘       └─────┬───────────┬─────┘   └─────────┬─────────┘
+                         │ catalog_db            │ booking_db│ Redis             │ payment_db
+                         ▼                       ▼           ▼                   ▼
+               ═══════════════════════════════════ Kafka ═══════════════════════════════════════
+                 catalog.events            order.events            payment.events            seat.status
+```
+
+- **Três microsserviços de domínio**, cada um com o seu banco (usuário próprio no Postgres) e a sua imagem Docker. Eles nunca leem a tabela um do outro: conversam por **Kafka**.
+- **Gateway** e **psp-simulator** são infraestrutura: o primeiro é a porta única, o segundo finge ser o banco.
+- O **booking** roda com **duas instâncias** de propósito: toda trava precisa funcionar entre processos.
+- Por que três serviços, e por que estes: [ADR 0001](adr/0001-three-microservices.md).
+
+## 2. Serviços
+
+| Serviço | Porta interna | Banco | Publica | Consome |
+|---|---|---|---|---|
+| `gateway` | 8080 | — (Redis para rate limit) | — | — |
+| `catalog-service` | 8081 | `catalog_db` | `catalog.events` | — |
+| `booking-service` ×2 | 8082 | `booking_db` + Redis | `order.events`, `seat.status` | `catalog.events`, `payment.events`, `seat.status` |
+| `payment-service` | 8083 | `payment_db` | `payment.events` | `order.events` |
+| `psp-simulator` | 8084 | memória | webhooks HTTP | — |
+| `frontend` (nginx) | 80 → **8040** no host | — | — | — |
+| `keycloak` | 8080 (em `/auth`) | `keycloak` | — | — |
+
+A estrutura de pastas de cada serviço está em [04-code-standards.md §1](04-code-standards.md#1-estrutura-de-pastas).
+
+## 3. Dados
+
+### 3.1 `catalog_db`
+
+| Tabela | Colunas principais |
+|---|---|
+| `venue` | `id`, `organizer_id`, `name`, `city`, `address`, `created_at` |
+| `sector` | `id`, `venue_id`, `name`, `row_count`, `seats_per_row`, `position` |
+| `seat` | `id`, `sector_id`, `row_label` (A, B…), `number`; único (`sector_id`, `row_label`, `number`) |
+| `event` | `id`, `organizer_id`, `venue_id`, `title`, `description`, `category`, `starts_at`, `status` (DRAFT, PUBLISHED), `max_seats_per_order`, `waiting_room_enabled`, `admission_batch_size`, `admission_interval_seconds`, `published_at`, `version` |
+| `event_price` | `event_id`, `sector_id`, `price`; PK (`event_id`, `sector_id`) |
+| `outbox_message` | ver §6 |
+
+### 3.2 `booking_db`
+
+| Tabela | Colunas principais |
+|---|---|
+| `event_sale` | `id` (= id do evento), `organizer_id`, `title`, `venue_name`, `city`, `starts_at`, `max_seats_per_order`, `waiting_room_enabled`, `admission_batch_size`, `admission_interval_seconds` — cópia local do que o catálogo publicou |
+| `event_seat` | `id`, `event_id`, `seat_id`, `sector_id`, `sector_name`, `row_label`, `number`, `price`, `status` (AVAILABLE, HELD, SOLD), `hold_id`, `version`, `updated_at`; único (`event_id`, `seat_id`) |
+| `hold` | `id`, `event_id`, `customer_id`, `idempotency_key`, `status` (ACTIVE, CONVERTED, RELEASED, EXPIRED), `expires_at`; único (`customer_id`, `idempotency_key`); índice único parcial (`event_id`, `customer_id`) onde `status = 'ACTIVE'` |
+| `customer_order` | `id`, `hold_id` (único), `event_id`, `customer_id`, `status`, `payment_method`, `total_amount`, `expires_at`, `confirmed_at`, `version` |
+| `order_item` | `id`, `order_id`, `seat_id`, `sector_name`, `row_label`, `number`, `ticket_type` (FULL, HALF), `unit_price`, `service_fee` |
+| `ticket` | `id`, `order_id`, `event_id`, `seat_id`, rótulos do assento, `ticket_type`, `holder_name`, `code`, `status` (VALID, USED), `checked_in_at`, `checked_in_gate` |
+| `signing_key` | `id`, `algorithm`, `public_key`, `private_key`, `created_at` — o par Ed25519 dos ingressos nasce no primeiro boot |
+| `outbox_message`, `processed_message` | ver §6 |
+
+Redis (booking): `seat-lock:{eventId}:{seatId}` (trava rápida, §5), `waiting-room:{eventId}:queue` (ZSET), `waiting-room:{eventId}:admitted` (ZSET) e `waiting-room:{eventId}:admission-lock`.
+
+### 3.3 `payment_db`
+
+| Tabela | Colunas principais |
+|---|---|
+| `payment` | `id`, `order_id` (único), `customer_id`, `amount`, `method` (PIX, CARD), `status`, `psp_charge_id`, `pix_copy_paste`, `attempts`, `next_attempt_at`, `expires_at`, `version` |
+| `refund` | `id`, `payment_id`, `amount`, `status` (REQUESTED, COMPLETED), `psp_refund_id`, `reason`, `attempts`, `next_attempt_at` |
+| `webhook_receipt` | `event_id` (id do webhook no banco, PK), `charge_id`, `type`, `received_at` — webhook repetido é ignorado |
+| `outbox_message`, `processed_message` | ver §6 |
+
+## 4. Mensagens
+
+**Formato.** Chave = id do agregado (garante a ordem por pedido ou por evento). Valor = JSON do `record` da mensagem. Cabeçalhos: `message-id` (UUID), `message-type`, `occurred-at` (ISO-8601) e o `traceparent` do tracing. Nenhum serviço compartilha classe com outro: cada um tem o seu `record` em `dto/`, e os exemplos abaixo são o contrato.
+
+| Tópico | Chave | Produtor | Consumidores | Tipos |
+|---|---|---|---|---|
+| `catalog.events` | eventId | catalog | booking | `EventPublished` |
+| `order.events` | orderId | booking | payment | `OrderPlaced`, `OrderExpired`, `RefundRequested` |
+| `payment.events` | orderId | payment | booking | `PaymentApproved`, `PaymentDeclined`, `PaymentRefunded` |
+| `seat.status` | eventId | booking | booking (todas as instâncias, para o SSE) | `SeatsChanged` |
+
+```jsonc
+// EventPublished
+{ "eventId": "…", "organizerId": "…", "title": "Banda X — Turnê 2027", "category": "SHOW",
+  "venueName": "Arena Centro", "city": "São Paulo", "startsAt": "2027-03-20T23:00:00Z", "maxSeatsPerOrder": 4,
+  "waitingRoom": { "enabled": true, "batchSize": 50, "intervalSeconds": 10 },
+  "seats": [ { "seatId": "…", "sectorId": "…", "sectorName": "Cadeira Inferior", "row": "A", "number": 1, "price": 180.00 } ] }
+
+// OrderPlaced
+{ "orderId": "…", "customerId": "…", "eventId": "…", "amount": 396.00, "paymentMethod": "PIX", "expiresAt": "…" }
+// OrderExpired
+{ "orderId": "…" }
+// RefundRequested
+{ "orderId": "…", "reason": "ORDER_EXPIRED" }
+
+// PaymentApproved
+{ "orderId": "…", "paymentId": "…", "amount": 396.00, "approvedAt": "…" }
+// PaymentDeclined
+{ "orderId": "…", "paymentId": "…", "reason": "CARD_DECLINED" }
+// PaymentRefunded
+{ "orderId": "…", "paymentId": "…", "amount": 396.00, "refundedAt": "…" }
+
+// SeatsChanged
+{ "eventId": "…", "seats": [ { "seatId": "…", "status": "HELD" } ] }
+```
+
+Por que Kafka e como nada se perde nem duplica: [ADR 0003](adr/0003-kafka-outbox-inbox.md) e §6.
+
+## 5. Concorrência de assentos
+
+A regra nº 1 (RF11) mora numa interface, `SeatLockStrategy`, com duas implementações que passam no **mesmo** teste de contrato ([ADR 0004](adr/0004-two-seat-locks.md)):
+
+**`PostgresSeatLockStrategy`:** um UPDATE condicional, tudo ou nada na mesma transação:
+
+```sql
+update event_seat
+   set status = 'HELD', hold_id = :holdId, version = version + 1, updated_at = :now
+ where event_id = :eventId and seat_id in (:seatIds) and status = 'AVAILABLE'
+```
+
+Se o número de linhas alteradas for menor que o de assentos pedidos, a transação volta inteira (`SeatUnavailableException` → 409). Duas transações no mesmo assento: a segunda espera o lock da linha, reavalia o `where` depois do commit da primeira e não encontra mais `AVAILABLE`.
+
+**`RedisSeatLockStrategy`:** uma catraca rápida antes do banco. Um script Lua faz `SET seat-lock:{eventId}:{seatId} holdId PX ttl` para todos os assentos só se nenhum existir (tudo ou nada, atômico no Redis). Só quem passa pela catraca chega ao mesmo UPDATE condicional, que continua sendo o cartório (fonte da verdade). Sob disputa, o Redis recusa em microssegundos sem ocupar conexão do Postgres.
+
+**Contrato (as duas passam):** 500 threads virtuais pedem o mesmo assento → exatamente 1 hold; holds sobrepostos (A+B × B+C) → nunca os dois; soltar libera para o próximo; um hold vencido libera os assentos.
+
+**Escolha:** `soldout.booking.seat-lock=postgres|redis` (padrão `postgres`). O k6 compara as duas (Marco 9).
+
+**Vencimento:** `HoldExpirationService` roda a cada 5 s em todas as instâncias e pega os holds vencidos com `for update skip locked` (cada instância pega um lote diferente).
+
+## 6. Outbox e inbox
+
+- **Outbox:** a mensagem de negócio é gravada em `outbox_message` (`id`, `topic`, `message_key`, `message_type`, `payload`, `created_at`, `published_at`) na **mesma transação** da mudança. O `OutboxRelayService` lê a cada 200 ms o que não foi publicado, em ordem, envia ao Kafka (`acks=all`, idempotente) e marca `published_at`. Só um relay publica por vez (`pg_try_advisory_xact_lock`), o que mantém a ordem mesmo com duas instâncias. Publicadas há mais de 7 dias são apagadas por um job.
+- **Inbox:** o consumidor grava o `message-id` em `processed_message` na mesma transação do efeito. Mensagem repetida encontra o id e é ignorada: efeito exatamente uma vez.
+- **Erro no consumidor:** 3 tentativas com backoff; depois vai para `<tópico>.DLT`.
+- **Exceção consciente:** `SeatsChanged` só serve para a tela. Ela sai **depois do commit**, sem outbox; perder uma é inofensivo, porque o cliente recarrega o mapa ao reconectar.
+
+## 7. Fluxos
+
+### 7.1 Compra (caminho feliz)
+
+1. `POST /holds` → a trava segura os assentos (§5), grava o hold (10 min) e, depois do commit, publica `SeatsChanged` (HELD).
+2. `POST /orders` → aplica as regras de preço, grava o pedido `PENDING_PAYMENT` + outbox `OrderPlaced`.
+3. payment consome `OrderPlaced` → grava `payment` `PENDING` → **fora da transação** chama o simulador (`POST /charges`, com circuit breaker, retry e timeout) → `AWAITING_PAYMENT` com o Pix copia e cola.
+4. A tela consulta `GET /api/payments/orders/{id}` até o Pix aparecer; o cliente "paga no app do banco" (`POST /api/psp/charges/{id}/pay`).
+5. O simulador manda o webhook `charge.paid` (HMAC) → payment confere assinatura, idempotência e estado → `APPROVED` + outbox `PaymentApproved`.
+6. booking consome `PaymentApproved` → pedido `CONFIRMED`, assentos `SOLD`, hold `CONVERTED`, ingressos emitidos com QR assinado → `SeatsChanged` (SOLD).
+
+### 7.2 Desvios
+
+| Situação | O que acontece |
+|---|---|
+| Pedido vence sem pagamento | O job de vencimento libera os assentos, marca hold `EXPIRED` e pedido `EXPIRED` + outbox `OrderExpired` → payment cancela a cobrança no banco |
+| Cartão recusado | Webhook `charge.declined` → `PaymentDeclined` → pedido `CANCELLED`, hold `RELEASED`, assentos livres |
+| Pagou depois de vencer | `PaymentApproved` encontra o pedido `EXPIRED` → pedido `REFUND_PENDING` + outbox `RefundRequested` → payment estorna no banco → webhook `charge.refunded` → `PaymentRefunded` → pedido `REFUNDED` |
+| Banco fora do ar | O pagamento fica `PENDING`; um job refaz a cobrança com backoff exponencial (até 60 s) enquanto o pedido não vence. O circuit breaker abre depois de 50% de falhas e evita martelar o banco |
+| Webhook duplicado | `webhook_receipt` já tem o id → 200 e nada muda |
+| Webhook atrasado ou fora de ordem | A máquina de estados do `payment` só aceita transições válidas; o resto é ignorado |
+| Pagamento aprovado e vencimento no mesmo instante | `@Version` no pedido: uma das transações perde, o Kafka tenta de novo e ela enxerga o estado novo |
+
+### 7.3 Estados
+
+```
+Pedido:     PENDING_PAYMENT ──aprovado──► CONFIRMED
+            PENDING_PAYMENT ──recusado──► CANCELLED
+            PENDING_PAYMENT ──venceu────► EXPIRED ──aprovado depois──► REFUND_PENDING ──estornado──► REFUNDED
+Hold:       ACTIVE ──► CONVERTED | RELEASED | EXPIRED
+Assento:    AVAILABLE ⇄ HELD ──► SOLD
+Pagamento:  PENDING ──► AWAITING_PAYMENT ──► APPROVED ──► REFUNDED
+                                    └──► DECLINED | CANCELLED | EXPIRED
+Ingresso:   VALID ──► USED
+Evento:     DRAFT ──► PUBLISHED
+```
+
+### 7.4 Check-in
+
+O QR carrega `base64url(json) + "." + base64url(assinatura Ed25519)`, com o id do ingresso e do evento. A portaria (`POST /check-ins`) confere a assinatura e faz:
+
+```sql
+update ticket set status = 'USED', checked_in_at = :now, checked_in_gate = :gate
+ where id = :ticketId and status = 'VALID'
+```
+
+1 linha → **VÁLIDO**; 0 linhas → **JÁ USADO** (com hora e portão); assinatura ruim ou ingresso de outro evento → **INVÁLIDO**. Dois portões ao mesmo tempo: o banco serializa e só um vence (RF23).
+
+### 7.5 Fila virtual
+
+1. `POST /waiting-room/{eventId}/join` → `ZADD NX` no ZSET da fila com o horário de entrada (entrar de novo não perde o lugar).
+2. `AdmissionService` roda a cada segundo; uma instância por vez (lock no Redis) admite o próximo lote (`ZPOPMIN batchSize`) quando passa o intervalo do evento.
+3. `GET /waiting-room/{eventId}` devolve a posição e o tempo estimado, ou o **passe**: um token HMAC com evento, cliente e validade de 15 min. A tela consulta de novo no intervalo que a resposta sugere.
+4. Em evento com fila, `POST /holds` exige o cabeçalho `X-Queue-Pass` com um passe válido daquele cliente para aquele evento.
+
+## 8. API
+
+Pelo gateway, tudo fica em `/api/<serviço>/…`; dentro do serviço a rota não tem prefixo. Erros em Problem Details com `title` e `detail` em pt-BR.
+
+**catalog-service** (`/api/catalog`)
+
+| Método | Rota | Quem | O que faz |
+|---|---|---|---|
+| POST | `/venues` | organizer | Cria o local com setores e gera os assentos |
+| GET | `/venues` | organizer | Os meus locais |
+| GET | `/venues/{id}` | organizer dono | Local com setores |
+| POST | `/events` | organizer | Cria o evento em rascunho |
+| GET | `/events/mine` | organizer | Os meus eventos (rascunhos inclusive) |
+| PUT | `/events/{id}/prices` | organizer dono | Preço por setor |
+| POST | `/events/{id}/publish` | organizer dono | Publica e abre as vendas |
+| GET | `/events?q=&category=&city=` | público | Vitrine |
+| GET | `/events/{id}` | público | Evento publicado com setores e preços |
+
+**booking-service** (`/api/booking`)
+
+| Método | Rota | Quem | O que faz |
+|---|---|---|---|
+| GET | `/events/{eventId}/seats` | público | Mapa com status |
+| GET | `/events/{eventId}/seats/stream` | público | SSE com `SeatsChanged` |
+| GET | `/events/{eventId}/sales` | organizer dono | Painel de vendas |
+| POST | `/holds` | customer | Segura assentos (`Idempotency-Key`; `X-Queue-Pass` se houver fila) |
+| GET / DELETE | `/holds/{id}` | dono | Consulta / solta |
+| POST | `/orders` | customer | Fecha o pedido a partir do hold |
+| GET | `/orders`, `/orders/{id}` | dono | Meus pedidos / status |
+| GET | `/tickets` | customer | Meus ingressos com QR |
+| POST | `/check-ins` | gate | Lê o QR |
+| POST | `/waiting-room/{eventId}/join` | customer | Entra na fila |
+| GET | `/waiting-room/{eventId}` | customer | Posição ou passe |
+
+**payment-service** (`/api/payments`)
+
+| Método | Rota | Quem | O que faz |
+|---|---|---|---|
+| GET | `/orders/{orderId}` | dono | Status do pagamento e Pix copia e cola |
+| POST | `/webhooks/psp` | só o banco (HMAC, rede interna) | Recebe o webhook; o gateway não expõe esta rota |
+
+**psp-simulator** (`/api/psp`, só as rotas do "app do banco" e do caos)
+
+| Método | Rota | Quem | O que faz |
+|---|---|---|---|
+| POST | `/charges` | payment (`X-Api-Key`) | Cria a cobrança (`Idempotency-Key`) |
+| GET | `/charges/{id}` | aberto | Dados da cobrança para a tela do banco |
+| POST | `/charges/{id}/pay` | aberto | "Pagar no app do banco" |
+| POST | `/charges/{id}/cancel` | payment (`X-Api-Key`) | Cancela |
+| POST | `/charges/{id}/refunds` | payment (`X-Api-Key`) | Estorna (`Idempotency-Key`) |
+| GET / PUT | `/chaos` | admin (pelo gateway) | Lê e muda o modo caos |
+
+## 9. Segurança
+
+- **Keycloak** (realm `soldout`): cliente `soldout-web` (público, PKCE S256) para o site; cliente `soldout-cli` (público, *direct access grants*) só para scripts e k6. Papéis de realm `customer`, `organizer`, `gate`, `admin`. Usuários de demonstração no `infra/keycloak/realm-soldout.json`.
+- **Emissor único:** o Keycloak emite tudo com `iss = http://localhost:8040/auth/realms/soldout` (`KC_HOSTNAME`); os serviços baixam as chaves pela rede interna (`jwk-set-uri`) e conferem o emissor.
+- **Defesa em profundidade:** o gateway valida o JWT e **cada serviço valida de novo**; papel por rota; dono conferido no service (`customerId = sub`).
+- **Webhook:** `X-Psp-Signature: sha256=hex(HMAC(segredo, timestamp + "." + corpo))`, `X-Psp-Timestamp` (recusa diferença > 5 min) e `X-Psp-Event-Id` (idempotência).
+- **Ingresso:** Ed25519; o par nasce no primeiro boot e fica em `signing_key` (ou vem do ambiente).
+- **Passe da fila:** HMAC-SHA256 com segredo compartilhado pelas duas instâncias do booking.
+- **Segredos:** só no ambiente (`.env`, fora do git). O `.env.example` traz valores de demonstração para rodar local.
+
+## 10. Gateway
+
+| Rota pública | Destino | Observação |
+|---|---|---|
+| `/api/catalog/**` | `catalog-service` | GET público |
+| `/api/booking/**` | `lb://booking-service` (2 instâncias) | Rate limit em `POST /holds` e na fila: 5/s por usuário, rajada de 10 (Redis) |
+| `/api/payments/**` | `payment-service` | `/api/payments/webhooks/**` bloqueado |
+| `/api/psp/charges/**`, `/api/psp/chaos` | `psp-simulator` | `cancel` e `refunds` bloqueados; caos só `admin` |
+
+SSE passa direto (sem buffer no gateway nem no nginx).
+
+## 11. Front (Angular 22)
+
+| Rota | Tela | Quem |
+|---|---|---|
+| `/` | Vitrine com busca | todos |
+| `/eventos/:id` | Evento + mapa de assentos ao vivo | todos (reservar: customer) |
+| `/eventos/:id/fila` | Sala de espera | customer |
+| `/checkout/:holdId` | Inteira/meia, forma de pagamento, contagem regressiva | customer |
+| `/pedidos/:id` | Pix (QR + copia e cola), status ao vivo, estorno | customer |
+| `/banco/:chargeId` | "App do banco" simulado | customer |
+| `/ingressos` | Meus ingressos com QR | customer |
+| `/portaria` | Leitor de QR pela câmera | gate |
+| `/organizador/**` | Locais, eventos, preços, publicar, painel de vendas | organizer |
+| `/admin/caos` | Modo caos do banco | admin |
+
+Estrutura: `src/app/core/` (auth, interceptors, layout) e `src/app/features/<tela>/` com `pages/`, `components/`, `services/` e `models/` — a mesma ideia de lista fechada do backend.
+
+## 12. Observabilidade
+
+- Micrometer Tracing + OpenTelemetry (OTLP) para o `grafana/otel-lgtm` (Grafana, Tempo, Prometheus e Loki num container só, perfil `observability` do compose).
+- Observação ligada no `KafkaTemplate` e nos listeners: o trace atravessa o Kafka.
+- Métricas de negócio: `soldout.holds` (criados, recusados), `soldout.orders` (por status), `soldout.waiting_room.size`, `soldout.checkins`.
+- Logs com `traceId`; nunca dado pessoal.
+
+## 13. Infra
+
+- `docker compose up -d --build` sobe Postgres 17 (um banco e um usuário por serviço + Keycloak), Redis, Kafka (KRaft, um broker), Keycloak, os serviços (booking ×2), o gateway e o front na porta 8040.
+- Memória: cada JVM com `-XX:MaxRAMPercentage` e limite no compose; Kafka com heap de 512 MB.
+- Os tópicos são criados pelos próprios serviços (`NewTopic`, 3 partições), com `auto.create.topics.enable=false`.
+- Cada serviço tem o próprio `Dockerfile`; o contexto de build é a raiz (o `pom.xml` pai e o `architecture-rules` entram no build), com cache do Maven entre os builds.

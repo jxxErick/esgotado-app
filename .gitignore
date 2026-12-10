@@ -1,0 +1,38 @@
+# --- Confidential: never commit (the repository is public) ---
+
+# Environment files with passwords and secrets (only the example is versioned)
+.env
+.env.*
+*.env
+!.env.example
+
+# Keys and certificates
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.crt
+secrets/
+
+# Local configuration overrides and tool settings
+application-local.yml
+application-local.properties
+.claude/settings.local.json
+
+# --- Build output ---
+target/
+frontend/node_modules/
+frontend/dist/
+frontend/.angular/
+frontend/coverage/
+load-tests/results/
+
+# --- IDE and OS ---
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db
+*.log
