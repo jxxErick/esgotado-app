@@ -1,0 +1,35 @@
+server:
+  port: 8080
+  shutdown: graceful
+
+spring:
+  application:
+    name: gateway
+  cloud:
+    discovery:
+      client:
+        simple:
+          # The two booking instances; the load balancer takes turns between them
+          instances:
+            booking-service:
+              - uri: ${BOOKING_1_URI:http://localhost:8082}
+              - uri: ${BOOKING_2_URI:http://localhost:8082}
+    loadbalancer:
+      cache:
+        enabled: false
+
+soldout:
+  gateway:
+    catalog-uri: ${CATALOG_URI:http://localhost:8081}
+    payment-uri: ${PAYMENT_URI:http://localhost:8083}
+    psp-uri: ${PSP_URI:http://localhost:8084}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health, info
+  endpoint:
+    health:
+      probes:
+        enabled: true
