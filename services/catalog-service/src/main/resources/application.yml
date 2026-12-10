@@ -16,6 +16,23 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: validate
+    properties:
+      hibernate:
+        # A 5,000-seat venue goes in batches, not in 5,000 round trips
+        jdbc:
+          batch_size: 100
+        order_inserts: true
+        default_batch_fetch_size: 50
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true
+        # With the broker down, a send gives up in seconds and the relay tries the batch again later
+        max.block.ms: 5000
+        request.timeout.ms: 5000
+        delivery.timeout.ms: 10000
   security:
     oauth2:
       resourceserver:
@@ -26,6 +43,18 @@ spring:
   web:
     locale: pt_BR
     locale-resolver: fixed
+
+soldout:
+  catalog:
+    max-seats-per-venue: 5000
+  messaging:
+    partitions: 3
+    replicas: 1
+    relay-interval: 200ms
+    relay-batch-size: 100
+    send-timeout: 15s
+    retention: 7d
+    cleanup-cron: "0 30 3 * * *"
 
 management:
   endpoints:
