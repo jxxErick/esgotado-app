@@ -1,6 +1,9 @@
 package br.dev.erick.soldout.gateway.config;
 
+import java.net.ConnectException;
+import org.springframework.cloud.gateway.filter.GatewayFilter;
 import org.springframework.cloud.gateway.route.RouteLocator;
+import org.springframework.cloud.gateway.route.builder.GatewayFilterSpec;
 import org.springframework.cloud.gateway.route.builder.RouteLocatorBuilder;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -16,8 +19,14 @@ public class GatewayRoutesConfig {
 
     private static final String BOOKING_SERVICE = "lb://booking-service";
 
+    /** Before the route filters, so a retry on the other instance does not spend a second token. */
+    private static final int RATE_LIMIT_ORDER = -1;
+
+    /** The rush routes come before the booking catch-all. */
+    private static final int BEFORE_CATCH_ALL = -1;
+
     @Bean
-    RouteLocator routes(RouteLocatorBuilder builder, GatewayProperties properties) {
+    RouteLocator routes(RouteLocatorBuilder builder, GatewayProperties properties, GatewayFilter userRateLimit) {
         return builder.routes()
                 .route(
                         "catalog",
@@ -25,9 +34,23 @@ public class GatewayRoutesConfig {
                                 .filters(filter -> filter.rewritePath("/api/catalog/?(?<path>.*)", "/${path}"))
                                 .uri(properties.catalogUri()))
                 .route(
+                        "booking-holds",
+                        route -> route.order(BEFORE_CATCH_ALL)
+                                .method(HttpMethod.POST)
+                                .and()
+                                .path("/api/booking/holds")
+                                .filters(filter -> booking(filter.filter(userRateLimit, RATE_LIMIT_ORDER)))
+                                .uri(BOOKING_SERVICE))
+                .route(
+                        "booking-waiting-room",
+                        route -> route.order(BEFORE_CATCH_ALL)
+                                .path("/api/booking/waiting-room/**")
+                                .filters(filter -> booking(filter.filter(userRateLimit, RATE_LIMIT_ORDER)))
+                                .uri(BOOKING_SERVICE))
+                .route(
                         "booking",
                         route -> route.path("/api/booking/**")
-                                .filters(filter -> filter.rewritePath("/api/booking/?(?<path>.*)", "/${path}"))
+                                .filters(GatewayRoutesConfig::booking)
                                 .uri(BOOKING_SERVICE))
                 .route(
                         "payment-status",
@@ -58,5 +81,18 @@ public class GatewayRoutesConfig {
                                 .filters(filter -> filter.rewritePath("/api/psp/(?<path>.*)", "/${path}"))
                                 .uri(properties.pspUri()))
                 .build();
+    }
+
+    /**
+     * Booking runs on two instances. A refused connection never reached the service, so it is safe to try the other
+     * instance whatever the method; a request that did reach one is never sent twice.
+     */
+    private static GatewayFilterSpec booking(GatewayFilterSpec filter) {
+        return filter.rewritePath("/api/booking/?(?<path>.*)", "/${path}")
+                .retry(retry -> retry.setRetries(1)
+                        .setMethods(
+                                HttpMethod.GET, HttpMethod.POST, HttpMethod.PUT, HttpMethod.PATCH, HttpMethod.DELETE)
+                        .setSeries()
+                        .setExceptions(ConnectException.class));
     }
 }

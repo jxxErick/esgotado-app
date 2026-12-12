@@ -5,6 +5,20 @@ server:
 spring:
   application:
     name: gateway
+  data:
+    redis:
+      # The rate limit buckets (docs/02-design.md §10)
+      host: ${REDIS_HOST:localhost}
+      port: 6379
+      password: ${REDIS_PASSWORD:}
+      timeout: 2s
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          # Tokens carry the public issuer; the keys come over the internal network
+          issuer-uri: ${JWT_ISSUER:http://localhost:8040/auth/realms/soldout}
+          jwk-set-uri: ${JWT_JWK_SET_URI:http://localhost:8040/auth/realms/soldout/protocol/openid-connect/certs}
   cloud:
     discovery:
       client:
@@ -15,14 +29,25 @@ spring:
               - uri: ${BOOKING_1_URI:http://localhost:8082}
               - uri: ${BOOKING_2_URI:http://localhost:8082}
     loadbalancer:
+      # The health check keeps its own list, so the plain cache stays off
       cache:
         enabled: false
+      # An instance whose readiness is not UP leaves the turn until it comes back
+      configurations: health-check
+      health-check:
+        path:
+          default: /actuator/health/readiness
+        interval: 5s
 
 soldout:
   gateway:
     catalog-uri: ${CATALOG_URI:http://localhost:8081}
     payment-uri: ${PAYMENT_URI:http://localhost:8083}
     psp-uri: ${PSP_URI:http://localhost:8084}
+    # Per user, on holds and the waiting room: 5 requests a second with bursts of up to 10
+    rate-limit:
+      replenish-rate: ${RATE_LIMIT_PER_SECOND:5}
+      burst-capacity: ${RATE_LIMIT_BURST:10}
 
 management:
   endpoints:

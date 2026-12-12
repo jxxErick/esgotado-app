@@ -197,6 +197,8 @@ services:
       context: .
       dockerfile: gateway/Dockerfile
     depends_on:
+      redis:
+        condition: service_healthy
       catalog-service:
         condition: service_healthy
       booking-service-1:
@@ -208,11 +210,18 @@ services:
       psp-simulator:
         condition: service_healthy
     environment:
+      # The gateway checks every token first; each service checks it again (docs/02-design.md §9)
+      <<: *jwt
       CATALOG_URI: http://catalog-service:8081
       BOOKING_1_URI: http://booking-service-1:8082
       BOOKING_2_URI: http://booking-service-2:8082
       PAYMENT_URI: http://payment-service:8083
       PSP_URI: http://psp-simulator:8084
+      # Rate limit buckets per user (docs/02-design.md §10)
+      REDIS_HOST: redis
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      RATE_LIMIT_PER_SECOND: ${RATE_LIMIT_PER_SECOND:-5}
+      RATE_LIMIT_BURST: ${RATE_LIMIT_BURST:-10}
       TZ: America/Sao_Paulo
 
   frontend:
