@@ -21,3 +21,22 @@ management:
     health:
       probes:
         enabled: true
+
+soldout:
+  psp:
+    # The merchant's key and the webhook secret come from the .env; without them the bank does not start
+    api-key: ${PSP_API_KEY:}
+    merchant-name: Esgotado Ingressos
+    merchant-city: Sao Paulo
+    pix-location: pix.esgotado.dev/qr/v2
+    pix-expiration: 15m
+    card-processing-delay: 1s
+    card-decline-rate: ${PSP_CARD_DECLINE_RATE:0.0}
+    job-interval: 250ms
+    webhook-url: ${PSP_WEBHOOK_URL:http://localhost:8083/webhooks/psp}
+    webhook-secret: ${PSP_WEBHOOK_SECRET:}
+    webhook-timeout: 3s
+    # 1s, 2s, 4s ... up to 30s between tries: about four minutes before giving up
+    webhook-max-attempts: 12
+    webhook-first-retry: 1s
+    webhook-max-retry: 30s

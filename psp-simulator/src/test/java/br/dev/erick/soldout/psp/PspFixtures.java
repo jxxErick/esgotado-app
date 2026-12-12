@@ -1,0 +1,38 @@
+package br.dev.erick.soldout.psp;
+
+import br.dev.erick.soldout.psp.config.PspProperties;
+import java.net.URI;
+import java.time.Duration;
+import java.time.Instant;
+
+/** Values shared by the bank's tests. */
+public final class PspFixtures {
+
+    public static final String API_KEY = "test-api-key";
+    public static final String WEBHOOK_SECRET = "test-webhook-secret";
+    public static final Instant NOW = Instant.parse("2026-12-12T15:00:00Z");
+
+    private PspFixtures() {}
+
+    public static PspProperties properties() {
+        return properties(0.0, 12);
+    }
+
+    public static PspProperties properties(double cardDeclineRate, int webhookMaxAttempts) {
+        return new PspProperties(
+                API_KEY,
+                "Esgotado Ingressos",
+                "Sao Paulo",
+                "pix.esgotado.dev/qr/v2",
+                Duration.ofMinutes(15),
+                Duration.ofSeconds(1),
+                cardDeclineRate,
+                Duration.ofMillis(250),
+                URI.create("http://localhost:8083/webhooks/psp"),
+                WEBHOOK_SECRET,
+                Duration.ofSeconds(3),
+                webhookMaxAttempts,
+                Duration.ofSeconds(1),
+                Duration.ofSeconds(30));
+    }
+}

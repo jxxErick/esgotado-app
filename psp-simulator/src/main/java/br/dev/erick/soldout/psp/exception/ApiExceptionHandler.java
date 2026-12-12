@@ -12,6 +12,8 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingRequestHeaderException;
+import org.springframework.web.bind.ServletRequestBindingException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
@@ -59,6 +61,11 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
                 exception.getMessage());
     }
 
+    @ExceptionHandler(UnauthorizedException.class)
+    ProblemDetail unauthorized(UnauthorizedException exception) {
+        return problem(HttpStatus.UNAUTHORIZED, typeOf(exception), "Não autorizado", exception.getMessage());
+    }
+
     @ExceptionHandler(ForbiddenException.class)
     ProblemDetail forbidden(ForbiddenException exception) {
         return problem(HttpStatus.FORBIDDEN, typeOf(exception), "Acesso negado", exception.getMessage());
@@ -88,6 +95,21 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return ResponseEntity.badRequest().body(body);
     }
 
+    /** A missing X-Api-Key or Idempotency-Key says which header is missing, not just that something is wrong. */
+    @Override
+    protected ResponseEntity<Object> handleServletRequestBindingException(
+            ServletRequestBindingException exception, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        if (exception instanceof MissingRequestHeaderException missingHeader) {
+            ProblemDetail body = problem(
+                    HttpStatus.BAD_REQUEST,
+                    "missing-header",
+                    "Dados inválidos",
+                    "Envie o cabeçalho " + missingHeader.getHeaderName() + ".");
+            return ResponseEntity.badRequest().body(body);
+        }
+        return super.handleServletRequestBindingException(exception, headers, status, request);
+    }
+
     @Override
     protected ResponseEntity<Object> handleExceptionInternal(
             Exception exception, Object body, HttpHeaders headers, HttpStatusCode statusCode, WebRequest request) {
@@ -105,7 +127,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return problem;
     }
 
-    /** NotFoundException becomes not-found, SeatUnavailableException becomes seat-unavailable. */
+    /** NotFoundException becomes not-found, ChargeAlreadyPaidException becomes charge-already-paid. */
     private static String typeOf(RuntimeException exception) {
         String name = exception.getClass().getSimpleName().replaceFirst("Exception$", "");
         return name.replaceAll("([a-z0-9])([A-Z])", "$1-$2").toLowerCase(Locale.ROOT);
