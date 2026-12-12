@@ -33,6 +33,8 @@ x-booking: &booking
     REDIS_PASSWORD: ${REDIS_PASSWORD}
     # postgres or redis: which seat lock the two instances use (docs/02-design.md §5)
     SEAT_LOCK: ${SEAT_LOCK:-postgres}
+    # How long a hold lasts, which is also the time to pay; 30s makes the smoke test quick
+    HOLD_DURATION: ${HOLD_DURATION:-10m}
     TZ: America/Sao_Paulo
 
 services:
@@ -171,6 +173,9 @@ services:
       DB_USER: payment
       DB_PASSWORD: ${PAYMENT_DB_PASSWORD}
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      PSP_URL: http://psp-simulator:8084
+      PSP_API_KEY: ${PSP_API_KEY:?copy .env.example to .env}
+      PSP_WEBHOOK_SECRET: ${PSP_WEBHOOK_SECRET:?copy .env.example to .env}
       TZ: America/Sao_Paulo
 
   psp-simulator:
@@ -179,6 +184,11 @@ services:
       context: .
       dockerfile: psp-simulator/Dockerfile
     environment:
+      PSP_API_KEY: ${PSP_API_KEY:?copy .env.example to .env}
+      PSP_WEBHOOK_SECRET: ${PSP_WEBHOOK_SECRET:?copy .env.example to .env}
+      # The webhooks go over the internal network; the gateway does not expose this route
+      PSP_WEBHOOK_URL: http://payment-service:8083/webhooks/psp
+      PSP_CARD_DECLINE_RATE: ${PSP_CARD_DECLINE_RATE:-0.0}
       TZ: America/Sao_Paulo
 
   gateway:
