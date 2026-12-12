@@ -67,9 +67,9 @@ A estrutura de pastas de cada serviço está em [04-code-standards.md §1](04-co
 | `event_sale` | `id` (= id do evento), `organizer_id`, `title`, `venue_name`, `city`, `starts_at`, `max_seats_per_order`, `waiting_room_enabled`, `admission_batch_size`, `admission_interval_seconds` — cópia local do que o catálogo publicou |
 | `event_seat` | `id`, `event_id`, `seat_id`, `sector_id`, `sector_name`, `row_label`, `number`, `price`, `position` (ordem no mapa, como o catálogo publicou), `status` (AVAILABLE, HELD, SOLD), `hold_id`, `version`, `updated_at`; único (`event_id`, `seat_id`) |
 | `hold` | `id`, `event_id`, `customer_id`, `idempotency_key`, `status` (ACTIVE, CONVERTED, RELEASED, EXPIRED), `expires_at`, `created_at`, `ended_at`, `version`; único (`customer_id`, `idempotency_key`); índice único parcial (`event_id`, `customer_id`) onde `status = 'ACTIVE'` |
-| `customer_order` | `id`, `hold_id` (único), `event_id`, `customer_id`, `status`, `payment_method`, `total_amount`, `expires_at`, `confirmed_at`, `version` |
-| `order_item` | `id`, `order_id`, `seat_id`, `sector_name`, `row_label`, `number`, `ticket_type` (FULL, HALF), `unit_price`, `service_fee` |
-| `ticket` | `id`, `order_id`, `event_id`, `seat_id`, rótulos do assento, `ticket_type`, `holder_name`, `code`, `status` (VALID, USED), `checked_in_at`, `checked_in_gate` |
+| `customer_order` | `id`, `hold_id` (único), `event_id`, `customer_id`, `status`, `payment_method`, `total_amount`, `expires_at` (o mesmo do hold: é o prazo para pagar), `created_at`, `updated_at`, `confirmed_at`, `version` |
+| `order_item` | `id`, `order_id`, `position`, `seat_id`, `sector_name`, `row_label`, `number`, `ticket_type` (FULL, HALF), `unit_price`, `service_fee`; único (`order_id`, `position`) |
+| `ticket` | `id`, `order_id`, `event_id`, `customer_id`, `seat_id`, rótulos do assento, `ticket_type`, `code`, `status` (VALID, USED), `issued_at`, `checked_in_at`, `checked_in_gate`, `version`; único (`event_id`, `seat_id`): um assento nunca tem dois ingressos |
 | `signing_key` | `id`, `algorithm`, `public_key`, `private_key`, `created_at` — o par Ed25519 dos ingressos nasce no primeiro boot |
 | `outbox_message`, `processed_message` | ver §6 |
 
@@ -79,8 +79,8 @@ Redis (booking): `seat-lock:{eventId}:{seatId}` (trava rápida, §5), `waiting-r
 
 | Tabela | Colunas principais |
 |---|---|
-| `payment` | `id`, `order_id` (único), `customer_id`, `amount`, `method` (PIX, CARD), `status`, `psp_charge_id`, `pix_copy_paste`, `attempts`, `next_attempt_at`, `expires_at`, `version` |
-| `refund` | `id`, `payment_id`, `amount`, `status` (REQUESTED, COMPLETED), `psp_refund_id`, `reason`, `attempts`, `next_attempt_at` |
+| `payment` | `id` (é a `Idempotency-Key` da cobrança), `order_id` (único), `customer_id`, `amount`, `method` (PIX, CARD), `status`, `psp_charge_id`, `pix_copy_paste`, `attempts`, `next_attempt_at`, `expires_at`, `created_at`, `updated_at`, `approved_at`, `version` |
+| `refund` | `id` (é a `Idempotency-Key` do estorno), `payment_id` (único), `amount`, `status` (REQUESTED, COMPLETED), `psp_refund_id`, `reason`, `attempts`, `next_attempt_at`, `created_at`, `completed_at`, `version` |
 | `webhook_receipt` | `event_id` (id do webhook no banco, PK), `charge_id`, `type`, `received_at` — webhook repetido é ignorado |
 | `outbox_message`, `processed_message` | ver §6 |
 
@@ -120,6 +120,8 @@ Redis (booking): `seat-lock:{eventId}:{seatId}` (trava rápida, §5), `waiting-r
 // SeatsChanged
 { "eventId": "…", "seats": [ { "seatId": "…", "status": "HELD" } ] }
 ```
+
+**Um listener por tópico.** Cada serviço lê um tópico com um único `@KafkaListener` que despacha pelo `message-type` (`OrderEventsListener` no payment, `PaymentResultListener` no booking). As mensagens de um pedido têm a mesma chave e caem na mesma partição, então chegam na ordem em que saíram: um `OrderExpired` nunca passa na frente do `OrderPlaced`. Dois listeners no mesmo grupo dividiriam as partições entre si; em grupos diferentes, perderiam essa ordem.
 
 Por que Kafka e como nada se perde nem duplica: [ADR 0003](adr/0003-kafka-outbox-inbox.md) e §6.
 
@@ -163,7 +165,7 @@ Se o número de linhas alteradas for menor que o de assentos pedidos, a transaç
 
 1. `POST /holds` → a trava segura os assentos (§5), grava o hold (10 min) e, depois do commit, publica `SeatsChanged` (HELD).
 2. `POST /orders` → aplica as regras de preço, grava o pedido `PENDING_PAYMENT` + outbox `OrderPlaced`.
-3. payment consome `OrderPlaced` → grava `payment` `PENDING` → **fora da transação** chama o simulador (`POST /charges`, com circuit breaker, retry e timeout) → `AWAITING_PAYMENT` com o Pix copia e cola.
+3. payment consome `OrderPlaced` → grava `payment` `PENDING` e faz o commit → **fora da transação** chama o simulador (`POST /charges`, com circuit breaker, retry e timeout; o Pix leva o prazo do pedido) → um segundo commit curto grava `AWAITING_PAYMENT` com o Pix copia e cola. Uma conexão do banco nunca fica presa esperando o banco.
 4. A tela consulta `GET /api/payments/orders/{id}` até o Pix aparecer; o cliente "paga no app do banco" (`POST /api/psp/charges/{id}/pay`).
 5. O simulador manda o webhook `charge.paid` (HMAC) → payment confere assinatura, idempotência e estado → `APPROVED` + outbox `PaymentApproved`.
 6. booking consome `PaymentApproved` → pedido `CONFIRMED`, assentos `SOLD`, hold `CONVERTED`, ingressos emitidos com QR assinado → `SeatsChanged` (SOLD).
@@ -172,13 +174,15 @@ Se o número de linhas alteradas for menor que o de assentos pedidos, a transaç
 
 | Situação | O que acontece |
 |---|---|
-| Pedido vence sem pagamento | O job de vencimento libera os assentos, marca hold `EXPIRED` e pedido `EXPIRED` + outbox `OrderExpired` → payment cancela a cobrança no banco |
+| Pedido vence sem pagamento | O job de vencimento libera os assentos, marca hold `EXPIRED` e pedido `EXPIRED` + outbox `OrderExpired` → payment cancela a cobrança no banco. Se o cancelamento não chegar, o Pix vence sozinho no banco, porque nasceu com o prazo do pedido |
 | Cartão recusado | Webhook `charge.declined` → `PaymentDeclined` → pedido `CANCELLED`, hold `RELEASED`, assentos livres |
-| Pagou depois de vencer | `PaymentApproved` encontra o pedido `EXPIRED` → pedido `REFUND_PENDING` + outbox `RefundRequested` → payment estorna no banco → webhook `charge.refunded` → `PaymentRefunded` → pedido `REFUNDED` |
+| Pagou depois de vencer | **O dinheiro sempre ganha:** `charge.paid` aprova o pagamento mesmo `CANCELLED` ou `EXPIRED`. `PaymentApproved` encontra o pedido `EXPIRED` → pedido `REFUND_PENDING` + outbox `RefundRequested` → payment estorna no banco (estorno que falha volta a ser tentado até o banco aceitar) → webhook `charge.refunded` → `PaymentRefunded` → pedido `REFUNDED` |
 | Banco fora do ar | O pagamento fica `PENDING`; um job refaz a cobrança com backoff exponencial (até 60 s) enquanto o pedido não vence. O circuit breaker abre depois de 50% de falhas e evita martelar o banco |
 | Webhook duplicado | `webhook_receipt` já tem o id → 200 e nada muda |
 | Webhook atrasado ou fora de ordem | A máquina de estados do `payment` só aceita transições válidas; o resto é ignorado |
-| Pagamento aprovado e vencimento no mesmo instante | `@Version` no pedido: uma das transações perde, o Kafka tenta de novo e ela enxerga o estado novo |
+| Pagamento aprovado e vencimento no mesmo instante | Os dois travam a linha do hold antes de mexer no pedido, e quem trava primeiro decide. Se o pagamento chega antes do job de vencimento, o pedido confirma, mesmo com o prazo recém-passado; se o job chega antes, o pagamento vira estorno |
+| Webhook chega antes da resposta do `POST /charges` | `PENDING` também aceita `APPROVED`; a resposta que chega depois só guarda o id da cobrança e não desfaz nada |
+| Pagamento cancelado enquanto a cobrança estava sendo criada | A resposta do banco encontra o pagamento encerrado, e o payment cancela essa cobrança na hora |
 
 ### 7.3 Estados
 
@@ -189,7 +193,7 @@ Pedido:     PENDING_PAYMENT ──aprovado──► CONFIRMED
 Hold:       ACTIVE ──► CONVERTED | RELEASED | EXPIRED
 Assento:    AVAILABLE ⇄ HELD ──► SOLD
 Pagamento:  PENDING ──► AWAITING_PAYMENT ──► APPROVED ──► REFUNDED
-                                    └──► DECLINED | CANCELLED | EXPIRED
+                                    └──► DECLINED | CANCELLED | EXPIRED ──pago depois──► APPROVED
 Ingresso:   VALID ──► USED
 Evento:     DRAFT ──► PUBLISHED
 ```
@@ -251,7 +255,7 @@ Pelo gateway, tudo fica em `/api/<serviço>/…`; dentro do serviço a rota não
 | Método | Rota | Quem | O que faz |
 |---|---|---|---|
 | GET | `/orders/{orderId}` | dono | Status do pagamento e Pix copia e cola |
-| POST | `/webhooks/psp` | só o banco (HMAC, rede interna) | Recebe o webhook; o gateway não expõe esta rota |
+| POST | `/webhooks/psp` | só o banco (HMAC, rede interna) | Recebe o webhook (`charge.paid`, `charge.declined`, `charge.cancelled`, `charge.expired`, `charge.refunded`); responde 204, inclusive para um evento repetido. O gateway não expõe esta rota |
 
 **psp-simulator** (`/api/psp`, só as rotas do "app do banco" e do caos)
 
@@ -269,7 +273,7 @@ Pelo gateway, tudo fica em `/api/<serviço>/…`; dentro do serviço a rota não
 - **Keycloak** (realm `soldout`): cliente `soldout-web` (público, PKCE S256) para o site; cliente `soldout-cli` (público, *direct access grants*) só para scripts e k6. Papéis de realm `customer`, `organizer`, `gate`, `admin`. Usuários de demonstração no `infra/keycloak/realm-soldout.json`.
 - **Emissor único:** o Keycloak emite tudo com `iss = http://localhost:8040/auth/realms/soldout` (`KC_HOSTNAME`); os serviços baixam as chaves pela rede interna (`jwk-set-uri`) e conferem o emissor.
 - **Defesa em profundidade:** o gateway valida o JWT e **cada serviço valida de novo**; papel por rota; dono conferido no service (`customerId = sub`).
-- **Webhook:** `X-Psp-Signature: sha256=hex(HMAC(segredo, timestamp + "." + corpo))`, `X-Psp-Timestamp` (recusa diferença > 5 min) e `X-Psp-Event-Id` (idempotência).
+- **Webhook:** `X-Psp-Signature: sha256=hex(HMAC(segredo, timestamp + "." + corpo))`, `X-Psp-Timestamp` (recusa diferença > 5 min), comparação em tempo constante. A idempotência usa o `eventId` de dentro do corpo assinado; o `X-Psp-Event-Id` não é assinado e por isso precisa bater com ele.
 - **Ingresso:** Ed25519; o par nasce no primeiro boot e fica em `signing_key` (ou vem do ambiente).
 - **Passe da fila:** HMAC-SHA256 com segredo compartilhado pelas duas instâncias do booking.
 - **Segredos:** só no ambiente (`.env`, fora do git). O `.env.example` traz valores de demonstração para rodar local.

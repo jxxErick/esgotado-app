@@ -4,7 +4,7 @@
 
 > Venda de ingressos que aguenta a abertura das vendas: **fila virtual justa**, **mapa de assentos ao vivo** e **nenhum lugar vendido duas vezes**, nem com milhares de pessoas clicando no mesmo segundo.
 
-**Status:** Marco 2 (reserva) pronto em 11/12/2026: o evento publicado vira venda no booking, o cliente segura assentos por 10 minutos (tudo ou nada) e o mapa muda ao vivo por SSE nas duas instâncias. O catálogo do Marco 1 já cadastra, publica e busca. Os próximos marcos estão no [plano](docs/03-todo.md).
+**Status:** Marco 3 (pagamento e saga) pronto em 12/12/2026: o cliente fecha o pedido com inteira ou meia, paga o Pix no "app do banco" e recebe os ingressos com QR assinado; o pedido que vence devolve os assentos, e o Pix pago tarde demais é estornado sozinho. Antes disso já funcionavam o catálogo (Marco 1) e a reserva com mapa ao vivo (Marco 2). Os próximos marcos estão no [plano](docs/03-todo.md).
 
 **Stack:** Java 21 (roda no JRE 25) · Spring Boot 4.2 · Spring Cloud Gateway 5 · Kafka 4 (KRaft) · PostgreSQL 17 · Redis 8 · Keycloak 26 · Angular 22 · Docker Compose (porta 8040).
 
@@ -92,6 +92,26 @@ Para ver o mapa mudar ao vivo enquanto alguém segura e solta assentos:
 ```bash
 curl -N http://localhost:8040/api/booking/events/<id-do-evento>/seats/stream
 ```
+
+**Pedido e pagamento** (`/api/booking`, `/api/payments` e o "app do banco" em `/api/psp`):
+
+| O quê | Rota | Quem |
+|---|---|---|
+| Fechar o pedido a partir da reserva: inteira ou meia em cada assento, mais 10% de taxa | `POST /api/booking/orders` | cliente |
+| Meus pedidos, ou um deles com o status | `GET /api/booking/orders`, `GET /api/booking/orders/{id}` | cliente |
+| Status do pagamento e o Pix copia e cola (BR Code, com CRC) | `GET /api/payments/orders/{orderId}` | cliente |
+| Ver a cobrança e "pagar no app do banco" | `GET /api/psp/charges/{id}`, `POST /api/psp/charges/{id}/pay` | qualquer um |
+| Meus ingressos, cada um com o QR assinado em Ed25519 | `GET /api/booking/tickets` | cliente |
+
+O pagamento chama o banco fora de qualquer transação, com timeout, retry e circuit breaker; a cobrança que o banco não aceitou volta a ser tentada com pausas cada vez maiores, até 60 s, enquanto o pedido não vence. O webhook do banco chega assinado com HMAC e vale uma vez só. O pedido que vence devolve os assentos e cancela a cobrança; se o dinheiro chegar mesmo assim, ele volta sozinho num estorno. O banco aprova o cartão sozinho em um segundo; com `PSP_CARD_DECLINE_RATE` no `.env`, ele passa a recusar uma parte.
+
+Para comprar de ponta a ponta na stack que está no ar:
+
+```bash
+node scripts/smoke-purchase.mjs
+```
+
+Ele cria um evento, compra no Pix e no cartão e confere os ingressos. Com `HOLD_DURATION=30s` no `.env` (e o booking recriado com `docker compose up -d`), também vê um pedido vencer e um pagamento atrasado virar estorno; essa parte para e sobe o `payment-service`.
 
 ## Desenvolvimento
 

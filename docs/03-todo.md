@@ -46,14 +46,14 @@
 ## Marco 3 — Pagamento e saga
 *Pronto quando:* fecho o pedido, pago o Pix no "app do banco" e recebo os ingressos; deixo vencer e os assentos voltam; pago atrasado e o estorno acontece sozinho.
 
-- [ ] **T3.1** psp-simulator: cobranças Pix e cartão em memória, Pix copia e cola no padrão BR Code (CRC16), pagar, cancelar, estornar, vencer, webhooks assinados com retentativa **(RF13, RF14)**
-- [ ] **T3.2** booking: pedido com a cadeia de `PriceRule` (`HalfPriceRule`, `ServiceFeeRule`), um pedido por hold, outbox `OrderPlaced` **(RF12)**
-- [ ] **T3.3** payment: Flyway, `OrderPlacedListener` + inbox, `PaymentMethodHandler` (Pix, cartão), `PspClient` com circuit breaker, retry e timeout, cobrança fora da transação e job de nova tentativa **(RF20, RNF04)**
-- [ ] **T3.4** payment: webhook com HMAC, timestamp e idempotência; máquina de estados; outbox `PaymentApproved`, `PaymentDeclined`, `PaymentRefunded` **(RF19)**
-- [ ] **T3.5** booking: `PaymentResultListener` — confirma (assentos `SOLD`, ingressos com QR assinado por `TicketSigner` Ed25519), cancela, ou pede estorno quando o pedido já venceu **(RF15, RF16, RF18, RF21)**
-- [ ] **T3.6** booking: vencimento do pedido + `OrderExpired`; payment cancela a cobrança **(RF17)**
-- [ ] **T3.7** payment: estorno (`RefundRequestedListener` + retentativa) → `PaymentRefunded` → pedido `REFUNDED` **(RF18)**
-- [ ] **T3.8** Script de fumaça que compra de ponta a ponta na stack do compose
+- [x] **T3.1** psp-simulator: cobranças Pix e cartão em memória, Pix copia e cola no padrão BR Code (CRC16), pagar, cancelar, estornar, vencer, webhooks assinados com retentativa **(RF13, RF14)**
+- [x] **T3.2** booking: pedido com a cadeia de `PriceRule` (`HalfPriceRule`, `ServiceFeeRule`), um pedido por hold, outbox `OrderPlaced` **(RF12)**
+- [x] **T3.3** payment: Flyway, `OrderEventsListener` (um listener para `order.events`, §4) + inbox, `PaymentMethodHandler` (Pix, cartão), `PspClient` com circuit breaker, retry e timeout, cobrança fora da transação e job de nova tentativa **(RF20, RNF04)**
+- [x] **T3.4** payment: webhook com HMAC, timestamp e idempotência; máquina de estados; outbox `PaymentApproved`, `PaymentDeclined`, `PaymentRefunded` **(RF19)**
+- [x] **T3.5** booking: `PaymentResultListener` — confirma (assentos `SOLD`, ingressos com QR assinado por `TicketSigner` Ed25519), cancela, ou pede estorno quando o pedido já venceu **(RF15, RF16, RF18, RF21)**
+- [x] **T3.6** booking: vencimento do pedido + `OrderExpired`; payment cancela a cobrança **(RF17)**
+- [x] **T3.7** payment: estorno (`RefundRequested` no `OrderEventsListener` + retentativa) → `PaymentRefunded` → pedido `REFUNDED` **(RF18)**
+- [x] **T3.8** Script de fumaça que compra de ponta a ponta na stack do compose (`scripts/smoke-purchase.mjs`)
 
 ## Marco 4 — Gateway, login e 2 instâncias
 *Pronto quando:* tudo passa pelo gateway com JWT, o rate limit devolve 429, o booking roda com 2 instâncias e a trava segura entre elas.
