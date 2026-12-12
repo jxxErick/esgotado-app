@@ -58,6 +58,18 @@ public class RedisSeatLockStrategy implements SeatLockStrategy {
         return seatIds;
     }
 
+    /** A sold seat is out of the race for good: the database says SOLD, so the Redis locks can go. */
+    @Override
+    public List<UUID> sell(UUID eventId, UUID holdId) {
+        List<UUID> seatIds = database.sell(eventId, holdId);
+        whenTransactionEnds(committed -> {
+            if (committed) {
+                unlockQuietly(eventId, seatIds, holdId);
+            }
+        });
+        return seatIds;
+    }
+
     /** @return true when this claim now owns the Redis locks; false when Redis is down and the database decides alone */
     private boolean lockInRedis(SeatClaim claim) {
         boolean locked;

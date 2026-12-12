@@ -8,6 +8,7 @@ import br.dev.erick.soldout.booking.model.EventSale;
 import br.dev.erick.soldout.booking.model.EventSeat;
 import br.dev.erick.soldout.booking.model.Hold;
 import br.dev.erick.soldout.booking.model.SeatClaim;
+import br.dev.erick.soldout.booking.model.SeatStatus;
 import br.dev.erick.soldout.booking.repository.EventSaleRepository;
 import br.dev.erick.soldout.booking.repository.EventSeatRepository;
 import br.dev.erick.soldout.booking.repository.HoldRepository;
@@ -142,6 +143,25 @@ abstract class SeatLockStrategyContract {
         UUID next = hold(pair, inTenMinutes());
 
         assertThat(holderOf(pair.getFirst())).isEqualTo(next);
+    }
+
+    @Test
+    void soldSeatsStaySoldAndGoToNobodyElse() {
+        List<UUID> pair = seatIds.subList(0, 2);
+        UUID buyer = hold(pair, inTenMinutes());
+
+        List<UUID> sold = transactions.execute(status -> strategy.sell(eventId, buyer));
+
+        assertThat(sold).containsExactlyElementsOf(pair);
+
+        assertThat(release(buyer)).isEmpty();
+        assertThatThrownBy(() -> hold(pair, inTenMinutes())).isInstanceOf(SeatUnavailableException.class);
+        assertThat(holderOf(pair.getFirst())).isEqualTo(buyer);
+        assertThat(seats.findByEventIdOrderByPosition(eventId).subList(0, 2))
+                .extracting(EventSeat::getStatus)
+                .containsOnly(SeatStatus.SOLD);
+        // Nothing left to race for: no lock of the sold seats stays behind in Redis
+        assertThat(seatLocks.isLocked(eventId, pair.getFirst())).isFalse();
     }
 
     /** Starts every claim at the same moment, each on a virtual thread, and waits for all of them. */

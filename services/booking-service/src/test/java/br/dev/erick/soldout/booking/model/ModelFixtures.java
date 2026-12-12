@@ -5,6 +5,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -76,6 +77,22 @@ public final class ModelFixtures {
     public static Hold overdueHold(UUID customerId) {
         return withId(Hold.start(
                 EVENT_ID, customerId, "key-0", NOW.minus(HOLD_DURATION).minusSeconds(60), NOW.minusSeconds(60)));
+    }
+
+    /** A1 as inteira (180 + 18 fee) and A2 as meia (90 + 9 fee), paid by Pix: R$ 297 in all. */
+    public static CustomerOrder pendingOrder(Hold hold) {
+        List<PricedSeat> seats = List.of(
+                new PricedSeat(
+                        pistaSeat(A1, 1),
+                        TicketType.FULL,
+                        new PriceBreakdown(new BigDecimal("180.00"), new BigDecimal("18.00"))),
+                new PricedSeat(
+                        pistaSeat(A2, 2),
+                        TicketType.HALF,
+                        new PriceBreakdown(new BigDecimal("90.00"), new BigDecimal("9.00"))));
+        CustomerOrder order = CustomerOrder.place(hold, PaymentMethod.PIX, seats, NOW);
+        ReflectionTestUtils.setField(order, "id", UUID.randomUUID());
+        return order;
     }
 
     public static Hold withId(Hold hold) {

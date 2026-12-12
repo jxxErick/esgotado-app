@@ -45,6 +45,7 @@ import br.dev.erick.soldout.booking.model.Hold;
 import br.dev.erick.soldout.booking.model.HoldStatus;
 import br.dev.erick.soldout.booking.model.SeatClaim;
 import br.dev.erick.soldout.booking.model.SeatStatus;
+import br.dev.erick.soldout.booking.repository.CustomerOrderRepository;
 import br.dev.erick.soldout.booking.repository.EventSaleRepository;
 import br.dev.erick.soldout.booking.repository.EventSeatRepository;
 import br.dev.erick.soldout.booking.repository.HoldRepository;
@@ -69,14 +70,18 @@ class HoldServiceTest {
     private final EventSeatRepository seats = mock(EventSeatRepository.class);
     private final SeatLockStrategy seatLock = mock(SeatLockStrategy.class);
     private final SeatStatusPublisher seatStatus = mock(SeatStatusPublisher.class);
+    private final CustomerOrderRepository orders = mock(CustomerOrderRepository.class);
+    private final OrderService orderService = mock(OrderService.class);
     private final BookingProperties properties = new BookingProperties(
             BookingProperties.SeatLock.POSTGRES,
             HOLD_DURATION,
             Duration.ofSeconds(5),
             200,
             Duration.ofMinutes(30),
-            Duration.ofSeconds(15));
-    private final HoldService service = new HoldService(holds, sales, seats, seatLock, seatStatus, properties, CLOCK);
+            Duration.ofSeconds(15),
+            new BigDecimal("0.10"));
+    private final HoldService service =
+            new HoldService(holds, sales, seats, seatLock, seatStatus, orders, orderService, properties, CLOCK);
 
     @BeforeEach
     void onSaleWithAllSeatsOfTheEvent() {
@@ -226,6 +231,54 @@ class HoldServiceTest {
         assertThat(hold.getStatus()).isEqualTo(HoldStatus.RELEASED);
         assertThat(hold.getEndedAt()).isEqualTo(NOW);
         verify(seatStatus).publishAfterCommit(EVENT_ID, List.of(A1, A2), SeatStatus.AVAILABLE);
+    }
+
+    @Test
+    void aHoldThatBecameAnOrderIsNotReleasedByHand() {
+        Hold hold = activeHold(CUSTOMER);
+        when(holds.findLockedById(hold.getId())).thenReturn(Optional.of(hold));
+        when(orders.existsByHoldId(hold.getId())).thenReturn(true);
+
+        assertThatThrownBy(() -> service.release(hold.getId(), CUSTOMER))
+                .isInstanceOf(ConflictException.class)
+                .hasMessage("Essa reserva já virou um pedido.");
+        assertThat(hold.isActive()).isTrue();
+        verifyNoInteractions(seatLock);
+    }
+
+    @Test
+    void expiringAHoldAlsoExpiresTheOrderWaitingForPayment() {
+        Hold overdue = overdueHold(CUSTOMER);
+        when(seatLock.release(EVENT_ID, overdue.getId())).thenReturn(List.of(A1));
+
+        service.expire(overdue, NOW);
+
+        assertThat(overdue.getStatus()).isEqualTo(HoldStatus.EXPIRED);
+        verify(seatStatus).publishAfterCommit(EVENT_ID, List.of(A1), SeatStatus.AVAILABLE);
+        verify(orderService).expireWithHold(overdue, NOW);
+    }
+
+    @Test
+    void convertingSellsTheSeatsAndAnnouncesThem() {
+        Hold hold = activeHold(CUSTOMER);
+        when(seatLock.sell(EVENT_ID, hold.getId())).thenReturn(List.of(A1, A2));
+
+        service.convert(hold, NOW);
+
+        assertThat(hold.getStatus()).isEqualTo(HoldStatus.CONVERTED);
+        verify(seatStatus).publishAfterCommit(EVENT_ID, List.of(A1, A2), SeatStatus.SOLD);
+    }
+
+    @Test
+    void aCancelledOrderPutsItsSeatsBackOnSale() {
+        Hold hold = activeHold(CUSTOMER);
+        when(seatLock.release(EVENT_ID, hold.getId())).thenReturn(List.of(A1));
+
+        service.endWithCancelledOrder(hold, NOW);
+
+        assertThat(hold.getStatus()).isEqualTo(HoldStatus.RELEASED);
+        verify(seatStatus).publishAfterCommit(EVENT_ID, List.of(A1), SeatStatus.AVAILABLE);
+        verifyNoInteractions(orderService);
     }
 
     @Test

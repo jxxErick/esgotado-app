@@ -5,6 +5,7 @@ import br.dev.erick.soldout.booking.dto.CreateHoldRequest;
 import br.dev.erick.soldout.booking.dto.HoldResponse;
 import br.dev.erick.soldout.booking.exception.ActiveHoldException;
 import br.dev.erick.soldout.booking.exception.BusinessRuleException;
+import br.dev.erick.soldout.booking.exception.ConflictException;
 import br.dev.erick.soldout.booking.exception.ForbiddenException;
 import br.dev.erick.soldout.booking.exception.NotFoundException;
 import br.dev.erick.soldout.booking.model.EventSale;
@@ -12,6 +13,7 @@ import br.dev.erick.soldout.booking.model.Hold;
 import br.dev.erick.soldout.booking.model.HoldStatus;
 import br.dev.erick.soldout.booking.model.SeatClaim;
 import br.dev.erick.soldout.booking.model.SeatStatus;
+import br.dev.erick.soldout.booking.repository.CustomerOrderRepository;
 import br.dev.erick.soldout.booking.repository.EventSaleRepository;
 import br.dev.erick.soldout.booking.repository.EventSeatRepository;
 import br.dev.erick.soldout.booking.repository.HoldRepository;
@@ -35,6 +37,8 @@ public class HoldService {
     private final EventSeatRepository seats;
     private final SeatLockStrategy seatLock;
     private final SeatStatusPublisher seatStatus;
+    private final CustomerOrderRepository orders;
+    private final OrderService orderService;
     private final BookingProperties properties;
     private final Clock clock;
 
@@ -44,6 +48,8 @@ public class HoldService {
             EventSeatRepository seats,
             SeatLockStrategy seatLock,
             SeatStatusPublisher seatStatus,
+            CustomerOrderRepository orders,
+            OrderService orderService,
             BookingProperties properties,
             Clock clock) {
         this.holds = holds;
@@ -51,6 +57,8 @@ public class HoldService {
         this.seats = seats;
         this.seatLock = seatLock;
         this.seatStatus = seatStatus;
+        this.orders = orders;
+        this.orderService = orderService;
         this.properties = properties;
         this.clock = clock;
     }
@@ -86,19 +94,41 @@ public class HoldService {
         return view(hold);
     }
 
-    /** The customer lets the seats go before ordering (RF10). */
+    /** The customer lets the seats go before ordering (RF10); once the order exists, the order decides. */
     @Transactional
     public void release(UUID holdId, UUID customerId) {
         Hold hold = holds.findLockedById(holdId).orElseThrow(HoldService::holdNotFound);
         requireOwner(hold, customerId);
+        if (orders.existsByHoldId(holdId)) {
+            throw new ConflictException("Essa reserva já virou um pedido.");
+        }
         hold.release(clock.instant());
         freeSeats(hold);
     }
 
-    /** Ends a hold whose time is up and frees its seats; the caller has the hold's row locked. */
+    /**
+     * Ends a hold whose time is up and frees its seats; an order still waiting for its payment expires with it. The
+     * caller has the hold's row locked.
+     */
     @Transactional(propagation = Propagation.MANDATORY)
     public void expire(Hold hold, Instant now) {
         hold.expire(now);
+        freeSeats(hold);
+        orderService.expireWithHold(hold, now);
+    }
+
+    /** The order was paid: its seats are sold for good (RF15). The caller has the hold's row locked. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void convert(Hold hold, Instant now) {
+        hold.convert(now);
+        List<UUID> sold = seatLock.sell(hold.getEventId(), hold.getId());
+        seatStatus.publishAfterCommit(hold.getEventId(), sold, SeatStatus.SOLD);
+    }
+
+    /** The order was cancelled: its seats go back on sale (RF16). The caller has the hold's row locked. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void endWithCancelledOrder(Hold hold, Instant now) {
+        hold.release(now);
         freeSeats(hold);
     }
 

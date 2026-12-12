@@ -55,6 +55,11 @@ public class Hold {
         end(HoldStatus.RELEASED, now, "Essa reserva já foi encerrada.");
     }
 
+    /** The order was paid: the seats now belong to it (RF15). */
+    public void convert(Instant now) {
+        end(HoldStatus.CONVERTED, now, "Essa reserva já foi encerrada.");
+    }
+
     /** Time ran out; the expiration job, or the customer's next hold, ends it. */
     public void expire(Instant now) {
         end(HoldStatus.EXPIRED, now, "Essa reserva já foi encerrada.");

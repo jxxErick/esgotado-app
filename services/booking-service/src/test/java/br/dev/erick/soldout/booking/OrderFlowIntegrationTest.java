@@ -1,0 +1,320 @@
+package br.dev.erick.soldout.booking;
+
+import static br.dev.erick.soldout.booking.controller.Logins.customer;
+import static java.nio.charset.StandardCharsets.UTF_8;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.awaitility.Awaitility.await;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import br.dev.erick.soldout.booking.dto.EventPublishedMessage;
+import br.dev.erick.soldout.booking.model.EventSeat;
+import br.dev.erick.soldout.booking.model.Hold;
+import br.dev.erick.soldout.booking.model.HoldStatus;
+import br.dev.erick.soldout.booking.model.SeatStatus;
+import br.dev.erick.soldout.booking.model.TicketClaims;
+import br.dev.erick.soldout.booking.repository.EventSeatRepository;
+import br.dev.erick.soldout.booking.repository.HoldRepository;
+import br.dev.erick.soldout.booking.service.EventSaleService;
+import br.dev.erick.soldout.booking.service.HoldExpirationService;
+import br.dev.erick.soldout.booking.service.TicketVerifier;
+import com.jayway.jsonpath.JsonPath;
+import java.math.BigDecimal;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.stream.IntStream;
+import org.apache.kafka.clients.consumer.Consumer;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.apache.kafka.clients.producer.ProducerRecord;
+import org.apache.kafka.common.TopicPartition;
+import org.apache.kafka.common.header.Header;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.kafka.core.ConsumerFactory;
+import org.springframework.kafka.core.KafkaTemplate;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import tools.jackson.databind.json.JsonMapper;
+
+/** The order's side of the saga, with the payment service played by hand on Kafka (T3.2, T3.5, T3.6). */
+@IntegrationTest
+class OrderFlowIntegrationTest {
+
+    private static final Duration WAIT = Duration.ofSeconds(20);
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    private KafkaTemplate<String, String> kafkaTemplate;
+
+    @Autowired
+    private ConsumerFactory<String, String> consumerFactory;
+
+    @Autowired
+    private JsonMapper jsonMapper;
+
+    @Autowired
+    private EventSaleService eventSales;
+
+    @Autowired
+    private EventSeatRepository seats;
+
+    @Autowired
+    private HoldRepository holds;
+
+    @Autowired
+    private HoldExpirationService holdExpiration;
+
+    @Autowired
+    private TicketVerifier ticketVerifier;
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Test
+    void aPaymentInTimeConfirmsTheOrderSellsTheSeatsAndIssuesSignedTickets() throws Exception {
+        UUID eventId = openSale();
+        UUID buyer = UUID.randomUUID();
+        List<UUID> pair = seatIdsOf(eventId).subList(0, 2);
+        String holdId = hold(buyer, eventId, pair);
+
+        String orderId = placeOrder(buyer, holdId, pair, "PIX");
+        // The same hold again gives back the same order; the seats now follow the order, not the hold
+        mockMvc.perform(orderRequest(buyer, holdId, pair, "PIX"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.orderId").value(orderId));
+        mockMvc.perform(delete("/holds/{holdId}", holdId).with(customer(buyer)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("Essa reserva já virou um pedido."));
+
+        ConsumerRecord<String, String> placed = awaitOrderEvent(orderId, "OrderPlaced");
+        assertThat(JsonPath.<Double>read(placed.value(), "$.amount")).isEqualTo(297.0);
+        assertThat(JsonPath.<String>read(placed.value(), "$.paymentMethod")).isEqualTo("PIX");
+        assertThat(JsonPath.<String>read(placed.value(), "$.customerId")).isEqualTo(buyer.toString());
+
+        publishPaymentResult(orderId, "PaymentApproved", """
+                {"orderId":"%s","paymentId":"%s","amount":297.00,"approvedAt":"%s"}
+                """.formatted(orderId, UUID.randomUUID(), Instant.now()));
+
+        awaitOrderStatus(buyer, orderId, "CONFIRMED");
+        assertThat(holds.findById(UUID.fromString(holdId)))
+                .get()
+                .extracting(Hold::getStatus)
+                .isEqualTo(HoldStatus.CONVERTED);
+        assertThat(seats.findByEventIdOrderByPosition(eventId).subList(0, 2))
+                .extracting(EventSeat::getStatus)
+                .containsOnly(SeatStatus.SOLD);
+        String tickets = mockMvc.perform(get("/tickets").with(customer(buyer)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2))
+                .andExpect(jsonPath("$[0].row").value("A"))
+                .andExpect(jsonPath("$[0].number").value(1))
+                .andExpect(jsonPath("$[0].ticketType").value("FULL"))
+                .andExpect(jsonPath("$[1].ticketType").value("HALF"))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        String ticketId = JsonPath.read(tickets, "$[0].ticketId");
+        String code = JsonPath.read(tickets, "$[0].code");
+        assertThat(ticketVerifier.verify(code)).contains(new TicketClaims(UUID.fromString(ticketId), eventId));
+    }
+
+    @Test
+    void anUnpaidOrderExpiresWithItsHoldAndALatePaymentGoesBack() throws Exception {
+        UUID eventId = openSale();
+        UUID buyer = UUID.randomUUID();
+        List<UUID> pair = seatIdsOf(eventId).subList(0, 2);
+        String holdId = hold(buyer, eventId, pair);
+        String orderId = placeOrder(buyer, holdId, pair, "PIX");
+
+        // The hold's minutes run out; the job finds it on its next round
+        jdbc.update("update hold set expires_at = now() - interval '1 second' where id = ?", UUID.fromString(holdId));
+        holdExpiration.expireDue();
+
+        awaitOrderStatus(buyer, orderId, "EXPIRED");
+        awaitOrderEvent(orderId, "OrderExpired");
+        assertThat(seats.findByEventIdOrderByPosition(eventId).subList(0, 2))
+                .extracting(EventSeat::getStatus)
+                .containsOnly(SeatStatus.AVAILABLE);
+
+        publishPaymentResult(orderId, "PaymentApproved", """
+                {"orderId":"%s","paymentId":"%s","amount":297.00,"approvedAt":"%s"}
+                """.formatted(orderId, UUID.randomUUID(), Instant.now()));
+
+        awaitOrderStatus(buyer, orderId, "REFUND_PENDING");
+        ConsumerRecord<String, String> refund = awaitOrderEvent(orderId, "RefundRequested");
+        assertThat(JsonPath.<String>read(refund.value(), "$.reason")).isEqualTo("ORDER_EXPIRED");
+        // Nothing was sold: the seats stay on sale
+        assertThat(seats.findByEventIdOrderByPosition(eventId).subList(0, 2))
+                .extracting(EventSeat::getStatus)
+                .containsOnly(SeatStatus.AVAILABLE);
+
+        publishPaymentResult(orderId, "PaymentRefunded", """
+                {"orderId":"%s","paymentId":"%s","amount":297.00,"refundedAt":"%s"}
+                """.formatted(orderId, UUID.randomUUID(), Instant.now()));
+
+        awaitOrderStatus(buyer, orderId, "REFUNDED");
+        mockMvc.perform(get("/tickets").with(customer(buyer)))
+                .andExpect(jsonPath("$.length()").value(0));
+    }
+
+    @Test
+    void aDeclinedCardCancelsTheOrderAndPutsTheSeatsBackOnSale() throws Exception {
+        UUID eventId = openSale();
+        UUID buyer = UUID.randomUUID();
+        List<UUID> pair = seatIdsOf(eventId).subList(0, 2);
+        String holdId = hold(buyer, eventId, pair);
+        String orderId = placeOrder(buyer, holdId, pair, "CARD");
+
+        publishPaymentResult(orderId, "PaymentDeclined", """
+                {"orderId":"%s","paymentId":"%s","reason":"CARD_DECLINED"}
+                """.formatted(orderId, UUID.randomUUID()));
+
+        awaitOrderStatus(buyer, orderId, "CANCELLED");
+        assertThat(holds.findById(UUID.fromString(holdId)))
+                .get()
+                .extracting(Hold::getStatus)
+                .isEqualTo(HoldStatus.RELEASED);
+        assertThat(seats.findByEventIdOrderByPosition(eventId).subList(0, 2))
+                .extracting(EventSeat::getStatus)
+                .containsOnly(SeatStatus.AVAILABLE);
+    }
+
+    private UUID openSale() {
+        UUID eventId = UUID.randomUUID();
+        Map<String, Object> message = Map.of(
+                "eventId",
+                eventId,
+                "organizerId",
+                UUID.randomUUID(),
+                "title",
+                "Banda X — Turnê 2027",
+                "venueName",
+                "Arena Centro",
+                "city",
+                "São Paulo",
+                "startsAt",
+                Instant.now().plus(Duration.ofDays(100)).toString(),
+                "maxSeatsPerOrder",
+                4,
+                "waitingRoom",
+                Map.of("enabled", false, "batchSize", 50, "intervalSeconds", 10),
+                "sectors",
+                List.of(Map.of(
+                        "sectorId",
+                        UUID.randomUUID(),
+                        "name",
+                        "Pista",
+                        "price",
+                        new BigDecimal("180.00"),
+                        "seats",
+                        IntStream.rangeClosed(1, 3)
+                                .mapToObj(number -> Map.of("seatId", UUID.randomUUID(), "row", "A", "number", number))
+                                .toList())));
+        eventSales.openSale(
+                UUID.randomUUID(),
+                jsonMapper.readValue(jsonMapper.writeValueAsString(message), EventPublishedMessage.class));
+        return eventId;
+    }
+
+    private List<UUID> seatIdsOf(UUID eventId) {
+        return seats.findByEventIdOrderByPosition(eventId).stream()
+                .map(EventSeat::getSeatId)
+                .toList();
+    }
+
+    private String hold(UUID buyer, UUID eventId, List<UUID> seatIds) throws Exception {
+        String body = mockMvc.perform(post("/holds")
+                        .with(customer(buyer))
+                        .header("Idempotency-Key", UUID.randomUUID().toString())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(jsonMapper.writeValueAsString(Map.of("eventId", eventId, "seatIds", seatIds))))
+                .andExpect(status().isCreated())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        return JsonPath.read(body, "$.holdId");
+    }
+
+    /** The first seat as inteira, the second as meia: 180 + 18 and 90 + 9. */
+    private String placeOrder(UUID buyer, String holdId, List<UUID> pair, String paymentMethod) throws Exception {
+        String body = mockMvc.perform(orderRequest(buyer, holdId, pair, paymentMethod))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("PENDING_PAYMENT"))
+                .andExpect(jsonPath("$.totalAmount").value(297.0))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        return JsonPath.read(body, "$.orderId");
+    }
+
+    private MockHttpServletRequestBuilder orderRequest(
+            UUID buyer, String holdId, List<UUID> pair, String paymentMethod) {
+        String body = jsonMapper.writeValueAsString(Map.of(
+                "holdId", holdId,
+                "tickets",
+                        List.of(
+                                Map.of("seatId", pair.get(0), "type", "FULL"),
+                                Map.of("seatId", pair.get(1), "type", "HALF")),
+                "paymentMethod", paymentMethod));
+        return post("/orders")
+                .with(customer(buyer))
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body);
+    }
+
+    private void awaitOrderStatus(UUID buyer, String orderId, String expected) {
+        await().atMost(WAIT)
+                .untilAsserted(
+                        () -> mockMvc.perform(get("/orders/{orderId}", orderId).with(customer(buyer)))
+                                .andExpect(jsonPath("$.status").value(expected)));
+    }
+
+    private void publishPaymentResult(String orderId, String type, String body) {
+        ProducerRecord<String, String> record = new ProducerRecord<>("payment.events", orderId, body);
+        record.headers()
+                .add("message-id", UUID.randomUUID().toString().getBytes(UTF_8))
+                .add("message-type", type.getBytes(UTF_8))
+                .add("occurred-at", Instant.now().toString().getBytes(UTF_8));
+        kafkaTemplate.send(record).join();
+    }
+
+    /** What the outbox relay put on order.events for this order, read from the start of the topic. */
+    private ConsumerRecord<String, String> awaitOrderEvent(String orderId, String type) {
+        try (Consumer<String, String> consumer =
+                consumerFactory.createConsumer("order-events-reader-" + UUID.randomUUID(), "test")) {
+            List<TopicPartition> partitions = consumer.partitionsFor("order.events").stream()
+                    .map(partition -> new TopicPartition(partition.topic(), partition.partition()))
+                    .toList();
+            consumer.assign(partitions);
+            consumer.seekToBeginning(partitions);
+            List<ConsumerRecord<String, String>> seen = new ArrayList<>();
+            return await().atMost(WAIT)
+                    .until(
+                            () -> {
+                                consumer.poll(Duration.ofMillis(500)).forEach(seen::add);
+                                return seen.stream()
+                                        .filter(record -> orderId.equals(record.key())
+                                                && type.equals(header(record, "message-type")))
+                                        .findFirst()
+                                        .orElse(null);
+                            },
+                            record -> record != null);
+        }
+    }
+
+    private static String header(ConsumerRecord<String, String> record, String name) {
+        Header header = record.headers().lastHeader(name);
+        return header == null ? null : new String(header.value(), UTF_8);
+    }
+}

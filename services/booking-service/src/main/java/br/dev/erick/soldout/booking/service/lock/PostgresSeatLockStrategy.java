@@ -33,4 +33,11 @@ public class PostgresSeatLockStrategy implements SeatLockStrategy {
         seats.releaseHeld(holdId, clock.instant());
         return seatIds;
     }
+
+    @Override
+    public List<UUID> sell(UUID eventId, UUID holdId) {
+        List<UUID> seatIds = seats.findHeldSeatIds(holdId);
+        seats.sellHeld(holdId, clock.instant());
+        return seatIds;
+    }
 }

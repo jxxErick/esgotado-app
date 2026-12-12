@@ -56,4 +56,13 @@ public interface EventSeatRepository extends JpaRepository<EventSeat, UUID> {
              where hold_id = :holdId and status = 'HELD'
             """, nativeQuery = true)
     int releaseHeld(UUID holdId, Instant now);
+
+    /** The order was paid: what the hold still holds is sold, and keeps the hold id to say who bought it. */
+    @Modifying(flushAutomatically = true)
+    @Query(value = """
+            update event_seat
+               set status = 'SOLD', version = version + 1, updated_at = :now
+             where hold_id = :holdId and status = 'HELD'
+            """, nativeQuery = true)
+    int sellHeld(UUID holdId, Instant now);
 }

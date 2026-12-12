@@ -30,6 +30,17 @@ public interface HoldRepository extends JpaRepository<Hold, UUID> {
     @Query("select hold from Hold hold where hold.id = :holdId")
     Optional<Hold> findLockedById(UUID holdId);
 
+    /**
+     * The hold behind an order, locked. Whatever decides an order (payment result, expiration) locks its hold first,
+     * so two of them never decide the same order at once and never deadlock.
+     */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select hold from Hold hold
+             where hold.id = (select o.holdId from CustomerOrder o where o.id = :orderId)
+            """)
+    Optional<Hold> findLockedByOrderId(UUID orderId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Hold> findByEventIdAndCustomerIdAndStatus(UUID eventId, UUID customerId, HoldStatus status);
 

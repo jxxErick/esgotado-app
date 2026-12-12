@@ -16,4 +16,7 @@ public interface SeatLockStrategy {
 
     /** Frees the seats the hold still holds and returns their ids. */
     List<UUID> release(UUID eventId, UUID holdId);
+
+    /** Sells the seats the hold still holds, once its order is paid, and returns their ids. */
+    List<UUID> sell(UUID eventId, UUID holdId);
 }

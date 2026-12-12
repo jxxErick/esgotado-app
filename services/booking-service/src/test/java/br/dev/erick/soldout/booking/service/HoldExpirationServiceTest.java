@@ -16,6 +16,7 @@ import static org.mockito.Mockito.when;
 import br.dev.erick.soldout.booking.config.BookingProperties;
 import br.dev.erick.soldout.booking.model.Hold;
 import br.dev.erick.soldout.booking.repository.HoldRepository;
+import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.List;
 import org.junit.jupiter.api.Test;
@@ -30,7 +31,8 @@ class HoldExpirationServiceTest {
             Duration.ofSeconds(5),
             200,
             Duration.ofMinutes(30),
-            Duration.ofSeconds(15));
+            Duration.ofSeconds(15),
+            new BigDecimal("0.10"));
     private final HoldExpirationService service = new HoldExpirationService(holds, holdService, properties, CLOCK);
 
     @Test

@@ -57,15 +57,23 @@ soldout:
   booking:
     # postgres or redis (docs/02-design.md §5)
     seat-lock: ${SEAT_LOCK:postgres}
-    hold-duration: 10m
+    # Also the time to pay: the order expires with its hold
+    hold-duration: ${HOLD_DURATION:10m}
     expiration-interval: 5s
     expiration-batch-size: 200
     stream-timeout: 30m
     stream-heartbeat: 15s
+    # Added to each ticket on top of its price (RF12)
+    service-fee-rate: 0.10
   messaging:
     partitions: 3
     replicas: 1
     retries: 3
+    relay-interval: 200ms
+    relay-batch-size: 100
+    send-timeout: 15s
+    retention: 7d
+    cleanup-cron: "0 30 3 * * *"
 
 management:
   endpoints:
