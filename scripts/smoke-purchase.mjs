@@ -8,22 +8,13 @@
 //
 // It reads DEMO_PASSWORD (and PORT) from .env, or from the environment, and never prints passwords or tokens.
 
-import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { call, compose, expect, login, publishEvent, waitFor } from "./lib/stack.mjs";
 
-const ROOT = fileURLToPath(new URL("..", import.meta.url));
-const env = { ...readDotEnv(`${ROOT}.env`), ...process.env };
-const BASE = env.BASE_URL ?? `http://localhost:${env.PORT ?? 8040}`;
 const SHORT_WINDOW_MS = 2 * 60_000;
-
-if (!env.DEMO_PASSWORD) {
-  fail("DEMO_PASSWORD não está no .env nem no ambiente.");
-}
 
 const organizer = await login("organizador");
 const customer = await login("cliente");
-const event = await publishEvent();
+const event = await publishEvent(organizer, "Marco 3");
 console.log(`evento ${event.id} publicado com ${event.seats.length} assentos`);
 
 const window = await pixPaidInTime();
@@ -121,37 +112,6 @@ async function latePaymentIsRefunded() {
 
 // --- Steps -----------------------------------------------------------------------------------------------------
 
-async function publishEvent() {
-  const tag = Date.now().toString(36);
-  const venue = await created("POST", "/api/catalog/venues", {
-    name: `Sala Fumaça ${tag}`,
-    city: "Natal",
-    address: "Rua Chile, 3",
-    sectors: [{ name: "Plateia", rowCount: 2, seatsPerRow: 5 }],
-  });
-  const startsAt = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 11) + "23:00:00Z";
-  const draft = await created("POST", "/api/catalog/events", {
-    venueId: venue.id,
-    title: `Fumaça do Marco 3 ${tag}`,
-    category: "SHOW",
-    startsAt,
-    maxSeatsPerOrder: 4,
-    waitingRoom: { enabled: false, batchSize: 50, intervalSeconds: 10 },
-  });
-  const priced = await call("PUT", `/api/catalog/events/${draft.id}/prices`, {
-    token: organizer,
-    body: { prices: [{ sectorId: venue.sectors[0].id, price: 60.0 }] },
-  });
-  expect(priced.status === 200, `preço do setor deu ${priced.status}`);
-  const published = await call("POST", `/api/catalog/events/${draft.id}/publish`, { token: organizer });
-  expect(published.status === 200, `publicar deu ${published.status}`);
-  const map = await waitFor("o booking receber o evento", async () => {
-    const found = await call("GET", `/api/booking/events/${draft.id}/seats`);
-    return found.status === 200 ? found.body : null;
-  });
-  return { id: draft.id, seats: map.sectors.flatMap((sector) => sector.seats) };
-}
-
 async function freeSeats(count) {
   const map = (await call("GET", `/api/booking/events/${event.id}/seats`)).body;
   const free = map.sectors.flatMap((sector) => sector.seats).filter((seat) => seat.status === "AVAILABLE");
@@ -213,65 +173,6 @@ function untilPastDue(order) {
 
 // --- Plumbing --------------------------------------------------------------------------------------------------
 
-async function login(username) {
-  const response = await fetch(`${BASE}/auth/realms/soldout/protocol/openid-connect/token`, {
-    method: "POST",
-    body: new URLSearchParams({
-      client_id: "soldout-cli",
-      grant_type: "password",
-      username,
-      password: env.DEMO_PASSWORD,
-    }),
-  });
-  if (!response.ok) {
-    fail(`não consegui entrar como ${username} (${response.status}). A stack está no ar em ${BASE}?`);
-  }
-  return (await response.json()).access_token;
-}
-
-async function created(method, path, body) {
-  const response = await call(method, path, { token: organizer, body });
-  expect(response.status === 201, `${method} ${path} deu ${response.status}: ${JSON.stringify(response.body)}`);
-  return response.body;
-}
-
-async function call(method, path, { token, body, headers = {} } = {}) {
-  const response = await fetch(`${BASE}${path}`, {
-    method,
-    headers: {
-      ...headers,
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...(body ? { "Content-Type": "application/json" } : {}),
-    },
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  const text = await response.text();
-  let parsed = text;
-  try {
-    parsed = text ? JSON.parse(text) : null;
-  } catch {
-    // Not JSON: keep the text for the error message
-  }
-  return { status: response.status, body: parsed };
-}
-
-async function waitFor(description, attempt, timeout = 30_000) {
-  const deadline = Date.now() + timeout;
-  while (Date.now() < deadline) {
-    const result = await attempt();
-    if (result) {
-      return result;
-    }
-    await new Promise((resolve) => setTimeout(resolve, 500));
-  }
-  fail(`cansei de esperar ${description} (${Math.round(timeout / 1000)}s)`);
-}
-
-function compose(...args) {
-  console.log(`    docker compose ${args.join(" ")}`);
-  execFileSync("docker", ["compose", ...args], { cwd: ROOT, stdio: "ignore" });
-}
-
 /** EMV CRC16-CCITT-FALSE over everything up to and including "6304", as the Pix BR Code asks. */
 function validBrCode(code) {
   if (!code?.startsWith("000201") || !code.includes("br.gov.bcb.pix")) {
@@ -285,27 +186,4 @@ function validBrCode(code) {
     }
   }
   return crc.toString(16).toUpperCase().padStart(4, "0") === code.slice(-4);
-}
-
-function readDotEnv(path) {
-  if (!existsSync(path)) {
-    return {};
-  }
-  return Object.fromEntries(
-    readFileSync(path, "utf8")
-      .split(/\r?\n/)
-      .filter((line) => /^[A-Z_][A-Z0-9_]*=/.test(line))
-      .map((line) => [line.slice(0, line.indexOf("=")), line.slice(line.indexOf("=") + 1)]),
-  );
-}
-
-function expect(condition, message) {
-  if (!condition) {
-    fail(message);
-  }
-}
-
-function fail(message) {
-  console.error(`FALHOU: ${message}`);
-  process.exit(1);
 }
