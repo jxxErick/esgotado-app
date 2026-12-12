@@ -1,6 +1,8 @@
 package br.dev.erick.soldout.gateway.config;
 
 import java.net.ConnectException;
+import java.net.NoRouteToHostException;
+import java.net.UnknownHostException;
 import org.springframework.cloud.gateway.filter.GatewayFilter;
 import org.springframework.cloud.gateway.route.RouteLocator;
 import org.springframework.cloud.gateway.route.builder.GatewayFilterSpec;
@@ -84,8 +86,9 @@ public class GatewayRoutesConfig {
     }
 
     /**
-     * Booking runs on two instances. A refused connection never reached the service, so it is safe to try the other
-     * instance whatever the method; a request that did reach one is never sent twice.
+     * Booking runs on two instances. A connection that could not be opened (refused, timed out, or a stopped container
+     * whose name no longer resolves) never reached the service, so it is safe to try the other instance whatever the
+     * method; a request that did reach one is never sent twice.
      */
     private static GatewayFilterSpec booking(GatewayFilterSpec filter) {
         return filter.rewritePath("/api/booking/?(?<path>.*)", "/${path}")
@@ -93,6 +96,7 @@ public class GatewayRoutesConfig {
                         .setMethods(
                                 HttpMethod.GET, HttpMethod.POST, HttpMethod.PUT, HttpMethod.PATCH, HttpMethod.DELETE)
                         .setSeries()
-                        .setExceptions(ConnectException.class));
+                        .setExceptions(
+                                ConnectException.class, UnknownHostException.class, NoRouteToHostException.class));
     }
 }

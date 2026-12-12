@@ -30,4 +30,5 @@ ENV TZ=America/Sao_Paulo \
 EXPOSE 8080
 HEALTHCHECK --interval=10s --timeout=3s --start-period=60s --retries=6 \
   CMD curl -fsS http://localhost:8080/actuator/health/readiness | grep -q UP || exit 1
-ENTRYPOINT ["java", "-jar", "app.jar"]
+# Netty loads its native transport; allowing it up front keeps the JDK warning out of the log
+ENTRYPOINT ["java", "--enable-native-access=ALL-UNNAMED", "-jar", "app.jar"]

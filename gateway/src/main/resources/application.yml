@@ -20,6 +20,12 @@ spring:
           issuer-uri: ${JWT_ISSUER:http://localhost:8040/auth/realms/soldout}
           jwk-set-uri: ${JWT_JWK_SET_URI:http://localhost:8040/auth/realms/soldout/protocol/openid-connect/certs}
   cloud:
+    gateway:
+      server:
+        webflux:
+          httpclient:
+            # A service that does not take the connection in 2s is down: the retry tries the other instance
+            connect-timeout: 2000
     discovery:
       client:
         simple:

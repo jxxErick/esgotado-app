@@ -2,6 +2,8 @@ package br.dev.erick.soldout.gateway.exception;
 
 import br.dev.erick.soldout.gateway.dto.ProblemResponse;
 import java.net.ConnectException;
+import java.net.NoRouteToHostException;
+import java.net.UnknownHostException;
 import java.util.concurrent.TimeoutException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -116,8 +118,11 @@ public class ApiExceptionHandler implements ErrorWebExceptionHandler {
                             : UNEXPECTED;
             };
         }
-        // The service refused the connection, or Keycloak did not hand over its keys
-        if (causedBy(error, ConnectException.class) || causedBy(error, AuthenticationServiceException.class)) {
+        // The service could not be reached, or Keycloak did not hand over its keys
+        if (causedBy(error, ConnectException.class)
+                || causedBy(error, UnknownHostException.class)
+                || causedBy(error, NoRouteToHostException.class)
+                || causedBy(error, AuthenticationServiceException.class)) {
             return SERVICE_UNAVAILABLE;
         }
         if (causedBy(error, TimeoutException.class)) {
