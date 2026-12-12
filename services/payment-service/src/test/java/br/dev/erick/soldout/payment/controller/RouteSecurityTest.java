@@ -1,0 +1,147 @@
+package br.dev.erick.soldout.payment.controller;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.params.provider.Arguments.arguments;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+
+import br.dev.erick.soldout.payment.config.SecurityConfig;
+import br.dev.erick.soldout.payment.service.PaymentService;
+import br.dev.erick.soldout.payment.service.WebhookService;
+import java.util.List;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
+import org.springframework.web.servlet.mvc.method.RequestMappingInfo;
+import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandlerMapping;
+
+/**
+ * Every route against every role (RNF07). The table is the security contract of the service, and a route missing from
+ * it breaks the build. A role the route allows gets past security, whatever the service answers next; any other role
+ * gets 403, and a call without a token gets 401 unless the route is public, both as problem details.
+ */
+@WebMvcTest
+@Import(SecurityConfig.class)
+@MockitoBean(types = {PaymentService.class, WebhookService.class})
+class RouteSecurityTest {
+
+    private static final List<String> ROLES = List.of("customer", "organizer", "gate", "admin");
+
+    private static final List<Route> ROUTES = List.of(
+            Route.only("customer", HttpMethod.GET, "/orders/{orderId}"), Route.open(HttpMethod.POST, "/webhooks/psp"));
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @Autowired
+    @Qualifier("requestMappingHandlerMapping")
+    private RequestMappingHandlerMapping handlerMapping;
+
+    @Test
+    void coversEveryRouteOfTheService() {
+        Set<String> mapped = handlerMapping.getHandlerMethods().entrySet().stream()
+                .filter(handler ->
+                        handler.getValue().getBeanType().getPackageName().startsWith("br.dev.erick.soldout"))
+                .flatMap(handler -> routesOf(handler.getKey()))
+                .collect(Collectors.toSet());
+
+        assertThat(ROUTES).extracting(Route::toString).containsExactlyInAnyOrderElementsOf(mapped);
+    }
+
+    static Stream<Route> routes() {
+        return ROUTES.stream();
+    }
+
+    static Stream<Arguments> everyRouteWithEveryRole() {
+        return ROUTES.stream().flatMap(route -> ROLES.stream().map(role -> arguments(route, role)));
+    }
+
+    @ParameterizedTest(name = "{0} as {1}")
+    @MethodSource("everyRouteWithEveryRole")
+    void letsInOnlyTheRolesOfTheRoute(Route route, String role) throws Exception {
+        MockHttpServletResponse response = mockMvc.perform(route.request()
+                        .with(jwt().jwt(token -> token.subject(UUID.randomUUID().toString()))
+                                .authorities(new SimpleGrantedAuthority("ROLE_" + role))))
+                .andReturn()
+                .getResponse();
+
+        if (route.allows(role)) {
+            assertThat(response.getStatus()).isNotIn(401, 403).isLessThan(500);
+        } else {
+            assertThat(response.getStatus()).isEqualTo(403);
+            assertThat(response.getContentType()).startsWith(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
+            assertThat(response.getContentAsString()).contains("urn:soldout:problem:forbidden");
+        }
+    }
+
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("routes")
+    void asksForATokenUnlessTheRouteIsPublic(Route route) throws Exception {
+        MockHttpServletResponse response =
+                mockMvc.perform(route.request()).andReturn().getResponse();
+
+        if (route.isPublic()) {
+            assertThat(response.getStatus()).isNotIn(401, 403).isLessThan(500);
+        } else {
+            assertThat(response.getStatus()).isEqualTo(401);
+            assertThat(response.getHeader(HttpHeaders.WWW_AUTHENTICATE)).startsWith("Bearer");
+            assertThat(response.getContentAsString()).contains("urn:soldout:problem:unauthenticated");
+        }
+    }
+
+    private static Stream<String> routesOf(RequestMappingInfo mapping) {
+        return mapping.getMethodsCondition().getMethods().stream()
+                .flatMap(method -> mapping.getPatternValues().stream().map(path -> method + " " + path));
+    }
+
+    /** A route and the roles that may call it; no roles at all means anyone, logged in or not. */
+    record Route(HttpMethod method, String path, Set<String> roles) {
+
+        static Route open(HttpMethod method, String path) {
+            return new Route(method, path, Set.of());
+        }
+
+        static Route only(String role, HttpMethod method, String path) {
+            return new Route(method, path, Set.of(role));
+        }
+
+        boolean isPublic() {
+            return roles.isEmpty();
+        }
+
+        boolean allows(String role) {
+            return isPublic() || roles.contains(role);
+        }
+
+        /** Path variables become random ids; a body, if any, is empty, so the request stops at validation. */
+        MockHttpServletRequestBuilder request() {
+            String uri = path.replaceAll("\\{[^}]+}", UUID.randomUUID().toString());
+            MockHttpServletRequestBuilder request = MockMvcRequestBuilders.request(method, uri);
+            return method.equals(HttpMethod.POST) || method.equals(HttpMethod.PUT)
+                    ? request.contentType(MediaType.APPLICATION_JSON).content("{}")
+                    : request;
+        }
+
+        @Override
+        public String toString() {
+            return method + " " + path;
+        }
+    }
+}
