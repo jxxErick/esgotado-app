@@ -4,7 +4,7 @@
 
 > Venda de ingressos que aguenta a abertura das vendas: **fila virtual justa**, **mapa de assentos ao vivo** e **nenhum lugar vendido duas vezes**, nem com milhares de pessoas clicando no mesmo segundo.
 
-**Status:** Marco 3 (pagamento e saga) pronto em 12/12/2026: o cliente fecha o pedido com inteira ou meia, paga o Pix no "app do banco" e recebe os ingressos com QR assinado; o pedido que vence devolve os assentos, e o Pix pago tarde demais é estornado sozinho. Antes disso já funcionavam o catálogo (Marco 1) e a reserva com mapa ao vivo (Marco 2). Os próximos marcos estão no [plano](docs/03-todo.md).
+**Status:** Marco 4 (gateway, login e 2 instâncias) pronto em 12/12/2026: tudo passa pelo gateway, que confere o token do Keycloak antes de qualquer rota privada, limita reservas e fila por usuário (429 em Problem Details) e reparte o booking entre duas instâncias, pulando a que cair. Antes disso já funcionavam o catálogo (Marco 1), a reserva com mapa ao vivo (Marco 2) e o pagamento com saga (Marco 3). Os próximos marcos estão no [plano](docs/03-todo.md).
 
 **Stack:** Java 21 (roda no JRE 25) · Spring Boot 4.2 · Spring Cloud Gateway 5 · Kafka 4 (KRaft) · PostgreSQL 17 · Redis 8 · Keycloak 26 · Angular 22 · Docker Compose (porta 8040).
 
@@ -22,7 +22,7 @@ catalog_db · booking_db · payment_db (um banco e um usuário por serviço) ─
 
 - **Três microsserviços de domínio**, cada um com o seu banco, a sua imagem e os seus testes. Eles nunca leem a tabela um do outro: conversam por Kafka, com outbox e inbox. Por que três, e por que estes: [ADR 0001](docs/adr/0001-three-microservices.md).
 - O **booking roda com duas instâncias** de propósito: toda trava precisa funcionar entre processos.
-- O **gateway** é a única porta da API. O webhook do banco, a criação de cobrança, o cancelamento e o estorno só existem na rede interna.
+- O **gateway** é a única porta da API: confere o token (e cada serviço confere de novo), limita as reservas e a fila por usuário e reparte o booking entre as duas instâncias. O webhook do banco, a criação de cobrança, o cancelamento e o estorno só existem na rede interna.
 
 ## Pastas
 
@@ -112,6 +112,21 @@ node scripts/smoke-purchase.mjs
 ```
 
 Ele cria um evento, compra no Pix e no cartão e confere os ingressos. Com `HOLD_DURATION=30s` no `.env` (e o booking recriado com `docker compose up -d`), também vê um pedido vencer e um pagamento atrasado virar estorno; essa parte para e sobe o `payment-service`.
+
+**Gateway** (tudo em `/api`):
+
+- Rota privada sem token, ou com token vencido, falso ou de outro emissor, para no gateway com 401; o modo caos do banco é só de `admin`; o que o gateway não conhece dá 404, inclusive as rotas internas do pagamento e do banco. Tudo em Problem Details, como os serviços.
+- Reservas (`POST /holds`) e fila (`/waiting-room/**`) aceitam 5 pedidos por segundo por usuário, com rajadas de até 10, contados no Redis; o excesso recebe 429 com `Retry-After`. `RATE_LIMIT_PER_SECOND` e `RATE_LIMIT_BURST` no `.env` mudam os números.
+- O booking roda em rodízio entre as duas instâncias. A que não está pronta sai da roda pelo health check, e até ele perceber, a conexão que não abre vai para a outra instância.
+- Cada serviço tem uma tabela com todas as suas rotas e os papéis que podem chamá-las, conferida contra todos os papéis e sem token; rota nova sem linha na tabela quebra o build.
+
+Para conferir tudo isso na stack que está no ar:
+
+```bash
+node scripts/check-gateway.mjs
+```
+
+Ele testa as barreiras do gateway, abre dois mapas ao vivo (um em cada instância) e vê os dois receberem a mesma reserva, solta 16 reservas ao mesmo tempo no mesmo assento (uma só ganha), estoura o limite de um usuário e derruba cada instância do booking por vez enquanto o site segue respondendo; essa parte para e sobe o `booking-service-1` e o `booking-service-2`.
 
 ## Desenvolvimento
 

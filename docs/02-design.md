@@ -272,7 +272,7 @@ Pelo gateway, tudo fica em `/api/<serviço>/…`; dentro do serviço a rota não
 
 - **Keycloak** (realm `soldout`): cliente `soldout-web` (público, PKCE S256) para o site; cliente `soldout-cli` (público, *direct access grants*) só para scripts e k6. Papéis de realm `customer`, `organizer`, `gate`, `admin`. Usuários de demonstração no `infra/keycloak/realm-soldout.json`.
 - **Emissor único:** o Keycloak emite tudo com `iss = http://localhost:8040/auth/realms/soldout` (`KC_HOSTNAME`); os serviços baixam as chaves pela rede interna (`jwk-set-uri`) e conferem o emissor.
-- **Defesa em profundidade:** o gateway valida o JWT e **cada serviço valida de novo**; papel por rota; dono conferido no service (`customerId = sub`).
+- **Defesa em profundidade:** o gateway valida o JWT e **cada serviço valida de novo**; papel por rota; dono conferido no service (`customerId = sub`). Cada serviço tem uma tabela com todas as rotas e os papéis que podem chamá-las, conferida contra todos os papéis e sem token (`RouteSecurityTest`); rota nova sem linha na tabela quebra o build.
 - **Webhook:** `X-Psp-Signature: sha256=hex(HMAC(segredo, timestamp + "." + corpo))`, `X-Psp-Timestamp` (recusa diferença > 5 min), comparação em tempo constante. A idempotência usa o `eventId` de dentro do corpo assinado; o `X-Psp-Event-Id` não é assinado e por isso precisa bater com ele.
 - **Ingresso:** Ed25519; o par nasce no primeiro boot e fica em `signing_key` (ou vem do ambiente).
 - **Passe da fila:** HMAC-SHA256 com segredo compartilhado pelas duas instâncias do booking.
@@ -282,14 +282,24 @@ Pelo gateway, tudo fica em `/api/<serviço>/…`; dentro do serviço a rota não
 
 | Rota pública | Destino | Observação |
 |---|---|---|
-| `/api/catalog/**` | `catalog-service` | GET público |
-| `/api/booking/**` | `lb://booking-service` (2 instâncias) | Rate limit em `POST /holds` e na fila: 5/s por usuário, rajada de 10 (Redis) |
+| `/api/catalog/**` | `catalog-service` | GET da vitrine e do evento é público |
+| `/api/booking/**` | `lb://booking-service` (2 instâncias) | Rate limit em `POST /holds` e em `/waiting-room/**`: 5/s por usuário, rajada de 10 (Redis) |
 | `GET /api/payments/orders/{orderId}` | `payment-service` | Só essa rota: o webhook fica na rede interna |
 | `GET /api/psp/charges/{id}`, `POST /api/psp/charges/{id}/pay`, `GET`/`PUT /api/psp/chaos` | `psp-simulator` | Lista fechada: criar, cancelar e estornar cobrança só pela rede interna; caos só `admin` |
 
 Pagamento e banco são **lista fechada** (só o que está na tabela passa); catálogo e booking passam inteiros, porque cada serviço confere os próprios papéis.
 
-SSE passa direto (sem buffer no gateway nem no nginx).
+**Token.** O gateway é resource server: confere assinatura (chaves do Keycloak pela rede interna), validade e emissor antes de qualquer rota privada, e repassa o mesmo token ao serviço, que confere de novo (§9). Sem token passam só a vitrine e o evento, o mapa e o mapa ao vivo e o "app do banco" (ver e pagar a cobrança, como quem tem o QR do Pix). O caos do banco é só `admin`, porque o simulador não tem login próprio. O resto de `/api/**` pede token, e fora de `/api` tudo é negado.
+
+**Erros do próprio gateway** saem em Problem Details, no mesmo formato dos serviços: 401 (`WWW-Authenticate: Bearer`, ou `Bearer error="invalid_token"` quando veio um token que não vale), 403, 404 (rota que não existe, inclusive as internas), 429, 503 (serviço fora do ar ou nenhuma instância viva) e 504. O que um serviço responde passa intacto.
+
+**Rate limit.** Um balde de fichas no Redis por rota e por usuário (o `sub` do token): 5 fichas voltam por segundo e cabem até 10. Sem ficha, 429 com `Retry-After: 1`; toda resposta das rotas limitadas traz os cabeçalhos `X-RateLimit-*`. O balde conta o tempo em segundos inteiros, então uma rajada que cruza a virada do segundo ganha as 5 fichas do segundo seguinte. Reserva e fila têm baldes separados: quem espera na fila consultando a posição não gasta as fichas da reserva. Se o Redis cair, o limite abre: um limite frouxo por alguns segundos é melhor que a venda parada. `RATE_LIMIT_PER_SECOND` e `RATE_LIMIT_BURST` mudam os números (a prova de carga do Marco 9 vai precisar).
+
+**Duas instâncias do booking.** O Spring Cloud LoadBalancer reveza entre as duas, e o health check pergunta a cada 5 s pelo `/actuator/health/readiness` de cada uma: a que não está pronta sai da roda até voltar. Nos segundos antes de ele perceber uma queda, a conexão que não abre (recusada, 2 s sem resposta ou um nome que o DNS do Docker já não resolve) vai para a outra instância, qualquer que seja o método, porque esse pedido nunca chegou ao serviço. Pedido que chegou a uma instância nunca é reenviado.
+
+**SSE** passa direto, sem buffer no gateway nem no nginx. Cada stream fica preso a uma instância; a mudança feita na outra chega pelo Kafka (`seat.status`, §4).
+
+**nginx** procura o gateway e o Keycloak no DNS do Docker a cada 10 s: um container recriado com outro endereço é achado sem reiniciar o nginx.
 
 ## 11. Front (Angular 22)
 

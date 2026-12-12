@@ -58,11 +58,11 @@
 ## Marco 4 — Gateway, login e 2 instâncias
 *Pronto quando:* tudo passa pelo gateway com JWT, o rate limit devolve 429, o booking roda com 2 instâncias e a trava segura entre elas.
 
-- [ ] **T4.1** Gateway como resource server, rotas finais e bloqueios (webhook, `cancel`, `refunds`) **(RNF07)**
-- [ ] **T4.2** Rate limit por usuário com Redis em holds e na fila (429 em Problem Details)
-- [ ] **T4.3** Duas instâncias do booking com Spring Cloud LoadBalancer **(RNF05)**
-- [ ] **T4.4** Concorrência entre as instâncias conferida por script; SSE passando pelo gateway
-- [ ] **T4.5** Testes de papel em cada rota dos serviços
+- [x] **T4.1** Gateway como resource server, rotas finais e bloqueios (webhook, `cancel`, `refunds`) **(RNF07)**
+- [x] **T4.2** Rate limit por usuário com Redis em holds e na fila (429 em Problem Details)
+- [x] **T4.3** Duas instâncias do booking com Spring Cloud LoadBalancer, health check e retry da conexão que não abre **(RNF05)**
+- [x] **T4.4** Concorrência entre as instâncias conferida por script (`scripts/check-gateway.mjs`); SSE passando pelo gateway
+- [x] **T4.5** Testes de papel em cada rota dos serviços (`RouteSecurityTest`)
 
 ## Marco 5 — Front
 *Pronto quando:* faço a compra inteira pelo navegador (vitrine → mapa → checkout → Pix → ingressos) e o organizador cria e publica um evento pela tela.
