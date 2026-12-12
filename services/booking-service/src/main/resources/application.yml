@@ -16,6 +16,32 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: validate
+    properties:
+      hibernate:
+        # A 5,000-seat inventory goes in batches, not in 5,000 round trips
+        jdbc:
+          batch_size: 100
+        order_inserts: true
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true
+        # With the broker down, a send gives up in seconds instead of holding the request
+        max.block.ms: 5000
+        request.timeout.ms: 5000
+        delivery.timeout.ms: 10000
+    consumer:
+      group-id: booking-service
+      # A new instance also reads the events published before it started
+      auto-offset-reset: earliest
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: 6379
+      password: ${REDIS_PASSWORD:}
+      timeout: 2s
   security:
     oauth2:
       resourceserver:
@@ -26,6 +52,20 @@ spring:
   web:
     locale: pt_BR
     locale-resolver: fixed
+
+soldout:
+  booking:
+    # postgres or redis (docs/02-design.md §5)
+    seat-lock: ${SEAT_LOCK:postgres}
+    hold-duration: 10m
+    expiration-interval: 5s
+    expiration-batch-size: 200
+    stream-timeout: 30m
+    stream-heartbeat: 15s
+  messaging:
+    partitions: 3
+    replicas: 1
+    retries: 3
 
 management:
   endpoints:

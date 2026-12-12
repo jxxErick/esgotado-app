@@ -4,7 +4,7 @@
 
 > Venda de ingressos que aguenta a abertura das vendas: **fila virtual justa**, **mapa de assentos ao vivo** e **nenhum lugar vendido duas vezes**, nem com milhares de pessoas clicando no mesmo segundo.
 
-**Status:** Marco 1 (catálogo) pronto em 10/12/2026: o organizador cadastra locais e eventos e publica, a vitrine pública já busca, e o mapa de assentos chega ao Kafka pela outbox. Os próximos marcos estão no [plano](docs/03-todo.md).
+**Status:** Marco 2 (reserva) pronto em 11/12/2026: o evento publicado vira venda no booking, o cliente segura assentos por 10 minutos (tudo ou nada) e o mapa muda ao vivo por SSE nas duas instâncias. O catálogo do Marco 1 já cadastra, publica e busca. Os próximos marcos estão no [plano](docs/03-todo.md).
 
 **Stack:** Java 21 (roda no JRE 25) · Spring Boot 4.2 · Spring Cloud Gateway 5 · Kafka 4 (KRaft) · PostgreSQL 17 · Redis 8 · Keycloak 26 · Angular 22 · Docker Compose (porta 8040).
 
@@ -73,6 +73,24 @@ Para ver o `EventPublished` chegar no Kafka:
 ```bash
 docker compose exec kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-server localhost:9092 \
   --topic catalog.events --from-beginning --property print.headers=true
+```
+
+**Reserva** (`/api/booking`):
+
+| O quê | Rota | Quem |
+|---|---|---|
+| Mapa de assentos do evento à venda, por setor, com quantos ainda sobram | `GET /events/{id}/seats` | qualquer um |
+| Mapa ao vivo: cada assento que muda chega por SSE (evento `seats-changed`) | `GET /events/{id}/seats/stream` | qualquer um |
+| Segurar assentos por 10 minutos, tudo ou nada; o mesmo `Idempotency-Key` devolve a mesma reserva | `POST /holds` | cliente |
+| Ver a reserva | `GET /holds/{id}` | cliente |
+| Soltar os assentos | `DELETE /holds/{id}` | cliente |
+
+As duas instâncias usam a trava de assento escolhida no `.env`: `SEAT_LOCK=postgres` (o padrão) ou `redis`. As duas passam no mesmo teste de contrato, com 500 pedidos ao mesmo tempo no mesmo assento e um só vencedor. Reservas vencidas soltam os assentos sozinhas.
+
+Para ver o mapa mudar ao vivo enquanto alguém segura e solta assentos:
+
+```bash
+curl -N http://localhost:8040/api/booking/events/<id-do-evento>/seats/stream
 ```
 
 ## Desenvolvimento

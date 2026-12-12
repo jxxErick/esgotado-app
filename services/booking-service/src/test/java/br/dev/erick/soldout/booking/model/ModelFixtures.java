@@ -1,0 +1,85 @@
+package br.dev.erick.soldout.booking.model;
+
+import java.math.BigDecimal;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.ZoneOffset;
+import java.util.UUID;
+import org.springframework.test.util.ReflectionTestUtils;
+
+/** A sale of a small arena: Pista with seats A1–A3 at R$ 180 and Camarote with B1–B2 at R$ 450. */
+public final class ModelFixtures {
+
+    public static final Instant NOW = Instant.parse("2026-12-10T15:00:00Z");
+    public static final Clock CLOCK = Clock.fixed(NOW, ZoneOffset.UTC);
+    public static final Duration HOLD_DURATION = Duration.ofMinutes(10);
+
+    public static final UUID EVENT_ID = UUID.fromString("e0000000-0000-4000-8000-000000000001");
+    public static final UUID ORGANIZER = UUID.fromString("6b1f3c2a-0000-4000-8000-000000000001");
+    public static final UUID CUSTOMER = UUID.fromString("c0000000-0000-4000-8000-000000000001");
+    public static final UUID OTHER_CUSTOMER = UUID.fromString("c0000000-0000-4000-8000-000000000002");
+
+    public static final UUID PISTA = UUID.fromString("50000000-0000-4000-8000-000000000001");
+    public static final UUID CAMAROTE = UUID.fromString("50000000-0000-4000-8000-000000000002");
+
+    public static final UUID A1 = UUID.fromString("5ea70000-0000-4000-8000-0000000000a1");
+    public static final UUID A2 = UUID.fromString("5ea70000-0000-4000-8000-0000000000a2");
+    public static final UUID A3 = UUID.fromString("5ea70000-0000-4000-8000-0000000000a3");
+    public static final UUID B1 = UUID.fromString("5ea70000-0000-4000-8000-0000000000b1");
+    public static final UUID B2 = UUID.fromString("5ea70000-0000-4000-8000-0000000000b2");
+
+    private ModelFixtures() {}
+
+    /** On sale, with the show 100 days away and up to 4 seats per order. */
+    public static EventSale sale() {
+        return new EventSale(
+                EVENT_ID,
+                ORGANIZER,
+                "Banda X — Turnê 2027",
+                "Arena Centro",
+                "São Paulo",
+                NOW.plus(Duration.ofDays(100)),
+                4,
+                false,
+                50,
+                10);
+    }
+
+    public static EventSeat pistaSeat(UUID seatId, int number) {
+        return seat(seatId, PISTA, "Pista", "A", number, "180.00", number - 1);
+    }
+
+    public static EventSeat camaroteSeat(UUID seatId, int number) {
+        return seat(seatId, CAMAROTE, "Camarote", "B", number, "450.00", 2 + number);
+    }
+
+    public static EventSeat seat(
+            UUID seatId, UUID sectorId, String sectorName, String row, int number, String price, int position) {
+        EventSeat seat = new EventSeat(
+                EVENT_ID, seatId, sectorId, sectorName, row, number, new BigDecimal(price), position, NOW);
+        ReflectionTestUtils.setField(seat, "id", UUID.randomUUID());
+        return seat;
+    }
+
+    public static EventSeat heldBy(EventSeat seat, UUID holdId) {
+        ReflectionTestUtils.setField(seat, "status", SeatStatus.HELD);
+        ReflectionTestUtils.setField(seat, "holdId", holdId);
+        return seat;
+    }
+
+    public static Hold activeHold(UUID customerId) {
+        return withId(Hold.start(EVENT_ID, customerId, "key-1", NOW, NOW.plus(HOLD_DURATION)));
+    }
+
+    /** Started a while ago; its time ran out a minute ago. */
+    public static Hold overdueHold(UUID customerId) {
+        return withId(Hold.start(
+                EVENT_ID, customerId, "key-0", NOW.minus(HOLD_DURATION).minusSeconds(60), NOW.minusSeconds(60)));
+    }
+
+    public static Hold withId(Hold hold) {
+        ReflectionTestUtils.setField(hold, "id", UUID.randomUUID());
+        return hold;
+    }
+}

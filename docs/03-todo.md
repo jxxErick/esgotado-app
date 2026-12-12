@@ -35,13 +35,13 @@
 ## Marco 2 — Reserva
 *Pronto quando:* com o evento publicado, seguro assentos e vejo o mapa mudar; com 500 threads no mesmo assento, só uma vence, nas duas travas.
 
-- [ ] **T2.1** Flyway V1 do booking (`event_sale`, `event_seat`, `hold`, `processed_message`, `outbox_message`)
-- [ ] **T2.2** `EventPublishedListener` + inbox: cria a venda e o inventário (idempotente) **(RNF03)**
-- [ ] **T2.3** Mapa: `GET /events/{id}/seats` **(RF07)**
-- [ ] **T2.4** `SeatLockStrategy` com `PostgresSeatLockStrategy` e `RedisSeatLockStrategy` (Lua) + `SeatLockStrategyContract` (500 threads, sobreposição, soltar, vencer) **(RF11, RNF01)**
-- [ ] **T2.5** `HoldService`: tudo ou nada, máximo por pedido, um hold ativo por cliente, `Idempotency-Key`, soltar **(RF09, RF10)**
-- [ ] **T2.6** `HoldExpirationService` com `for update skip locked` **(RF10)**
-- [ ] **T2.7** `SeatsChanged` depois do commit, `SeatStatusListener` em todas as instâncias e SSE `GET /events/{id}/seats/stream` **(RF08)**
+- [x] **T2.1** Flyway V1 do booking (`event_sale`, `event_seat`, `hold`, `processed_message`, `outbox_message`)
+- [x] **T2.2** `EventPublishedListener` + inbox: cria a venda e o inventário (idempotente) **(RNF03)**
+- [x] **T2.3** Mapa: `GET /events/{id}/seats` **(RF07)**
+- [x] **T2.4** `SeatLockStrategy` com `PostgresSeatLockStrategy` e `RedisSeatLockStrategy` (Lua) + `SeatLockStrategyContract` (500 threads, sobreposição, soltar, vencer) **(RF11, RNF01)**
+- [x] **T2.5** `HoldService`: tudo ou nada, máximo por pedido, um hold ativo por cliente, `Idempotency-Key`, soltar **(RF09, RF10)**
+- [x] **T2.6** `HoldExpirationService` com `for update skip locked` **(RF10)**
+- [x] **T2.7** `SeatsChanged` depois do commit, `SeatStatusListener` em todas as instâncias e SSE `GET /events/{id}/seats/stream` **(RF08)**
 
 ## Marco 3 — Pagamento e saga
 *Pronto quando:* fecho o pedido, pago o Pix no "app do banco" e recebo os ingressos; deixo vencer e os assentos voltam; pago atrasado e o estorno acontece sozinho.

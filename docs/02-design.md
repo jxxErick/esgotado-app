@@ -65,8 +65,8 @@ A estrutura de pastas de cada serviço está em [04-code-standards.md §1](04-co
 | Tabela | Colunas principais |
 |---|---|
 | `event_sale` | `id` (= id do evento), `organizer_id`, `title`, `venue_name`, `city`, `starts_at`, `max_seats_per_order`, `waiting_room_enabled`, `admission_batch_size`, `admission_interval_seconds` — cópia local do que o catálogo publicou |
-| `event_seat` | `id`, `event_id`, `seat_id`, `sector_id`, `sector_name`, `row_label`, `number`, `price`, `status` (AVAILABLE, HELD, SOLD), `hold_id`, `version`, `updated_at`; único (`event_id`, `seat_id`) |
-| `hold` | `id`, `event_id`, `customer_id`, `idempotency_key`, `status` (ACTIVE, CONVERTED, RELEASED, EXPIRED), `expires_at`; único (`customer_id`, `idempotency_key`); índice único parcial (`event_id`, `customer_id`) onde `status = 'ACTIVE'` |
+| `event_seat` | `id`, `event_id`, `seat_id`, `sector_id`, `sector_name`, `row_label`, `number`, `price`, `position` (ordem no mapa, como o catálogo publicou), `status` (AVAILABLE, HELD, SOLD), `hold_id`, `version`, `updated_at`; único (`event_id`, `seat_id`) |
+| `hold` | `id`, `event_id`, `customer_id`, `idempotency_key`, `status` (ACTIVE, CONVERTED, RELEASED, EXPIRED), `expires_at`, `created_at`, `ended_at`, `version`; único (`customer_id`, `idempotency_key`); índice único parcial (`event_id`, `customer_id`) onde `status = 'ACTIVE'` |
 | `customer_order` | `id`, `hold_id` (único), `event_id`, `customer_id`, `status`, `payment_method`, `total_amount`, `expires_at`, `confirmed_at`, `version` |
 | `order_item` | `id`, `order_id`, `seat_id`, `sector_name`, `row_label`, `number`, `ticket_type` (FULL, HALF), `unit_price`, `service_fee` |
 | `ticket` | `id`, `order_id`, `event_id`, `seat_id`, rótulos do assento, `ticket_type`, `holder_name`, `code`, `status` (VALID, USED), `checked_in_at`, `checked_in_gate` |
@@ -132,18 +132,23 @@ A regra nº 1 (RF11) mora numa interface, `SeatLockStrategy`, com duas implement
 ```sql
 update event_seat
    set status = 'HELD', hold_id = :holdId, version = version + 1, updated_at = :now
- where event_id = :eventId and seat_id in (:seatIds) and status = 'AVAILABLE'
+ where id in (select id from event_seat
+               where event_id = :eventId and seat_id in (:seatIds) and status = 'AVAILABLE'
+               order by seat_id
+                 for update)
 ```
 
-Se o número de linhas alteradas for menor que o de assentos pedidos, a transação volta inteira (`SeatUnavailableException` → 409). Duas transações no mesmo assento: a segunda espera o lock da linha, reavalia o `where` depois do commit da primeira e não encontra mais `AVAILABLE`.
+Se o número de linhas alteradas for menor que o de assentos pedidos, a transação volta inteira (`SeatUnavailableException` → 409). Duas transações no mesmo assento: a segunda espera o lock da linha, reavalia o `where` depois do commit da primeira e não encontra mais `AVAILABLE`. As linhas são travadas na ordem de `seat_id`, então dois pedidos sobrepostos esperam um pelo outro em vez de dar deadlock.
 
-**`RedisSeatLockStrategy`:** uma catraca rápida antes do banco. Um script Lua faz `SET seat-lock:{eventId}:{seatId} holdId PX ttl` para todos os assentos só se nenhum existir (tudo ou nada, atômico no Redis). Só quem passa pela catraca chega ao mesmo UPDATE condicional, que continua sendo o cartório (fonte da verdade). Sob disputa, o Redis recusa em microssegundos sem ocupar conexão do Postgres.
+**`RedisSeatLockStrategy`:** uma catraca rápida antes do banco. Um script Lua faz `SET seat-lock:{eventId}:{seatId} holdId PX ttl` para todos os assentos só se nenhum existir (tudo ou nada, atômico no Redis). Só quem passa pela catraca chega ao mesmo UPDATE condicional, que continua sendo o cartório (fonte da verdade). Sob disputa, o Redis recusa em microssegundos sem ocupar conexão do Postgres. A trava no Redis dura o mesmo que o hold; se a transação não confirma, ela volta na hora. Se o Redis cair, a reserva segue só pelo banco, que nunca deixou de ser a fonte da verdade.
 
 **Contrato (as duas passam):** 500 threads virtuais pedem o mesmo assento → exatamente 1 hold; holds sobrepostos (A+B × B+C) → nunca os dois; soltar libera para o próximo; um hold vencido libera os assentos.
 
 **Escolha:** `soldout.booking.seat-lock=postgres|redis` (padrão `postgres`). O k6 compara as duas (Marco 9).
 
 **Vencimento:** `HoldExpirationService` roda a cada 5 s em todas as instâncias e pega os holds vencidos com `for update skip locked` (cada instância pega um lote diferente).
+
+**Um pedido por vez por cliente:** o `HoldService` abre a transação com `pg_advisory_xact_lock(1, hashtext(customerId))`. Assim a conferência da `Idempotency-Key` e a regra de um hold ativo por evento não disputam corrida entre as duas instâncias; o índice único parcial fica de rede de segurança.
 
 ## 6. Outbox e inbox
 

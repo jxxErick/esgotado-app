@@ -185,6 +185,7 @@ Trocar o banco falso por um PSP de verdade é escrever um `PspClient` novo.
 - Threads virtuais ligadas (`spring.threads.virtual.enabled=true`).
 - Injeção só por construtor; controller magro (`@Valid` no `record`, um service, devolve DTO).
 - Número de request é `Integer` com `@NotNull`, não `int`: o Jackson 3 recusa primitivo ausente antes da validação, e o cliente receberia "corpo ilegível" em vez do campo que faltou.
+- Constraint direto num parâmetro do controller (`@RequestHeader @NotBlank`) liga a validação de método, e aí o erro do corpo chega como `HandlerMethodValidationException`, não `MethodArgumentNotValidException`. O `ApiExceptionHandler` trata os dois e devolve `fields` do mesmo jeito.
 - `@Transactional` no service (`readOnly = true` nas leituras). **Nunca segurar transação esperando rede**: chamada ao banco simulado acontece fora da transação. A única exceção é o relay da outbox, que espera o Kafka confirmar (no máximo segundos) dentro da transação de propósito: é o `pg_try_advisory_xact_lock` dela que garante um relay só e, com isso, a ordem.
 - Configuração em `@ConfigurationProperties` com `record` + `@Validated`.
 - HTTP de saída: interface `@HttpExchange` sobre `RestClient`, timeout explícito, circuit breaker no `client/`.
