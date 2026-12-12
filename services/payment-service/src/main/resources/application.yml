@@ -12,6 +12,20 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/payment_db}
     username: ${DB_USER:payment}
     password: ${DB_PASSWORD:}
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true
+        # With the broker down, a send gives up in seconds instead of holding the relay
+        max.block.ms: 5000
+        request.timeout.ms: 5000
+        delivery.timeout.ms: 10000
+    consumer:
+      group-id: payment-service
+      # Also reads the orders placed before this service first started
+      auto-offset-reset: earliest
   jpa:
     open-in-view: false
     hibernate:
@@ -26,6 +40,38 @@ spring:
   web:
     locale: pt_BR
     locale-resolver: fixed
+
+soldout:
+  messaging:
+    partitions: 3
+    replicas: 1
+    retries: 3
+    relay-interval: 200ms
+    relay-batch-size: 100
+    send-timeout: 15s
+    retention: 7d
+    cleanup-cron: "0 45 3 * * *"
+  psp:
+    url: ${PSP_URL:http://localhost:8084}
+    api-key: ${PSP_API_KEY:}
+    webhook-secret: ${PSP_WEBHOOK_SECRET:}
+    connect-timeout: 1s
+    read-timeout: 3s
+    # Three quick tries per call; then the retry job takes over with longer pauses
+    retry-attempts: 3
+    retry-wait: 300ms
+    # Opens at 50% of failures among the last 10 calls, once at least 6 were made (RNF04)
+    failure-rate-threshold: 50
+    minimum-calls: 6
+    sliding-window: 10
+    open-duration: 15s
+  payment:
+    retry-interval: 1s
+    retry-batch-size: 20
+    claim-duration: 30s
+    first-retry: 2s
+    max-retry: 60s
+    webhook-tolerance: 5m
 
 management:
   endpoints:

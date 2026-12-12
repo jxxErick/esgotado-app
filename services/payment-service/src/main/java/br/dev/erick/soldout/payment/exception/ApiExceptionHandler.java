@@ -6,15 +6,24 @@ import java.util.Locale;
 import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.core.MethodParameter;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.method.ParameterErrors;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingRequestHeaderException;
+import org.springframework.web.bind.ServletRequestBindingException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 /** RFC 9457 problem details: a stable type, and a title and detail in pt-BR. */
@@ -59,9 +68,27 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
                 exception.getMessage());
     }
 
+    /** A webhook that is not signed by the bank, or is too old to trust (docs/02-design.md §9). */
+    @ExceptionHandler(InvalidWebhookException.class)
+    ProblemDetail invalidWebhook(InvalidWebhookException exception) {
+        log.warn("Webhook refused: {}", exception.getMessage());
+        return problem(HttpStatus.UNAUTHORIZED, "invalid-webhook", "Não autorizado", "Webhook sem assinatura válida.");
+    }
+
     @ExceptionHandler(ForbiddenException.class)
     ProblemDetail forbidden(ForbiddenException exception) {
         return problem(HttpStatus.FORBIDDEN, typeOf(exception), "Acesso negado", exception.getMessage());
+    }
+
+    /** Two requests changed the same thing at once; the unique indexes and versions let only one through. */
+    @ExceptionHandler({OptimisticLockingFailureException.class, DataIntegrityViolationException.class})
+    ProblemDetail concurrentChange(RuntimeException exception) {
+        log.warn("Concurrent change: {}", exception.getMessage());
+        return problem(
+                HttpStatus.CONFLICT,
+                "concurrent-change",
+                "Conflito",
+                "Outra alteração chegou ao mesmo tempo. Recarregue e tente de novo.");
     }
 
     @ExceptionHandler(Exception.class)
@@ -82,10 +109,47 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
                 .getBindingResult()
                 .getFieldErrors()
                 .forEach(error -> fields.putIfAbsent(error.getField(), String.valueOf(error.getDefaultMessage())));
-        ProblemDetail body =
-                problem(HttpStatus.BAD_REQUEST, "validation", "Dados inválidos", "Confira os campos destacados.");
-        body.setProperty("fields", fields);
-        return ResponseEntity.badRequest().body(body);
+        return ResponseEntity.badRequest().body(validationProblem(fields));
+    }
+
+    /**
+     * A constraint on a header or query parameter turns on method validation, which also reports the body's errors
+     * here: each one goes under its field, or under the header or parameter name.
+     */
+    @Override
+    protected ResponseEntity<Object> handleHandlerMethodValidationException(
+            HandlerMethodValidationException exception,
+            HttpHeaders headers,
+            HttpStatusCode status,
+            WebRequest request) {
+        Map<String, String> fields = new LinkedHashMap<>();
+        exception.getParameterValidationResults().forEach(result -> {
+            if (result instanceof ParameterErrors errors) {
+                errors.getFieldErrors()
+                        .forEach(error ->
+                                fields.putIfAbsent(error.getField(), String.valueOf(error.getDefaultMessage())));
+            } else {
+                String name = parameterName(result.getMethodParameter());
+                result.getResolvableErrors()
+                        .forEach(error -> fields.putIfAbsent(name, String.valueOf(error.getDefaultMessage())));
+            }
+        });
+        return ResponseEntity.badRequest().body(validationProblem(fields));
+    }
+
+    /** A missing Idempotency-Key says which header is missing, not just that something is wrong. */
+    @Override
+    protected ResponseEntity<Object> handleServletRequestBindingException(
+            ServletRequestBindingException exception, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        if (exception instanceof MissingRequestHeaderException missingHeader) {
+            ProblemDetail body = problem(
+                    HttpStatus.BAD_REQUEST,
+                    "missing-header",
+                    "Dados inválidos",
+                    "Envie o cabeçalho " + missingHeader.getHeaderName() + ".");
+            return ResponseEntity.badRequest().body(body);
+        }
+        return super.handleServletRequestBindingException(exception, headers, status, request);
     }
 
     @Override
@@ -98,6 +162,26 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return super.handleExceptionInternal(exception, problem, headers, statusCode, request);
     }
 
+    private static ProblemDetail validationProblem(Map<String, String> fields) {
+        ProblemDetail body =
+                problem(HttpStatus.BAD_REQUEST, "validation", "Dados inválidos", "Confira os campos destacados.");
+        body.setProperty("fields", fields);
+        return body;
+    }
+
+    /** What the client sent: the header or query parameter name, not the Java one. */
+    private static String parameterName(MethodParameter parameter) {
+        RequestHeader header = parameter.getParameterAnnotation(RequestHeader.class);
+        if (header != null && !header.value().isEmpty()) {
+            return header.value();
+        }
+        RequestParam param = parameter.getParameterAnnotation(RequestParam.class);
+        if (param != null && !param.value().isEmpty()) {
+            return param.value();
+        }
+        return String.valueOf(parameter.getParameterName());
+    }
+
     private static ProblemDetail problem(HttpStatus status, String type, String title, String detail) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(status, detail);
         problem.setType(URI.create(TYPE_PREFIX + type));
@@ -105,7 +189,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return problem;
     }
 
-    /** NotFoundException becomes not-found, SeatUnavailableException becomes seat-unavailable. */
+    /** NotFoundException becomes not-found, BusinessRuleException becomes business-rule. */
     private static String typeOf(RuntimeException exception) {
         String name = exception.getClass().getSimpleName().replaceFirst("Exception$", "");
         return name.replaceAll("([a-z0-9])([A-Z])", "$1-$2").toLowerCase(Locale.ROOT);
