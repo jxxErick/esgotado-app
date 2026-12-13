@@ -305,18 +305,31 @@ Pagamento e banco são **lista fechada** (só o que está na tabela passa); cat�
 
 | Rota | Tela | Quem |
 |---|---|---|
-| `/` | Vitrine com busca | todos |
+| `/` | Vitrine com busca (texto, categoria, cidade e página ficam no endereço) | todos |
 | `/eventos/:id` | Evento + mapa de assentos ao vivo | todos (reservar: customer) |
-| `/eventos/:id/fila` | Sala de espera | customer |
+| `/eventos/:id/fila` | Sala de espera (Marco 6) | customer |
 | `/checkout/:holdId` | Inteira/meia, forma de pagamento, contagem regressiva | customer |
+| `/pedidos` | Meus pedidos | customer |
 | `/pedidos/:id` | Pix (QR + copia e cola), status ao vivo, estorno | customer |
-| `/banco/:chargeId` | "App do banco" simulado | customer |
+| `/banco/:chargeId` | "App do banco" simulado, sem a barra da loja | aberto (quem tem o Pix) |
 | `/ingressos` | Meus ingressos com QR | customer |
-| `/portaria` | Leitor de QR pela câmera | gate |
-| `/organizador/**` | Locais, eventos, preços, publicar, painel de vendas | organizer |
-| `/admin/caos` | Modo caos do banco | admin |
+| `/portaria` | Leitor de QR pela câmera (Marco 7) | gate |
+| `/organizador`, `/organizador/locais`, `/organizador/eventos/novo`, `/organizador/eventos/:id` | Meus eventos, locais, novo evento, preços, publicar e painel de vendas | organizer |
+| `/admin/caos` | Modo caos do banco (Marco 8) | admin |
+| `/sem-acesso` | Conta logada sem o papel da tela | todos |
 
-Estrutura: `src/app/core/` (auth, interceptors, layout) e `src/app/features/<tela>/` com `pages/`, `components/`, `services/` e `models/` — a mesma ideia de lista fechada do backend.
+Estrutura: `src/app/core/` (auth, interceptors, layout e o que mais de uma tela usa: components, models, pipes, services) e `src/app/features/<tela>/` com `pages/`, `components/`, `services/` e `models/` — a mesma ideia de lista fechada do backend.
+
+- **Login.** `keycloak-js` (o oficial), fluxo de código com PKCE S256 no cliente público `soldout-web`. Ao abrir, o `check-sso` procura numa iframe escondida (`/silent-check-sso.html`) uma sessão já aberta no Keycloak, sem sair do site; se o Keycloak não responder em 5 s, o site abre deslogado. O token fica só na memória e é renovado quando faltam menos de 30 s. O interceptor manda o token só para `/api/`, a mesma origem. Guard por papel: o visitante vai ao login e volta para o mesmo endereço; quem está logado sem o papel vê `/sem-acesso`. A API confere tudo de novo (§9).
+- **A iframe e o nginx.** O site inteiro manda `frame-ancestors 'none'`; só `/silent-check-sso.html` aceita ser emoldurado, e só pelo próprio site, com uma CSP só dele e sem cache. Como a CSP não deixa script inline, o `postMessage` mora num `.js` à parte.
+- **Dados.** Leitura com `httpResource` (signals), escrita com `HttpClient`. O erro chega em Problem Details e aparece como o serviço escreveu; sem rede, ou um 5xx sem corpo, ganha uma mensagem do próprio site.
+- **Mapa ao vivo.** O stream SSE abre antes do mapa carregar, e o que chega no meio é aplicado por cima. Depois de cada reconexão o mapa carrega de novo, porque o que mudou com o stream fora do ar não chega mais. Numa queda o navegador reconecta sozinho; se o gateway responder com erro (nenhuma instância viva), o `EventSource` desiste e o site abre outro em 3 s. Um assento escolhido que outra pessoa pegou sai da seleção com um aviso.
+- **Mapa no teclado e no leitor de tela.** SVG com um `checkbox` por assento e uma parada de Tab só para o mapa inteiro: setas andam pelos assentos (de um setor para o outro também), Home e End vão às pontas da fileira, Espaço e Enter escolhem. As marcas dentro do assento (×, ponto, ✓) dizem o mesmo que a cor.
+- **Reserva.** A chave de idempotência muda quando a escolha muda; a mesma escolha mandada de novo (resposta perdida) devolve a mesma reserva. O visitante que tenta reservar vai ao login com os assentos guardados na aba (`sessionStorage`) e volta com eles escolhidos.
+- **Inteira ou meia.** O `GET /holds/{id}` traz, para cada assento, o preço como inteira e como meia, calculado pelas mesmas regras que fecham o pedido; o checkout só soma o que o booking mandou.
+- **Status do pedido.** A tela pergunta de novo a cada 2 s enquanto o pedido espera o banco (ou o estorno) e para quando ele fecha. O pagamento aparece um instante depois do pedido, porque chega pelo Kafka; até lá, "Gerando o Pix…".
+- **App do banco.** `/banco/:chargeId` faz o papel do celular de quem paga: outra cara, sem a barra da loja e sem login, como o QR de um Pix de verdade. Pagar ali faz o simulador chamar o webhook, como um Pix real.
+- **Painel de vendas.** Indicadores (ingressos vendidos, receita, taxas, pedidos pagos), a ocupação do local numa barra segmentada (vendidos, reservados, livres) e uma tabela por setor que também é a versão em texto do gráfico. As cores são uma rampa azul de um tom só, conferida contra o fundo do card. O painel pergunta de novo a cada mudança de assento no stream, no máximo duas vezes por segundo; logo depois de publicar o booking ainda não conhece a venda (404), e o painel tenta de novo a cada 2 s.
 
 ## 12. Observabilidade
 

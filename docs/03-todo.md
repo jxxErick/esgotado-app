@@ -67,13 +67,13 @@
 ## Marco 5 — Front
 *Pronto quando:* faço a compra inteira pelo navegador (vitrine → mapa → checkout → Pix → ingressos) e o organizador cria e publica um evento pela tela.
 
-- [ ] **T5.1** Login OIDC com PKCE, guard por papel e interceptor do token **(RF29)**
-- [ ] **T5.2** Vitrine e página do evento **(RF05)**
-- [ ] **T5.3** Mapa de assentos em SVG ao vivo (livre, reservado, vendido, meu) **(RF07, RF08)**
-- [ ] **T5.4** Checkout com contagem regressiva, inteira ou meia, Pix ou cartão **(RF12)**
-- [ ] **T5.5** Pedido: QR do Pix, copia e cola, status ao vivo e "app do banco" simulado **(RF13)**
-- [ ] **T5.6** Meus ingressos com QR **(RF21)**
-- [ ] **T5.7** Organizador: locais, eventos, preços, publicar e painel de vendas **(RF27)**
+- [x] **T5.1** Login OIDC com PKCE, guard por papel e interceptor do token **(RF29)**
+- [x] **T5.2** Vitrine e página do evento **(RF05)**
+- [x] **T5.3** Mapa de assentos em SVG ao vivo (livre, reservado, vendido, meu) **(RF07, RF08)**
+- [x] **T5.4** Checkout com contagem regressiva, inteira ou meia, Pix ou cartão **(RF12)**
+- [x] **T5.5** Pedido: QR do Pix, copia e cola, status ao vivo e "app do banco" simulado **(RF13)**
+- [x] **T5.6** Meus ingressos com QR **(RF21)**
+- [x] **T5.7** Organizador: locais, eventos, preços, publicar e painel de vendas **(RF27)**
 
 ## Marco 6 — Fila virtual
 *Pronto quando:* num evento com fila, abro duas janelas, vejo as posições andando em lotes e só reservo com o passe.

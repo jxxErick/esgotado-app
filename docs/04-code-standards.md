@@ -204,9 +204,10 @@ Trocar o banco falso por um PSP de verdade é escrever um `PspClient` novo.
 ## 7. Angular 22
 
 - Standalone, zoneless e OnPush; estado com signals; `input()`, `output()` e `inject()`.
-- `src/app/core/` (auth, interceptors, layout) e `src/app/features/<tela>/` com `pages/`, `components/`, `services/` e `models/`. Mesma ideia do backend: lista fechada, pasta por tipo.
+- `src/app/core/` (auth, interceptors, layout, e o que mais de uma tela usa: components, models, pipes, services) e `src/app/features/<tela>/` com `pages/`, `components/`, `services/` e `models/`. Mesma ideia do backend: lista fechada, pasta por tipo.
 - Páginas falam com a API; componentes só recebem `input` e emitem `output`.
-- TypeScript `strict`, sem `any`; textos em pt-BR; tudo operável por teclado e legível em 360 px.
+- TypeScript `strict` e `strictTemplates`, sem `any`; textos em pt-BR; tudo operável por teclado e legível em 360 px.
+- Testes com Vitest (`ng test`): HTTP pelo `HttpTestingController`, e o Keycloak e o stream ao vivo falsos de `src/testing/`, que fica fora do build do site.
 
 ## 8. Testes
 

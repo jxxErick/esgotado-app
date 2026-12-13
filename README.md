@@ -4,7 +4,7 @@
 
 > Venda de ingressos que aguenta a abertura das vendas: **fila virtual justa**, **mapa de assentos ao vivo** e **nenhum lugar vendido duas vezes**, nem com milhares de pessoas clicando no mesmo segundo.
 
-**Status:** Marco 4 (gateway, login e 2 instâncias) pronto em 12/12/2026: tudo passa pelo gateway, que confere o token do Keycloak antes de qualquer rota privada, limita reservas e fila por usuário (429 em Problem Details) e reparte o booking entre duas instâncias, pulando a que cair. Antes disso já funcionavam o catálogo (Marco 1), a reserva com mapa ao vivo (Marco 2) e o pagamento com saga (Marco 3). Os próximos marcos estão no [plano](docs/03-todo.md).
+**Status:** Marco 5 (o site) pronto em 13/12/2026: a compra inteira acontece pelo navegador, da vitrine ao mapa ao vivo, ao checkout, ao Pix pago no "app do banco" e aos ingressos com QR, e o organizador cadastra o local, cria o evento, põe os preços, publica e acompanha as vendas num painel ao vivo. Por baixo já funcionavam o catálogo (Marco 1), a reserva com mapa ao vivo (Marco 2), o pagamento com saga (Marco 3) e o gateway com login e duas instâncias do booking (Marco 4). Os próximos marcos estão no [plano](docs/03-todo.md).
 
 **Stack:** Java 21 (roda no JRE 25) · Spring Boot 4.2 · Spring Cloud Gateway 5 · Kafka 4 (KRaft) · PostgreSQL 17 · Redis 8 · Keycloak 26 · Angular 22 · Docker Compose (porta 8040).
 
@@ -58,6 +58,22 @@ Quem cria a conta pela tela de login já entra como `customer`.
 
 ## O que já funciona
 
+**O site** (http://localhost:8040):
+
+| Tela | Endereço | Quem |
+|---|---|---|
+| Vitrine com busca por texto, categoria e cidade | `/` | qualquer um |
+| Evento com o mapa de assentos ao vivo: livre, reservado, vendido e o que é seu | `/eventos/:id` | qualquer um (reservar: cliente) |
+| Pagamento: inteira ou meia em cada assento, Pix ou cartão, com o tempo da reserva correndo | `/checkout/:holdId` | cliente |
+| Pedido: QR do Pix, copia e cola e o status mudando sozinho | `/pedidos/:id` | cliente |
+| "App do banco" simulado, que paga o Pix | `/banco/:chargeId` | quem tem o Pix |
+| Meus ingressos, cada um com o QR para a portaria | `/ingressos` | cliente |
+| Organizador: locais, eventos, preços, publicar e o painel de vendas ao vivo | `/organizador` | organizador |
+
+Para comprar: entre como `cliente`, abra um evento, toque nos assentos livres e reserve; no pagamento escolha inteira ou meia e Pix, e na tela do pedido use **Pagar no app do banco (simulado)**, que abre o banco em outra aba. Pago o Pix, o pedido confirma sozinho e os ingressos aparecem em **Meus ingressos**. Para vender: entre como `organizador`, cadastre um local em **Meus locais**, crie o evento, salve os preços e publique; o painel do evento mostra cada reserva e cada venda na hora.
+
+O site é Angular 22 (standalone, zoneless, signals), feito para teclado e leitor de tela (o mapa é um grupo de `checkbox` com setas para andar) e legível num celular de 360 px.
+
 **Catálogo** (`/api/catalog`):
 
 | O quê | Rota | Quem |
@@ -82,8 +98,9 @@ docker compose exec kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-s
 | Mapa de assentos do evento à venda, por setor, com quantos ainda sobram | `GET /events/{id}/seats` | qualquer um |
 | Mapa ao vivo: cada assento que muda chega por SSE (evento `seats-changed`) | `GET /events/{id}/seats/stream` | qualquer um |
 | Segurar assentos por 10 minutos, tudo ou nada; o mesmo `Idempotency-Key` devolve a mesma reserva | `POST /holds` | cliente |
-| Ver a reserva | `GET /holds/{id}` | cliente |
+| Ver a reserva, com o preço de cada assento como inteira e como meia | `GET /holds/{id}` | cliente |
 | Soltar os assentos | `DELETE /holds/{id}` | cliente |
+| Painel de vendas: lugares vendidos, reservados e livres, e o que os pedidos pagos renderam, por setor | `GET /events/{id}/sales` | organizador do evento |
 
 As duas instâncias usam a trava de assento escolhida no `.env`: `SEAT_LOCK=postgres` (o padrão) ou `redis`. As duas passam no mesmo teste de contrato, com 500 pedidos ao mesmo tempo no mesmo assento e um só vencedor. Reservas vencidas soltam os assentos sozinhas.
 
@@ -134,6 +151,7 @@ Ele testa as barreiras do gateway, abre dois mapas ao vivo (um em cada instânci
 mvn verify                      # todos os módulos: testes, ArchUnit, Spotless e JaCoCo (precisa do Docker para o Testcontainers)
 mvn spotless:apply              # formata o Java
 cd frontend && npm ci && npm start   # Angular em http://localhost:4200, com /api e /auth indo para a stack do Docker
+cd frontend && npx ng test --watch=false   # testes do site (Vitest)
 ```
 
 ## Documentação
