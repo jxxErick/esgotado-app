@@ -13,7 +13,7 @@ import { Countdown } from '../../../core/components/countdown';
 import { ProblemAlert } from '../../../core/components/problem-alert';
 import { QrCode } from '../../../core/components/qr-code';
 import { ApiProblem } from '../../../core/models/api-problem';
-import { PAYMENT_METHOD_LABELS } from '../../../core/models/payment-method';
+import { PAID_WITH } from '../../../core/models/payment-method';
 import { TICKET_TYPE_LABELS } from '../../../core/models/ticket-type';
 import { ORDER_STATUS, Order, isWaiting } from '../models/order';
 import { Payment } from '../models/payment';
@@ -156,9 +156,7 @@ const POLL_MS = 2000;
               </tbody>
               <tfoot>
                 <tr>
-                  <th scope="row" colspan="4">
-                    Total pago no {{ methods[current.paymentMethod] }}
-                  </th>
+                  <th scope="row" colspan="4">Total pago {{ paidWith[current.paymentMethod] }}</th>
                   <td class="number">
                     <strong>{{ current.totalAmount | currency }}</strong>
                   </td>
@@ -198,7 +196,7 @@ export class OrderPage {
   protected readonly copied = signal(false);
   protected readonly status = ORDER_STATUS;
   protected readonly ticketTypes = TICKET_TYPE_LABELS;
-  protected readonly methods = PAYMENT_METHOD_LABELS;
+  protected readonly paidWith = PAID_WITH;
 
   /** A missing or foreign order stops the page; a lost answer only waits for the next round. */
   protected readonly orderProblem = computed(() => {
