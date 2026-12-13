@@ -51,7 +51,7 @@ describe('SalesPanel', () => {
     const text = textOf((await render()).querySelector('.kpis'));
 
     expect(text).toContain('Ingressos vendidos 200 de 300 lugares');
-    expect(text).toMatch(/Receita de ingressos R\$ 32\.400,00/);
+    expect(text).toMatch(/Receita de ingressos R\$ 32,4 mil/);
     expect(text).toMatch(/Taxas de serviço R\$ 3\.240,00/);
     expect(text).toContain('Pedidos pagos 90 40 meias-entradas');
   });

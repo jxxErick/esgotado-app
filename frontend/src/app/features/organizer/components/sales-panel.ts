@@ -1,5 +1,13 @@
 import { CurrencyPipe, DecimalPipe } from '@angular/common';
-import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DEFAULT_CURRENCY_CODE,
+  LOCALE_ID,
+  computed,
+  inject,
+  input,
+} from '@angular/core';
 import { PluralPipe } from '../../../core/pipes/plural.pipe';
 import { SalesReport, SeatTotals } from '../models/sales-report';
 
@@ -11,6 +19,9 @@ interface Part {
   readonly value: number;
   readonly share: string;
 }
+
+/** From R$ 10 mil on, a tile shows the short form ("R$ 2,5 mi") so it fits; the table keeps the exact value. */
+const SHORT_MONEY_FROM = 10_000;
 
 const PART_LABELS: Readonly<Record<PartKey, string>> = {
   sold: 'Vendidos',
@@ -37,12 +48,12 @@ const PART_LABELS: Readonly<Record<PartKey, string>> = {
       </div>
       <div class="card tile">
         <p class="label">Receita de ingressos</p>
-        <p class="value">{{ data.ticketRevenue | currency }}</p>
+        <p class="value">{{ revenue() }}</p>
         <p class="note">sem as taxas de serviço</p>
       </div>
       <div class="card tile">
         <p class="label">Taxas de serviço</p>
-        <p class="value">{{ data.serviceFees | currency }}</p>
+        <p class="value">{{ fees() }}</p>
         <p class="note">pagas por quem compra</p>
       </div>
       <div class="card tile">
@@ -92,7 +103,8 @@ const PART_LABELS: Readonly<Record<PartKey, string>> = {
 
     <section class="card" aria-labelledby="sectors-title">
       <h3 id="sectors-title">Por setor</h3>
-      <div class="table-scroll">
+      <!-- Eight columns scroll sideways on a phone: the box takes focus so the arrows can scroll it -->
+      <div class="table-scroll" tabindex="0" role="region" aria-label="Tabela por setor">
         <table class="table">
           <thead>
             <tr>
@@ -157,12 +169,21 @@ const PART_LABELS: Readonly<Record<PartKey, string>> = {
 
       display: grid;
       gap: 1rem;
+      container: panel / inline-size;
     }
 
+    /* Two tiles a row, four when they fit: never one tile alone under three */
     .kpis {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
-      gap: 1rem;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.75rem;
+    }
+
+    @container panel (width >= 53rem) {
+      .kpis {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 1rem;
+      }
     }
 
     .tile {
@@ -176,9 +197,15 @@ const PART_LABELS: Readonly<Record<PartKey, string>> = {
     }
 
     .value {
-      font-size: 1.75rem;
+      font-size: 1.25rem;
       font-weight: 650;
       line-height: 1.2;
+    }
+
+    @container panel (width >= 34rem) {
+      .value {
+        font-size: 1.75rem;
+      }
     }
 
     .occupancy {
@@ -339,6 +366,21 @@ export class SalesPanel {
   protected readonly keys: readonly PartKey[] = ['sold', 'held', 'available'];
   protected readonly labels = PART_LABELS;
   protected readonly parts = computed(() => this.partsOf(this.report().seats));
+  protected readonly revenue = computed(() => this.money(this.report().ticketRevenue));
+  protected readonly fees = computed(() => this.money(this.report().serviceFees));
+
+  private readonly locale = inject(LOCALE_ID);
+  private readonly currency = inject(DEFAULT_CURRENCY_CODE);
+  private readonly exactMoney = new Intl.NumberFormat(this.locale, {
+    style: 'currency',
+    currency: this.currency,
+  });
+  private readonly shortMoney = new Intl.NumberFormat(this.locale, {
+    style: 'currency',
+    currency: this.currency,
+    notation: 'compact',
+    maximumFractionDigits: 1,
+  });
 
   /** The seats split in that order; a part with no seats draws nothing. */
   protected partsOf(seats: SeatTotals): Part[] {
@@ -350,6 +392,10 @@ export class SalesPanel {
         share: shareOf(seats[key], seats.total),
       }))
       .filter((part) => part.value > 0);
+  }
+
+  private money(value: number): string {
+    return (value >= SHORT_MONEY_FROM ? this.shortMoney : this.exactMoney).format(value);
   }
 }
 
