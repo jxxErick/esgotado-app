@@ -2,12 +2,24 @@
   color-scheme: dark;
   --color-background: #16111f;
   --color-surface: #221a31;
+  --color-surface-raised: #2c2240;
   --color-border: #3a2f4f;
   --color-text: #f5f2fa;
   --color-muted: #b9afcc;
   --color-accent: #ff4d6d;
   --color-accent-soft: #ff8ba0;
+  --color-on-accent: #16111f;
+  --color-success: #3ddc97;
+  --color-warning: #ffb547;
+  --color-danger: #ff7a8f;
+  --color-info: #7cc4ff;
+  --seat-free: #3ddc97;
+  --seat-chosen: var(--color-accent);
+  --seat-mine: #b48cff;
+  --seat-held: #ffb547;
+  --seat-sold: #5d5373;
   --radius: 0.75rem;
+  --radius-small: 0.5rem;
   font-family:
     system-ui,
     -apple-system,
@@ -34,7 +46,363 @@ a {
   color: var(--color-accent-soft);
 }
 
+h1,
+h2,
+h3 {
+  line-height: 1.2;
+  margin: 0;
+}
+
+h1 {
+  font-size: clamp(1.6rem, 4.5vw, 2.4rem);
+}
+
+h2 {
+  font-size: 1.3rem;
+}
+
+h3 {
+  font-size: 1.05rem;
+}
+
+p {
+  margin: 0;
+}
+
 :focus-visible {
   outline: 3px solid var(--color-accent-soft);
   outline-offset: 2px;
+}
+
+.page {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.page-header {
+  display: grid;
+  gap: 0.4rem;
+}
+
+.eyebrow {
+  color: var(--color-muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.muted {
+  color: var(--color-muted);
+}
+
+.stack {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.card {
+  display: grid;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  gap: 1rem;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 2.75rem;
+  padding: 0.55rem 1.1rem;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  font: inherit;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.button:hover {
+  border-color: var(--color-muted);
+}
+
+.button--primary {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.button--primary:hover {
+  border-color: var(--color-accent-soft);
+  background: var(--color-accent-soft);
+}
+
+.button--ghost {
+  background: transparent;
+}
+
+.button--small {
+  min-height: 2.25rem;
+  padding: 0.3rem 0.8rem;
+  font-size: 0.9rem;
+}
+
+.button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.field {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.field label,
+.field legend {
+  font-weight: 600;
+}
+
+.field small {
+  color: var(--color-muted);
+}
+
+.field .error {
+  color: var(--color-danger);
+  font-size: 0.9rem;
+}
+
+input,
+select,
+textarea {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-small);
+  background: var(--color-background);
+  color: var(--color-text);
+  font: inherit;
+}
+
+input[type='checkbox'],
+input[type='radio'] {
+  width: 1.15rem;
+  min-height: 1.15rem;
+  accent-color: var(--color-accent);
+}
+
+input[aria-invalid='true'],
+select[aria-invalid='true'],
+textarea[aria-invalid='true'] {
+  border-color: var(--color-danger);
+}
+
+fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.75rem;
+  padding: 0.4rem 0.75rem;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-small);
+  cursor: pointer;
+}
+
+.choice:has(input:checked) {
+  border-color: var(--color-accent);
+  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+}
+
+.alert {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.85rem 1rem;
+  border: 1px solid var(--color-border);
+  border-left-width: 4px;
+  border-radius: var(--radius-small);
+  background: var(--color-surface);
+}
+
+.alert--error {
+  border-left-color: var(--color-danger);
+}
+
+.alert--success {
+  border-left-color: var(--color-success);
+}
+
+.alert--info {
+  border-left-color: var(--color-info);
+}
+
+.alert--warning {
+  border-left-color: var(--color-warning);
+}
+
+.badge {
+  display: inline-block;
+  padding: 0.1rem 0.6rem;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.badge--success {
+  color: var(--color-success);
+}
+
+.badge--warning {
+  color: var(--color-warning);
+}
+
+.badge--danger {
+  color: var(--color-danger);
+}
+
+.badge--info {
+  color: var(--color-info);
+}
+
+.badge--muted {
+  color: var(--color-muted);
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.table th,
+.table td {
+  padding: 0.5rem;
+  border-bottom: 1px solid var(--color-border);
+  text-align: left;
+}
+
+.table th {
+  color: var(--color-muted);
+  font-size: 0.85rem;
+}
+
+.table .number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.table-scroll {
+  overflow-x: auto;
+}
+
+.loading {
+  color: var(--color-muted);
+}
+
+.empty {
+  padding: 2rem 1rem;
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius);
+  color: var(--color-muted);
+  text-align: center;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Seats of the map and of its legend (features/event) */
+.seat rect {
+  fill: transparent;
+  stroke: var(--seat-free);
+  stroke-width: 2;
+}
+
+.seat path {
+  fill: none;
+  stroke: var(--color-on-accent);
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.seat circle {
+  fill: var(--color-on-accent);
+}
+
+g.seat--available,
+g.seat--chosen {
+  cursor: pointer;
+}
+
+g.seat--available:hover rect {
+  fill: color-mix(in srgb, var(--seat-free) 30%, transparent);
+}
+
+.seat--chosen rect {
+  fill: var(--seat-chosen);
+  stroke: var(--seat-chosen);
+}
+
+.seat--mine rect {
+  fill: var(--seat-mine);
+  stroke: var(--seat-mine);
+}
+
+.seat--held rect {
+  fill: var(--seat-held);
+  stroke: var(--seat-held);
+}
+
+.seat--sold rect {
+  fill: var(--seat-sold);
+  stroke: var(--seat-sold);
+}
+
+g.seat:focus {
+  outline: none;
+}
+
+g.seat:focus-visible rect {
+  stroke: var(--color-text);
+  stroke-width: 3;
+}
+
+/* A field's error line stays in place for aria-describedby, and takes no room while empty */
+.field .error:empty {
+  display: none;
+}
+
+/* A date written out ("sábado, 9 de janeiro…") starts with a capital, the rest as the locale writes it */
+.when::first-letter {
+  text-transform: uppercase;
 }
