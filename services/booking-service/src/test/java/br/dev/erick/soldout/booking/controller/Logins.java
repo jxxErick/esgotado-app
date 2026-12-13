@@ -16,7 +16,11 @@ public final class Logins {
     }
 
     public static RequestPostProcessor organizer() {
-        return user(UUID.randomUUID(), "organizer");
+        return organizer(UUID.randomUUID());
+    }
+
+    public static RequestPostProcessor organizer(UUID userId) {
+        return user(userId, "organizer");
     }
 
     private static RequestPostProcessor user(UUID userId, String role) {

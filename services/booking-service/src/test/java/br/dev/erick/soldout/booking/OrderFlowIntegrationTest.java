@@ -1,6 +1,7 @@
 package br.dev.erick.soldout.booking;
 
 import static br.dev.erick.soldout.booking.controller.Logins.customer;
+import static br.dev.erick.soldout.booking.controller.Logins.organizer;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
@@ -191,12 +192,16 @@ class OrderFlowIntegrationTest {
     }
 
     private UUID openSale() {
+        return openSale(UUID.randomUUID());
+    }
+
+    private UUID openSale(UUID organizerId) {
         UUID eventId = UUID.randomUUID();
         Map<String, Object> message = Map.of(
                 "eventId",
                 eventId,
                 "organizerId",
-                UUID.randomUUID(),
+                organizerId,
                 "title",
                 "Banda X — Turnê 2027",
                 "venueName",
@@ -225,6 +230,39 @@ class OrderFlowIntegrationTest {
                 UUID.randomUUID(),
                 jsonMapper.readValue(jsonMapper.writeValueAsString(message), EventPublishedMessage.class));
         return eventId;
+    }
+
+    @Test
+    void theOrganizersPanelCountsTheSeatsAndTheMoneyOfThePaidOrders() throws Exception {
+        UUID organizerId = UUID.randomUUID();
+        UUID eventId = openSale(organizerId);
+        List<UUID> seatIds = seatIdsOf(eventId);
+        UUID buyer = UUID.randomUUID();
+        List<UUID> pair = seatIds.subList(0, 2);
+        String orderId = placeOrder(buyer, hold(buyer, eventId, pair), pair, "PIX");
+        publishPaymentResult(orderId, "PaymentApproved", """
+                {"orderId":"%s","paymentId":"%s","amount":297.00,"approvedAt":"%s"}
+                """.formatted(orderId, UUID.randomUUID(), Instant.now()));
+        awaitOrderStatus(buyer, orderId, "CONFIRMED");
+        hold(UUID.randomUUID(), eventId, seatIds.subList(2, 3));
+
+        // One inteira (180 + 18) and one meia (90 + 9) paid; the third seat is only held
+        mockMvc.perform(get("/events/{eventId}/sales", eventId).with(organizer(organizerId)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.seats.total").value(3))
+                .andExpect(jsonPath("$.seats.sold").value(2))
+                .andExpect(jsonPath("$.seats.held").value(1))
+                .andExpect(jsonPath("$.seats.available").value(0))
+                .andExpect(jsonPath("$.confirmedOrders").value(1))
+                .andExpect(jsonPath("$.ticketsSold").value(2))
+                .andExpect(jsonPath("$.halfPriceTickets").value(1))
+                .andExpect(jsonPath("$.ticketRevenue").value(270.0))
+                .andExpect(jsonPath("$.serviceFees").value(27.0))
+                .andExpect(jsonPath("$.sectors[0].name").value("Pista"))
+                .andExpect(jsonPath("$.sectors[0].seats.sold").value(2));
+        mockMvc.perform(get("/events/{eventId}/sales", eventId).with(organizer(UUID.randomUUID())))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.detail").value("Esse evento é de outro organizador."));
     }
 
     private List<UUID> seatIdsOf(UUID eventId) {

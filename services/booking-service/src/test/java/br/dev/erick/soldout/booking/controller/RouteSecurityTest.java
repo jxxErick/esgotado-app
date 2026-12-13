@@ -8,6 +8,7 @@ import br.dev.erick.soldout.booking.config.BookingProperties;
 import br.dev.erick.soldout.booking.config.SecurityConfig;
 import br.dev.erick.soldout.booking.service.HoldService;
 import br.dev.erick.soldout.booking.service.OrderService;
+import br.dev.erick.soldout.booking.service.SalesReportService;
 import br.dev.erick.soldout.booking.service.SeatMapService;
 import br.dev.erick.soldout.booking.service.SeatMapStreamService;
 import br.dev.erick.soldout.booking.service.TicketService;
@@ -49,6 +50,7 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
         types = {
             HoldService.class,
             OrderService.class,
+            SalesReportService.class,
             SeatMapService.class,
             SeatMapStreamService.class,
             TicketService.class
@@ -66,7 +68,8 @@ class RouteSecurityTest {
             Route.only("customer", HttpMethod.POST, "/orders"),
             Route.only("customer", HttpMethod.GET, "/orders"),
             Route.only("customer", HttpMethod.GET, "/orders/{orderId}"),
-            Route.only("customer", HttpMethod.GET, "/tickets"));
+            Route.only("customer", HttpMethod.GET, "/tickets"),
+            Route.only("organizer", HttpMethod.GET, "/events/{eventId}/sales"));
 
     @Autowired
     private MockMvc mockMvc;

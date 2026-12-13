@@ -25,6 +25,7 @@ import org.springframework.security.web.SecurityFilterChain;
 public class SecurityConfig {
 
     private static final String CUSTOMER = "customer";
+    private static final String ORGANIZER = "organizer";
 
     private static final String UNAUTHENTICATED = """
             {"type":"urn:soldout:problem:unauthenticated","title":"Não autenticado","status":401,\
@@ -47,6 +48,9 @@ public class SecurityConfig {
                         .permitAll()
                         .requestMatchers("/holds", "/holds/**", "/orders", "/orders/**", "/tickets")
                         .hasRole(CUSTOMER)
+                        // The service also checks that the event is the organizer's own (RF06)
+                        .requestMatchers(HttpMethod.GET, "/events/{eventId}/sales")
+                        .hasRole(ORGANIZER)
                         .anyRequest()
                         .authenticated())
                 .oauth2ResourceServer(server -> server.jwt(jwt -> jwt.jwtAuthenticationConverter(realmRolesConverter()))

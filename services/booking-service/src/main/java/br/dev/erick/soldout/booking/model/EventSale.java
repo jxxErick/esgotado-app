@@ -57,6 +57,10 @@ public class EventSale {
         return id;
     }
 
+    public boolean isOrganizedBy(UUID userId) {
+        return organizerId.equals(userId);
+    }
+
     public UUID getOrganizerId() {
         return organizerId;
     }

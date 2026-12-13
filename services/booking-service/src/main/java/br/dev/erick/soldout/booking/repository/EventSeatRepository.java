@@ -1,6 +1,7 @@
 package br.dev.erick.soldout.booking.repository;
 
 import br.dev.erick.soldout.booking.model.EventSeat;
+import br.dev.erick.soldout.booking.model.SectorSeatCount;
 import jakarta.persistence.QueryHint;
 import java.time.Instant;
 import java.util.Collection;
@@ -21,6 +22,16 @@ public interface EventSeatRepository extends JpaRepository<EventSeat, UUID> {
     List<EventSeat> findByHoldIdOrderByPosition(UUID holdId);
 
     long countByEventId(UUID eventId);
+
+    /** The sales report's seats: one row per sector and status (RF27). */
+    @Query("""
+            select new br.dev.erick.soldout.booking.model.SectorSeatCount(
+                       seat.sectorId, seat.sectorName, seat.price, min(seat.position), seat.status, count(seat))
+              from EventSeat seat
+             where seat.eventId = :eventId
+             group by seat.sectorId, seat.sectorName, seat.price, seat.status
+            """)
+    List<SectorSeatCount> countBySectorAndStatus(UUID eventId);
 
     long countByEventIdAndSeatIdIn(UUID eventId, Collection<UUID> seatIds);
 
