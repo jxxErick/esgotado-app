@@ -3,16 +3,20 @@ package br.dev.erick.soldout.booking.service;
 import br.dev.erick.soldout.booking.config.BookingProperties;
 import br.dev.erick.soldout.booking.dto.CreateHoldRequest;
 import br.dev.erick.soldout.booking.dto.HoldResponse;
+import br.dev.erick.soldout.booking.dto.HoldResponse.TicketOption;
 import br.dev.erick.soldout.booking.exception.ActiveHoldException;
 import br.dev.erick.soldout.booking.exception.BusinessRuleException;
 import br.dev.erick.soldout.booking.exception.ConflictException;
 import br.dev.erick.soldout.booking.exception.ForbiddenException;
 import br.dev.erick.soldout.booking.exception.NotFoundException;
 import br.dev.erick.soldout.booking.model.EventSale;
+import br.dev.erick.soldout.booking.model.EventSeat;
 import br.dev.erick.soldout.booking.model.Hold;
 import br.dev.erick.soldout.booking.model.HoldStatus;
+import br.dev.erick.soldout.booking.model.PricingContext;
 import br.dev.erick.soldout.booking.model.SeatClaim;
 import br.dev.erick.soldout.booking.model.SeatStatus;
+import br.dev.erick.soldout.booking.model.TicketType;
 import br.dev.erick.soldout.booking.repository.CustomerOrderRepository;
 import br.dev.erick.soldout.booking.repository.EventSaleRepository;
 import br.dev.erick.soldout.booking.repository.EventSeatRepository;
@@ -20,6 +24,7 @@ import br.dev.erick.soldout.booking.repository.HoldRepository;
 import br.dev.erick.soldout.booking.service.lock.SeatLockStrategy;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -39,6 +44,7 @@ public class HoldService {
     private final SeatStatusPublisher seatStatus;
     private final CustomerOrderRepository orders;
     private final OrderService orderService;
+    private final PricingService pricing;
     private final BookingProperties properties;
     private final Clock clock;
 
@@ -50,6 +56,7 @@ public class HoldService {
             SeatStatusPublisher seatStatus,
             CustomerOrderRepository orders,
             OrderService orderService,
+            PricingService pricing,
             BookingProperties properties,
             Clock clock) {
         this.holds = holds;
@@ -59,6 +66,7 @@ public class HoldService {
         this.seatStatus = seatStatus;
         this.orders = orders;
         this.orderService = orderService;
+        this.pricing = pricing;
         this.properties = properties;
         this.clock = clock;
     }
@@ -173,7 +181,14 @@ public class HoldService {
     }
 
     private HoldResponse view(Hold hold) {
-        return HoldResponse.of(hold, seats.findByHoldIdOrderByPosition(hold.getId()));
+        return HoldResponse.of(hold, seats.findByHoldIdOrderByPosition(hold.getId()), this::ticketOptions);
+    }
+
+    /** Every ticket type priced by the order's own rules, so a new rule changes the checkout without touching it. */
+    private List<TicketOption> ticketOptions(EventSeat seat) {
+        return Arrays.stream(TicketType.values())
+                .map(type -> TicketOption.of(type, pricing.price(new PricingContext(seat.getPrice(), type))))
+                .toList();
     }
 
     private static void requireOwner(Hold hold, UUID customerId) {

@@ -34,6 +34,7 @@ import br.dev.erick.soldout.booking.config.BookingProperties;
 import br.dev.erick.soldout.booking.dto.CreateHoldRequest;
 import br.dev.erick.soldout.booking.dto.HoldResponse;
 import br.dev.erick.soldout.booking.dto.HoldResponse.HeldSeat;
+import br.dev.erick.soldout.booking.dto.HoldResponse.TicketOption;
 import br.dev.erick.soldout.booking.exception.ActiveHoldException;
 import br.dev.erick.soldout.booking.exception.BusinessRuleException;
 import br.dev.erick.soldout.booking.exception.ConflictException;
@@ -45,11 +46,14 @@ import br.dev.erick.soldout.booking.model.Hold;
 import br.dev.erick.soldout.booking.model.HoldStatus;
 import br.dev.erick.soldout.booking.model.SeatClaim;
 import br.dev.erick.soldout.booking.model.SeatStatus;
+import br.dev.erick.soldout.booking.model.TicketType;
 import br.dev.erick.soldout.booking.repository.CustomerOrderRepository;
 import br.dev.erick.soldout.booking.repository.EventSaleRepository;
 import br.dev.erick.soldout.booking.repository.EventSeatRepository;
 import br.dev.erick.soldout.booking.repository.HoldRepository;
 import br.dev.erick.soldout.booking.service.lock.SeatLockStrategy;
+import br.dev.erick.soldout.booking.service.pricing.HalfPriceRule;
+import br.dev.erick.soldout.booking.service.pricing.ServiceFeeRule;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.List;
@@ -80,8 +84,10 @@ class HoldServiceTest {
             Duration.ofMinutes(30),
             Duration.ofSeconds(15),
             new BigDecimal("0.10"));
-    private final HoldService service =
-            new HoldService(holds, sales, seats, seatLock, seatStatus, orders, orderService, properties, CLOCK);
+    private final PricingService pricing =
+            new PricingService(List.of(new HalfPriceRule(), new ServiceFeeRule(properties)));
+    private final HoldService service = new HoldService(
+            holds, sales, seats, seatLock, seatStatus, orders, orderService, pricing, properties, CLOCK);
 
     @BeforeEach
     void onSaleWithAllSeatsOfTheEvent() {
@@ -313,6 +319,29 @@ class HoldServiceTest {
         assertThatThrownBy(() -> service.get(unknown, CUSTOMER))
                 .isInstanceOf(NotFoundException.class)
                 .hasMessage("Reserva não encontrada.");
+    }
+
+    @Test
+    void pricesEachHeldSeatAsInteiraAndMeiaWithTheOrdersOwnRules() {
+        Hold hold = activeHold(CUSTOMER);
+        when(holds.findById(hold.getId())).thenReturn(Optional.of(hold));
+        when(seats.findByHoldIdOrderByPosition(hold.getId()))
+                .thenReturn(List.of(heldBy(pistaSeat(A1, 1), hold.getId())));
+
+        HoldResponse view = service.get(hold.getId(), CUSTOMER);
+
+        assertThat(view.seats().getFirst().options())
+                .containsExactly(
+                        new TicketOption(
+                                TicketType.FULL,
+                                new BigDecimal("180.00"),
+                                new BigDecimal("18.00"),
+                                new BigDecimal("198.00")),
+                        new TicketOption(
+                                TicketType.HALF,
+                                new BigDecimal("90.00"),
+                                new BigDecimal("9.00"),
+                                new BigDecimal("99.00")));
     }
 
     @Test

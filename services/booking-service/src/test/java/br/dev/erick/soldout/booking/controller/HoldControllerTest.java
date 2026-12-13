@@ -19,9 +19,11 @@ import br.dev.erick.soldout.booking.config.SecurityConfig;
 import br.dev.erick.soldout.booking.dto.CreateHoldRequest;
 import br.dev.erick.soldout.booking.dto.HoldResponse;
 import br.dev.erick.soldout.booking.dto.HoldResponse.HeldSeat;
+import br.dev.erick.soldout.booking.dto.HoldResponse.TicketOption;
 import br.dev.erick.soldout.booking.exception.ActiveHoldException;
 import br.dev.erick.soldout.booking.exception.SeatUnavailableException;
 import br.dev.erick.soldout.booking.model.HoldStatus;
+import br.dev.erick.soldout.booking.model.TicketType;
 import br.dev.erick.soldout.booking.service.HoldService;
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -51,7 +53,23 @@ class HoldControllerTest {
             EVENT_ID,
             HoldStatus.ACTIVE,
             Instant.parse("2026-12-10T15:10:00Z"),
-            List.of(new HeldSeat(SEAT_ID, "Pista", "A", 1, new BigDecimal("180.00"))),
+            List.of(new HeldSeat(
+                    SEAT_ID,
+                    "Pista",
+                    "A",
+                    1,
+                    new BigDecimal("180.00"),
+                    List.of(
+                            new TicketOption(
+                                    TicketType.FULL,
+                                    new BigDecimal("180.00"),
+                                    new BigDecimal("18.00"),
+                                    new BigDecimal("198.00")),
+                            new TicketOption(
+                                    TicketType.HALF,
+                                    new BigDecimal("90.00"),
+                                    new BigDecimal("9.00"),
+                                    new BigDecimal("99.00"))))),
             new BigDecimal("180.00"));
 
     @Autowired
@@ -71,6 +89,8 @@ class HoldControllerTest {
                 .andExpect(jsonPath("$.status").value("ACTIVE"))
                 .andExpect(jsonPath("$.expiresAt").value("2026-12-10T15:10:00Z"))
                 .andExpect(jsonPath("$.seats[0].sectorName").value("Pista"))
+                .andExpect(jsonPath("$.seats[0].options[1].type").value("HALF"))
+                .andExpect(jsonPath("$.seats[0].options[1].total").value(99.00))
                 .andExpect(jsonPath("$.total").value(180.00));
         verify(holdService).hold(CUSTOMER, KEY, new CreateHoldRequest(EVENT_ID, List.of(SEAT_ID)));
     }
