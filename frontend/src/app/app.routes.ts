@@ -10,6 +10,13 @@ export const routes: Routes = [
       import('./features/showcase/pages/showcase-page').then((page) => page.ShowcasePage),
   },
   {
+    path: 'eventos/:id/fila',
+    title: 'Fila virtual | Esgotado',
+    canActivate: [requireRole('customer')],
+    loadComponent: () =>
+      import('./features/event/pages/waiting-room-page').then((page) => page.WaitingRoomPage),
+  },
+  {
     path: 'eventos/:id',
     title: 'Evento | Esgotado',
     loadComponent: () => import('./features/event/pages/event-page').then((page) => page.EventPage),

@@ -17,17 +17,21 @@ export class EventApi {
     return this.http.get<SeatMap>(`/api/booking/events/${encodeURIComponent(eventId)}/seats`);
   }
 
-  /** All the seats or none (RF09); the same key gives back the same hold if the answer got lost. */
+  /**
+   * All the seats or none (RF09); the same key gives back the same hold if the answer got lost. An event with a
+   * waiting room also asks for the pass the line gave (RF26).
+   */
   hold(
     eventId: string,
     seatIds: readonly string[],
     idempotencyKey: string,
+    queuePass?: string,
   ): Observable<ActiveHold> {
-    return this.http.post<ActiveHold>(
-      '/api/booking/holds',
-      { eventId, seatIds },
-      { headers: { 'Idempotency-Key': idempotencyKey } },
-    );
+    const headers: Record<string, string> = { 'Idempotency-Key': idempotencyKey };
+    if (queuePass) {
+      headers['X-Queue-Pass'] = queuePass;
+    }
+    return this.http.post<ActiveHold>('/api/booking/holds', { eventId, seatIds }, { headers });
   }
 
   findHold(holdId: string): Observable<ActiveHold> {

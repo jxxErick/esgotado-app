@@ -24,8 +24,10 @@ import { SeatLegend } from '../components/seat-legend';
 import { SeatPicker } from '../components/seat-picker';
 import { ActiveHold } from '../models/active-hold';
 import { SeatMap, SeatPick } from '../models/seat-map';
+import { QueuePass } from '../models/waiting-room';
 import { EventApi } from '../services/event-api';
 import { Connection, LiveSeatMap } from '../services/live-seat-map';
+import { QueuePassMemory } from '../services/queue-pass-memory';
 import { SelectionMemory } from '../services/selection-memory';
 
 const CONNECTION_LABELS: Readonly<Record<Connection, string>> = {
@@ -34,7 +36,10 @@ const CONNECTION_LABELS: Readonly<Record<Connection, string>> = {
   reconnecting: 'Reconectando…',
 };
 
-/** The event and its live seat map, where the customer picks seats and holds them (RF05, RF07, RF08, RF09). */
+/**
+ * The event and its live seat map, where the customer picks seats and holds them (RF05, RF07, RF08, RF09). An event
+ * with a waiting room lets only who has the pass of the line choose (RF26).
+ */
 @Component({
   selector: 'app-event-page',
   imports: [
@@ -91,6 +96,30 @@ const CONNECTION_LABELS: Readonly<Record<Connection, string>> = {
                 {{ connectionLabels[live.connection()] }}
               </span>
             </div>
+            @if (needsQueue()) {
+              <div class="alert alert--info">
+                <p>
+                  Este evento tem fila virtual. Entre na sala de espera e, quando chegar sua vez,
+                  escolha seus assentos.
+                </p>
+                <div class="actions">
+                  <a
+                    class="button button--primary button--small"
+                    [routerLink]="['/eventos', id(), 'fila']"
+                  >
+                    Entrar na fila
+                  </a>
+                </div>
+              </div>
+            } @else if (passOfTheLine(); as pass) {
+              <div class="alert alert--success">
+                <p>
+                  Sua vez chegou! Você tem
+                  <app-countdown [until]="pass.expiresAt" (expired)="passEnded()" /> para escolher e
+                  reservar.
+                </p>
+              </div>
+            }
             @if (myHold(); as hold) {
               <div class="alert alert--info">
                 <p>
@@ -134,7 +163,12 @@ const CONNECTION_LABELS: Readonly<Record<Connection, string>> = {
             @if (notice(); as notice) {
               <p class="alert alert--warning" role="status">{{ notice }}</p>
             }
-            @if (picks().length === 0) {
+            @if (needsQueue()) {
+              <app-problem-alert [problem]="problem()" />
+              <p class="muted">
+                Quando chegar sua vez na fila, é aqui que você escolhe os assentos.
+              </p>
+            } @else if (picks().length === 0) {
               <p class="muted">
                 Toque nos assentos livres do mapa: até
                 {{ limit() | plural: 'assento' : 'assentos' }} por pedido.
@@ -282,6 +316,7 @@ export class EventPage {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   private readonly memory = inject(SelectionMemory);
+  private readonly passes = inject(QueuePassMemory);
   private readonly destroyRef = inject(DestroyRef);
   protected readonly live = inject(LiveSeatMap);
 
@@ -291,6 +326,7 @@ export class EventPage {
   protected readonly notice = signal<string | null>(null);
   protected readonly problem = signal<ApiProblem | null>(null);
   protected readonly holding = signal(false);
+  protected readonly queuePass = signal<QueuePass | null>(null);
 
   protected readonly connectionLabels = CONNECTION_LABELS;
   protected readonly categoryLabel = categoryLabel;
@@ -302,6 +338,12 @@ export class EventPage {
   protected readonly total = computed(() =>
     this.picks().reduce((sum, pick) => sum + pick.price, 0),
   );
+  protected readonly waitingRoom = computed(
+    () => this.event.hasValue() && this.event.value().waitingRoomEnabled,
+  );
+  /** The pass counts only where there is a line. */
+  protected readonly passOfTheLine = computed(() => (this.waitingRoom() ? this.queuePass() : null));
+  protected readonly needsQueue = computed(() => this.waitingRoom() && this.queuePass() === null);
   protected readonly activeHoldId = computed(() => {
     const problem = this.problem();
     const holdId = problem?.is('active-hold') ? problem.properties['holdId'] : null;
@@ -333,7 +375,9 @@ export class EventPage {
   protected toggle(pick: SeatPick): void {
     this.notice.set(null);
     const picks = this.picks();
-    if (picks.some((chosen) => chosen.seatId === pick.seatId)) {
+    if (this.needsQueue()) {
+      this.notice.set('Este evento tem fila virtual: entre na fila para escolher os assentos.');
+    } else if (picks.some((chosen) => chosen.seatId === pick.seatId)) {
       this.setPicks(picks.filter((chosen) => chosen.seatId !== pick.seatId));
     } else if (this.myHold()) {
       this.notice.set(
@@ -364,14 +408,25 @@ export class EventPage {
     this.problem.set(null);
     try {
       const seatIds = picks.map((pick) => pick.seatId);
-      const hold = await firstValueFrom(this.api.hold(eventId, seatIds, this.idempotencyKey));
+      const pass = this.passOfTheLine()?.pass;
+      const hold = await firstValueFrom(this.api.hold(eventId, seatIds, this.idempotencyKey, pass));
       this.memory.rememberHold(eventId, hold.holdId);
       await this.router.navigate(['/checkout', hold.holdId]);
     } catch (error) {
-      this.problem.set(ApiProblem.from(error));
+      const problem = ApiProblem.from(error);
+      if (problem.is('queue-pass')) {
+        // Back to the line: the pass ran out or is not this customer's
+        this.dropPass();
+      }
+      this.problem.set(problem);
     } finally {
       this.holding.set(false);
     }
+  }
+
+  protected passEnded(): void {
+    this.dropPass();
+    this.notice.set('Seu passe da fila venceu. Entre na fila de novo para escolher os assentos.');
   }
 
   protected holdEnded(): void {
@@ -388,6 +443,7 @@ export class EventPage {
     this.problem.set(null);
     this.notice.set(null);
     this.picks.set(this.memory.takePicks(eventId));
+    this.queuePass.set(this.passes.passOf(eventId));
     this.live.watch(eventId);
     this.findMyHold(eventId);
   }
@@ -431,6 +487,12 @@ export class EventPage {
         ? `Alguém acabou de reservar ${first.sectorName}, fileira ${first.row}, assento ${first.number}. Escolha outro.`
         : `Alguém acabou de reservar ${taken.length} dos assentos que você escolheu. Escolha outros.`,
     );
+  }
+
+  private dropPass(): void {
+    this.passes.forget(this.id());
+    this.queuePass.set(null);
+    this.setPicks([]);
   }
 
   private setPicks(picks: readonly SeatPick[]): void {

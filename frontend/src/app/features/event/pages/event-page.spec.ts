@@ -13,6 +13,7 @@ import { KEYCLOAK, KeycloakClient } from '../../../core/auth/keycloak';
 import { EVENT_SOURCE } from '../../../core/services/live-seats';
 import { EventDetail } from '../models/event-detail';
 import { SeatMap } from '../models/seat-map';
+import { QueuePass } from '../models/waiting-room';
 import { EventPage } from './event-page';
 
 @Component({ selector: 'app-checkout-stub', template: 'pagamento' })
@@ -31,6 +32,15 @@ const DETAIL: EventDetail = {
   waitingRoomEnabled: false,
   sectors: [{ id: 'sec-1', name: 'Pista', rowCount: 2, seatsPerRow: 2, price: 180 }],
 };
+
+const WITH_LINE: EventDetail = { ...DETAIL, waitingRoomEnabled: true };
+
+function passFor(minutes: number): QueuePass {
+  return {
+    pass: 'pass-from-the-line',
+    expiresAt: new Date(Date.now() + minutes * 60_000).toISOString(),
+  };
+}
 
 const MAP: SeatMap = {
   eventId: 'e-1',
@@ -60,8 +70,15 @@ describe('EventPage', () => {
   let keycloak: KeycloakClient;
   let streams: FakeEventSource[];
 
-  async function open(user?: FakeUser): Promise<RouterTestingHarness> {
+  async function open(
+    user?: FakeUser,
+    detail: EventDetail = DETAIL,
+    pass?: QueuePass,
+  ): Promise<RouterTestingHarness> {
     sessionStorage.clear();
+    if (pass) {
+      sessionStorage.setItem('soldout.queue-pass.e-1', JSON.stringify(pass));
+    }
     const sources = eventSources();
     streams = sources.opened;
     keycloak = fakeKeycloak(user);
@@ -84,7 +101,7 @@ describe('EventPage', () => {
     await TestBed.inject(AuthService).start();
     backend = TestBed.inject(HttpTestingController);
     const harness = await RouterTestingHarness.create('/eventos/e-1');
-    backend.expectOne('/api/catalog/events/e-1').flush(DETAIL);
+    backend.expectOne('/api/catalog/events/e-1').flush(detail);
     streams[0].open();
     backend.expectOne('/api/booking/events/e-1/seats').flush(MAP);
     await harness.fixture.whenStable();
@@ -114,6 +131,7 @@ describe('EventPage', () => {
     const request = backend.expectOne('/api/booking/holds');
     expect(request.request.body).toEqual({ eventId: 'e-1', seatIds: ['s-1', 's-2'] });
     expect(request.request.headers.get('Idempotency-Key')).toMatch(/^[0-9a-f-]{36}$/);
+    expect(request.request.headers.has('X-Queue-Pass')).toBe(false);
     request.flush({
       holdId: 'h-1',
       eventId: 'e-1',
@@ -186,5 +204,49 @@ describe('EventPage', () => {
     const link =
       harness.routeNativeElement?.querySelector<HTMLAnchorElement>('a[href="/checkout/h-9"]');
     expect(textOf(link)).toBe('Continuar a reserva');
+  });
+
+  it('sends the customer to the line of an event with a waiting room', async () => {
+    const harness = await open({ roles: ['customer'] }, WITH_LINE);
+
+    const link = harness.routeNativeElement?.querySelector('a[href="/eventos/e-1/fila"]');
+    expect(textOf(link)).toBe('Entrar na fila');
+    await pick(harness, 's-1');
+
+    const text = textOf(harness.routeNativeElement);
+    expect(text).toContain('entre na fila para escolher os assentos');
+    expect(text).not.toContain('Reservar');
+  });
+
+  it('holds with the pass of the line while it lasts', async () => {
+    const harness = await open({ roles: ['customer'] }, WITH_LINE, passFor(10));
+    expect(textOf(harness.routeNativeElement)).toContain('Sua vez chegou!');
+    await pick(harness, 's-1');
+
+    button(harness.routeNativeElement, 'Reservar 1 assento').click();
+
+    const request = backend.expectOne('/api/booking/holds');
+    expect(request.request.headers.get('X-Queue-Pass')).toBe('pass-from-the-line');
+  });
+
+  it('goes back to the line when the pass is refused', async () => {
+    const harness = await open({ roles: ['customer'] }, WITH_LINE, passFor(10));
+    await pick(harness, 's-1');
+
+    button(harness.routeNativeElement, 'Reservar 1 assento').click();
+    backend.expectOne('/api/booking/holds').flush(
+      {
+        type: 'urn:soldout:problem:queue-pass',
+        title: 'Fila virtual',
+        status: 403,
+        detail: 'Seu passe da fila venceu. Entre na sala de espera de novo.',
+      },
+      { status: 403, statusText: 'Forbidden' },
+    );
+    await harness.fixture.whenStable();
+
+    expect(textOf(harness.routeNativeElement)).toContain('Seu passe da fila venceu');
+    expect(harness.routeNativeElement?.querySelector('a[href="/eventos/e-1/fila"]')).toBeTruthy();
+    expect(sessionStorage.getItem('soldout.queue-pass.e-1')).toBeNull();
   });
 });
