@@ -46,7 +46,7 @@ public class SecurityConfig {
                         // The seat map and its live stream are public, like the showcase
                         .requestMatchers(HttpMethod.GET, "/events/{eventId}/seats", "/events/{eventId}/seats/stream")
                         .permitAll()
-                        .requestMatchers("/holds", "/holds/**", "/orders", "/orders/**", "/tickets")
+                        .requestMatchers("/holds", "/holds/**", "/orders", "/orders/**", "/tickets", "/waiting-room/**")
                         .hasRole(CUSTOMER)
                         // The service also checks that the event is the organizer's own (RF06)
                         .requestMatchers(HttpMethod.GET, "/events/{eventId}/sales")

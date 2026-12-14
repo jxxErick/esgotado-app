@@ -12,6 +12,7 @@ import br.dev.erick.soldout.booking.service.SalesReportService;
 import br.dev.erick.soldout.booking.service.SeatMapService;
 import br.dev.erick.soldout.booking.service.SeatMapStreamService;
 import br.dev.erick.soldout.booking.service.TicketService;
+import br.dev.erick.soldout.booking.service.WaitingRoomService;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -53,7 +54,8 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
             SalesReportService.class,
             SeatMapService.class,
             SeatMapStreamService.class,
-            TicketService.class
+            TicketService.class,
+            WaitingRoomService.class
         })
 class RouteSecurityTest {
 
@@ -69,6 +71,8 @@ class RouteSecurityTest {
             Route.only("customer", HttpMethod.GET, "/orders"),
             Route.only("customer", HttpMethod.GET, "/orders/{orderId}"),
             Route.only("customer", HttpMethod.GET, "/tickets"),
+            Route.only("customer", HttpMethod.POST, "/waiting-room/{eventId}/join"),
+            Route.only("customer", HttpMethod.GET, "/waiting-room/{eventId}"),
             Route.only("organizer", HttpMethod.GET, "/events/{eventId}/sales"));
 
     @Autowired
