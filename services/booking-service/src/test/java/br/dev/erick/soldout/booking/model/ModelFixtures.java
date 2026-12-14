@@ -1,5 +1,6 @@
 package br.dev.erick.soldout.booking.model;
 
+import br.dev.erick.soldout.booking.config.WaitingRoomProperties;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Duration;
@@ -15,6 +16,10 @@ public final class ModelFixtures {
     public static final Instant NOW = Instant.parse("2026-12-10T15:00:00Z");
     public static final Clock CLOCK = Clock.fixed(NOW, ZoneOffset.UTC);
     public static final Duration HOLD_DURATION = Duration.ofMinutes(10);
+
+    /** The waiting room of the tests: 15-minute passes signed with a test key. */
+    public static final WaitingRoomProperties WAITING_ROOM = new WaitingRoomProperties(
+            "test-queue-pass-secret-at-least-32-chars", Duration.ofMinutes(15), Duration.ofSeconds(1));
 
     public static final UUID EVENT_ID = UUID.fromString("e0000000-0000-4000-8000-000000000001");
     public static final UUID ORGANIZER = UUID.fromString("6b1f3c2a-0000-4000-8000-000000000001");
@@ -44,6 +49,21 @@ public final class ModelFixtures {
                 4,
                 false,
                 50,
+                10);
+    }
+
+    /** The same sale with a virtual queue that lets 2 customers in every 10 seconds. */
+    public static EventSale saleWithWaitingRoom() {
+        return new EventSale(
+                EVENT_ID,
+                ORGANIZER,
+                "Banda X — Turnê 2027",
+                "Arena Centro",
+                "São Paulo",
+                NOW.plus(Duration.ofDays(100)),
+                4,
+                true,
+                2,
                 10);
     }
 

@@ -35,6 +35,8 @@ x-booking: &booking
     SEAT_LOCK: ${SEAT_LOCK:-postgres}
     # How long a hold lasts, which is also the time to pay; 30s makes the smoke test quick
     HOLD_DURATION: ${HOLD_DURATION:-10m}
+    # Signs the waiting room pass: both instances share it, so either one checks a pass the other issued
+    QUEUE_PASS_SECRET: ${QUEUE_PASS_SECRET:?copy .env.example to .env}
     TZ: America/Sao_Paulo
 
 services:

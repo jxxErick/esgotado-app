@@ -65,6 +65,13 @@ soldout:
     stream-heartbeat: 15s
     # Added to each ticket on top of its price (RF12)
     service-fee-rate: 0.10
+  waiting-room:
+    # The HMAC key of the queue pass, the same on every instance (docs/02-design.md §9)
+    pass-secret: ${QUEUE_PASS_SECRET:}
+    # How long a customer let in may hold seats (RF25)
+    pass-duration: 15m
+    # Each event still lets a batch in only once per interval of its own
+    admission-tick: 1s
   messaging:
     partitions: 3
     replicas: 1
