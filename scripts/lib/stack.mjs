@@ -30,8 +30,15 @@ export async function login(username) {
   return (await response.json()).access_token;
 }
 
-/** Creates a venue with one sector, an event on it, prices it at 60 and publishes it; waits for booking to see it. */
-export async function publishEvent(organizer, label, { rowCount = 2, seatsPerRow = 5 } = {}) {
+/**
+ * Creates a venue with one sector, an event on it, prices it at 60 and publishes it; waits for booking to see it. The
+ * event has no waiting room unless one is given.
+ */
+export async function publishEvent(
+  organizer,
+  label,
+  { rowCount = 2, seatsPerRow = 5, waitingRoom = { enabled: false, batchSize: 50, intervalSeconds: 10 } } = {},
+) {
   const tag = Date.now().toString(36);
   const venue = await created(organizer, "/api/catalog/venues", {
     name: `Sala Fumaça ${tag}`,
@@ -46,7 +53,7 @@ export async function publishEvent(organizer, label, { rowCount = 2, seatsPerRow
     category: "SHOW",
     startsAt,
     maxSeatsPerOrder: 4,
-    waitingRoom: { enabled: false, batchSize: 50, intervalSeconds: 10 },
+    waitingRoom,
   });
   const priced = await call("PUT", `/api/catalog/events/${draft.id}/prices`, {
     token: organizer,
