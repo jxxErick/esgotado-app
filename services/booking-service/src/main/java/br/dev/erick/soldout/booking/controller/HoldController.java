@@ -33,13 +33,17 @@ public class HoldController {
         this.holdService = holdService;
     }
 
-    /** Same Idempotency-Key, same answer: the hold created the first time. */
+    /**
+     * Same Idempotency-Key, same answer: the hold created the first time. An event with a waiting room also asks for
+     * the pass in X-Queue-Pass (RF26).
+     */
     @PostMapping
     public ResponseEntity<HoldResponse> hold(
             @AuthenticationPrincipal Jwt jwt,
             @RequestHeader("Idempotency-Key") @NotBlank @Size(max = 100) String idempotencyKey,
+            @RequestHeader(value = "X-Queue-Pass", required = false) @Size(max = 500) String queuePass,
             @Valid @RequestBody CreateHoldRequest request) {
-        HoldResponse hold = holdService.hold(userId(jwt), idempotencyKey, request);
+        HoldResponse hold = holdService.hold(userId(jwt), idempotencyKey, request, queuePass);
         return ResponseEntity.created(URI.create("/holds/" + hold.holdId())).body(hold);
     }
 

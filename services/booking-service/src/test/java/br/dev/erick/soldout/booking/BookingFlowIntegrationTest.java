@@ -20,6 +20,7 @@ import br.dev.erick.soldout.booking.model.SeatClaim;
 import br.dev.erick.soldout.booking.model.SeatStatus;
 import br.dev.erick.soldout.booking.repository.EventSeatRepository;
 import br.dev.erick.soldout.booking.repository.HoldRepository;
+import br.dev.erick.soldout.booking.service.AdmissionService;
 import br.dev.erick.soldout.booking.service.EventSaleService;
 import br.dev.erick.soldout.booking.service.HoldExpirationService;
 import br.dev.erick.soldout.booking.service.lock.SeatLockStrategy;
@@ -96,6 +97,9 @@ class BookingFlowIntegrationTest {
 
     @Autowired
     private HoldExpirationService holdExpiration;
+
+    @Autowired
+    private AdmissionService admission;
 
     @Autowired
     private TransactionTemplate transactions;
@@ -218,6 +222,60 @@ class BookingFlowIntegrationTest {
                 .containsOnly(SeatStatus.AVAILABLE);
     }
 
+    @Test
+    void onlyCustomersTheWaitingRoomLetInHoldSeats() throws Exception {
+        UUID eventId = openSaleWithWaitingRoom();
+        List<UUID> seat = seatIdsOf(eventId).subList(0, 1);
+        UUID ana = UUID.randomUUID();
+        UUID bia = UUID.randomUUID();
+
+        mockMvc.perform(post("/waiting-room/{eventId}/join", eventId).with(customer(ana)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.state").value("WAITING"))
+                .andExpect(jsonPath("$.position").value(1));
+        mockMvc.perform(post("/waiting-room/{eventId}/join", eventId).with(customer(bia)))
+                .andExpect(jsonPath("$.position").value(2));
+        mockMvc.perform(holdRequest(ana, UUID.randomUUID().toString(), eventId, seat))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.type").value("urn:soldout:problem:queue-pass"));
+
+        admission.admitDue();
+
+        String pass = passOf(ana, eventId);
+        // One customer per batch: Bia moves up and waits for the next one
+        mockMvc.perform(get("/waiting-room/{eventId}", eventId).with(customer(bia)))
+                .andExpect(jsonPath("$.state").value("WAITING"))
+                .andExpect(jsonPath("$.position").value(1));
+        // The pass is Ana's alone
+        mockMvc.perform(holdRequest(bia, UUID.randomUUID().toString(), eventId, seat)
+                        .header("X-Queue-Pass", pass))
+                .andExpect(status().isForbidden());
+        mockMvc.perform(holdRequest(ana, UUID.randomUUID().toString(), eventId, seat)
+                        .header("X-Queue-Pass", pass))
+                .andExpect(status().isCreated());
+    }
+
+    @Test
+    void aPassFromAnotherEventsLineDoesNotHoldSeatsHere() throws Exception {
+        UUID eventId = openSaleWithWaitingRoom();
+        UUID otherEvent = openSaleWithWaitingRoom();
+        UUID buyer = UUID.randomUUID();
+        mockMvc.perform(post("/waiting-room/{eventId}/join", otherEvent).with(customer(buyer)))
+                .andExpect(status().isOk());
+        admission.admitDue();
+        String otherEventsPass = passOf(buyer, otherEvent);
+
+        mockMvc.perform(holdRequest(
+                                buyer,
+                                UUID.randomUUID().toString(),
+                                eventId,
+                                seatIdsOf(eventId).subList(0, 1))
+                        .header("X-Queue-Pass", otherEventsPass))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.detail")
+                        .value("Esse passe da fila não vale aqui. Entre na sala de espera deste evento."));
+    }
+
     private void publish(UUID key, UUID messageId, String body) {
         ProducerRecord<String, String> record = new ProducerRecord<>("catalog.events", key.toString(), body);
         record.headers()
@@ -227,8 +285,13 @@ class BookingFlowIntegrationTest {
         kafkaTemplate.send(record).join();
     }
 
-    /** The catalog's EventPublished, with a field booking does not read (category). */
     private String eventPublished(UUID eventId, int pistaSeats, int camaroteSeats) {
+        return eventPublished(
+                eventId, pistaSeats, camaroteSeats, Map.of("enabled", false, "batchSize", 50, "intervalSeconds", 10));
+    }
+
+    /** The catalog's EventPublished, with a field booking does not read (category). */
+    private String eventPublished(UUID eventId, int pistaSeats, int camaroteSeats, Map<String, Object> waitingRoom) {
         Map<String, Object> message = new LinkedHashMap<>();
         message.put("eventId", eventId);
         message.put("organizerId", UUID.randomUUID());
@@ -238,7 +301,7 @@ class BookingFlowIntegrationTest {
         message.put("city", "São Paulo");
         message.put("startsAt", Instant.now().plus(Duration.ofDays(100)).toString());
         message.put("maxSeatsPerOrder", 4);
-        message.put("waitingRoom", Map.of("enabled", false, "batchSize", 50, "intervalSeconds", 10));
+        message.put("waitingRoom", waitingRoom);
         message.put(
                 "sectors",
                 List.of(sector("Pista", "180.00", "A", pistaSeats), sector("Camarote", "450.00", "B", camaroteSeats)));
@@ -264,6 +327,25 @@ class BookingFlowIntegrationTest {
         String message = eventPublished(eventId, pistaSeats, camaroteSeats);
         eventSales.openSale(UUID.randomUUID(), jsonMapper.readValue(message, EventPublishedMessage.class));
         return eventId;
+    }
+
+    /** A line that lets one customer in per second. */
+    private UUID openSaleWithWaitingRoom() {
+        UUID eventId = UUID.randomUUID();
+        String message = eventPublished(eventId, 2, 1, Map.of("enabled", true, "batchSize", 1, "intervalSeconds", 1));
+        eventSales.openSale(UUID.randomUUID(), jsonMapper.readValue(message, EventPublishedMessage.class));
+        return eventId;
+    }
+
+    private String passOf(UUID buyer, UUID eventId) throws Exception {
+        String admitted = mockMvc.perform(
+                        get("/waiting-room/{eventId}", eventId).with(customer(buyer)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.state").value("ADMITTED"))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        return JsonPath.read(admitted, "$.pass");
     }
 
     private List<UUID> seatIdsOf(UUID eventId) {

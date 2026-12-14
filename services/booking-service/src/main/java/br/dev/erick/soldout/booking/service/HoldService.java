@@ -45,6 +45,7 @@ public class HoldService {
     private final CustomerOrderRepository orders;
     private final OrderService orderService;
     private final PricingService pricing;
+    private final QueuePassService queuePasses;
     private final BookingProperties properties;
     private final Clock clock;
 
@@ -57,6 +58,7 @@ public class HoldService {
             CustomerOrderRepository orders,
             OrderService orderService,
             PricingService pricing,
+            QueuePassService queuePasses,
             BookingProperties properties,
             Clock clock) {
         this.holds = holds;
@@ -67,16 +69,20 @@ public class HoldService {
         this.orders = orders;
         this.orderService = orderService;
         this.pricing = pricing;
+        this.queuePasses = queuePasses;
         this.properties = properties;
         this.clock = clock;
     }
 
     /**
      * Holds every chosen seat or none. The same Idempotency-Key gives back the hold it created the first time, so a
-     * retried request never holds twice.
+     * retried request never holds twice. In an event with a waiting room, only a customer let in holds, with the pass
+     * (RF26).
+     *
+     * @param queuePass the X-Queue-Pass header; null for an event without a waiting room
      */
     @Transactional
-    public HoldResponse hold(UUID customerId, String idempotencyKey, CreateHoldRequest request) {
+    public HoldResponse hold(UUID customerId, String idempotencyKey, CreateHoldRequest request, String queuePass) {
         holds.lockCustomer(customerId);
         Optional<Hold> earlier = holds.findByCustomerIdAndIdempotencyKey(customerId, idempotencyKey);
         if (earlier.isPresent()) {
@@ -84,6 +90,9 @@ public class HoldService {
         }
         Instant now = clock.instant();
         EventSale sale = saleOnAt(request.eventId(), now);
+        if (sale.isWaitingRoomEnabled()) {
+            queuePasses.check(queuePass, sale.getId(), customerId, now);
+        }
         List<UUID> seatIds = request.seatIds();
         checkChoice(sale, seatIds);
         endExpiredHoldOrRefuse(sale.getId(), customerId, now);

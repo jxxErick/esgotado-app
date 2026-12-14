@@ -11,12 +11,14 @@ import static br.dev.erick.soldout.booking.model.ModelFixtures.EVENT_ID;
 import static br.dev.erick.soldout.booking.model.ModelFixtures.HOLD_DURATION;
 import static br.dev.erick.soldout.booking.model.ModelFixtures.NOW;
 import static br.dev.erick.soldout.booking.model.ModelFixtures.OTHER_CUSTOMER;
+import static br.dev.erick.soldout.booking.model.ModelFixtures.WAITING_ROOM;
 import static br.dev.erick.soldout.booking.model.ModelFixtures.activeHold;
 import static br.dev.erick.soldout.booking.model.ModelFixtures.camaroteSeat;
 import static br.dev.erick.soldout.booking.model.ModelFixtures.heldBy;
 import static br.dev.erick.soldout.booking.model.ModelFixtures.overdueHold;
 import static br.dev.erick.soldout.booking.model.ModelFixtures.pistaSeat;
 import static br.dev.erick.soldout.booking.model.ModelFixtures.sale;
+import static br.dev.erick.soldout.booking.model.ModelFixtures.saleWithWaitingRoom;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -40,6 +42,7 @@ import br.dev.erick.soldout.booking.exception.BusinessRuleException;
 import br.dev.erick.soldout.booking.exception.ConflictException;
 import br.dev.erick.soldout.booking.exception.ForbiddenException;
 import br.dev.erick.soldout.booking.exception.NotFoundException;
+import br.dev.erick.soldout.booking.exception.QueuePassException;
 import br.dev.erick.soldout.booking.exception.SeatUnavailableException;
 import br.dev.erick.soldout.booking.model.EventSale;
 import br.dev.erick.soldout.booking.model.Hold;
@@ -68,6 +71,8 @@ import org.springframework.test.util.ReflectionTestUtils;
 class HoldServiceTest {
 
     private static final String KEY = "6a7c1e52-0f0e-4a8e-9a43-1d1e8a0b2c3d";
+    /** An event without a waiting room needs no pass. */
+    private static final String NO_PASS = null;
 
     private final HoldRepository holds = mock(HoldRepository.class);
     private final EventSaleRepository sales = mock(EventSaleRepository.class);
@@ -86,8 +91,9 @@ class HoldServiceTest {
             new BigDecimal("0.10"));
     private final PricingService pricing =
             new PricingService(List.of(new HalfPriceRule(), new ServiceFeeRule(properties)));
+    private final QueuePassService queuePasses = new QueuePassService(WAITING_ROOM);
     private final HoldService service = new HoldService(
-            holds, sales, seats, seatLock, seatStatus, orders, orderService, pricing, properties, CLOCK);
+            holds, sales, seats, seatLock, seatStatus, orders, orderService, pricing, queuePasses, properties, CLOCK);
 
     @BeforeEach
     void onSaleWithAllSeatsOfTheEvent() {
@@ -108,7 +114,7 @@ class HoldServiceTest {
                         heldBy(pistaSeat(A1, 1), call.getArgument(0)),
                         heldBy(camaroteSeat(B1, 1), call.getArgument(0))));
 
-        HoldResponse hold = service.hold(CUSTOMER, KEY, request(A1, B1));
+        HoldResponse hold = service.hold(CUSTOMER, KEY, request(A1, B1), NO_PASS);
 
         ArgumentCaptor<SeatClaim> claim = ArgumentCaptor.forClass(SeatClaim.class);
         verify(seatLock).hold(claim.capture());
@@ -123,7 +129,7 @@ class HoldServiceTest {
 
     @Test
     void waitsForTheCustomersOtherRequestsBeforeLookingAtAnything() {
-        service.hold(CUSTOMER, KEY, request(A1));
+        service.hold(CUSTOMER, KEY, request(A1), NO_PASS);
 
         InOrder order = inOrder(holds);
         order.verify(holds).lockCustomer(CUSTOMER);
@@ -135,7 +141,7 @@ class HoldServiceTest {
         Hold earlier = activeHold(CUSTOMER);
         when(holds.findByCustomerIdAndIdempotencyKey(CUSTOMER, KEY)).thenReturn(Optional.of(earlier));
 
-        HoldResponse hold = service.hold(CUSTOMER, KEY, request(A1));
+        HoldResponse hold = service.hold(CUSTOMER, KEY, request(A1), NO_PASS);
 
         assertThat(hold.holdId()).isEqualTo(earlier.getId());
         verifyNoInteractions(seatLock, seatStatus);
@@ -146,7 +152,7 @@ class HoldServiceTest {
     void refusesAnEventNotOnSale() {
         when(sales.findById(EVENT_ID)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> service.hold(CUSTOMER, KEY, request(A1)))
+        assertThatThrownBy(() -> service.hold(CUSTOMER, KEY, request(A1), NO_PASS))
                 .isInstanceOf(NotFoundException.class)
                 .hasMessage("Não há vendas abertas para esse evento.");
     }
@@ -157,21 +163,21 @@ class HoldServiceTest {
         ReflectionTestUtils.setField(started, "startsAt", NOW);
         when(sales.findById(EVENT_ID)).thenReturn(Optional.of(started));
 
-        assertThatThrownBy(() -> service.hold(CUSTOMER, KEY, request(A1)))
+        assertThatThrownBy(() -> service.hold(CUSTOMER, KEY, request(A1), NO_PASS))
                 .isInstanceOf(BusinessRuleException.class)
                 .hasMessage("As vendas deste evento já terminaram.");
     }
 
     @Test
     void refusesTheSameSeatTwice() {
-        assertThatThrownBy(() -> service.hold(CUSTOMER, KEY, request(A1, A1)))
+        assertThatThrownBy(() -> service.hold(CUSTOMER, KEY, request(A1, A1), NO_PASS))
                 .isInstanceOf(BusinessRuleException.class)
                 .hasMessage("Cada assento só pode aparecer uma vez.");
     }
 
     @Test
     void refusesMoreSeatsThanTheEventAllows() {
-        assertThatThrownBy(() -> service.hold(CUSTOMER, KEY, request(A1, A2, A3, B1, B2)))
+        assertThatThrownBy(() -> service.hold(CUSTOMER, KEY, request(A1, A2, A3, B1, B2), NO_PASS))
                 .isInstanceOf(BusinessRuleException.class)
                 .hasMessage("Neste evento dá para segurar até 4 assentos por vez.");
         verifyNoInteractions(seatLock);
@@ -181,7 +187,7 @@ class HoldServiceTest {
     void refusesSeatsOfAnotherEvent() {
         when(seats.countByEventIdAndSeatIdIn(eq(EVENT_ID), anyCollection())).thenReturn(1L);
 
-        assertThatThrownBy(() -> service.hold(CUSTOMER, KEY, request(A1, UUID.randomUUID())))
+        assertThatThrownBy(() -> service.hold(CUSTOMER, KEY, request(A1, UUID.randomUUID()), NO_PASS))
                 .isInstanceOf(BusinessRuleException.class)
                 .hasMessage("Algum assento escolhido não é deste evento.");
     }
@@ -192,7 +198,7 @@ class HoldServiceTest {
         when(holds.findByEventIdAndCustomerIdAndStatus(EVENT_ID, CUSTOMER, HoldStatus.ACTIVE))
                 .thenReturn(Optional.of(active));
 
-        assertThatThrownBy(() -> service.hold(CUSTOMER, "another-key", request(A2)))
+        assertThatThrownBy(() -> service.hold(CUSTOMER, "another-key", request(A2), NO_PASS))
                 .isInstanceOfSatisfying(
                         ActiveHoldException.class,
                         refused -> assertThat(refused.getHoldId()).isEqualTo(active.getId()));
@@ -206,7 +212,7 @@ class HoldServiceTest {
                 .thenReturn(Optional.of(overdue));
         when(seatLock.release(EVENT_ID, overdue.getId())).thenReturn(List.of(A3));
 
-        service.hold(CUSTOMER, KEY, request(A1));
+        service.hold(CUSTOMER, KEY, request(A1), NO_PASS);
 
         assertThat(overdue.getStatus()).isEqualTo(HoldStatus.EXPIRED);
         InOrder order = inOrder(seatLock, seatStatus);
@@ -220,10 +226,50 @@ class HoldServiceTest {
     void announcesNothingWhenSomeoneElseGotASeatFirst() {
         doThrow(new SeatUnavailableException()).when(seatLock).hold(any(SeatClaim.class));
 
-        assertThatThrownBy(() -> service.hold(CUSTOMER, KEY, request(A1, A2)))
+        assertThatThrownBy(() -> service.hold(CUSTOMER, KEY, request(A1, A2), NO_PASS))
                 .isInstanceOf(SeatUnavailableException.class)
                 .hasMessage("Alguém acabou de segurar um dos assentos escolhidos. Escolha outros.");
         verifyNoInteractions(seatStatus);
+    }
+
+    @Test
+    void anEventWithAWaitingRoomAsksForThePassBeforeHolding() {
+        when(sales.findById(EVENT_ID)).thenReturn(Optional.of(saleWithWaitingRoom()));
+
+        assertThatThrownBy(() -> service.hold(CUSTOMER, KEY, request(A1), NO_PASS))
+                .isInstanceOf(QueuePassException.class)
+                .hasMessageStartingWith("Este evento tem fila virtual");
+        verifyNoInteractions(seatLock, seatStatus);
+    }
+
+    @Test
+    void holdsWithThePassTheLineGaveThisCustomerForThisEvent() {
+        when(sales.findById(EVENT_ID)).thenReturn(Optional.of(saleWithWaitingRoom()));
+        String pass = queuePasses.issue(EVENT_ID, CUSTOMER, NOW.plus(WAITING_ROOM.passDuration()));
+
+        HoldResponse hold = service.hold(CUSTOMER, KEY, request(A1), pass);
+
+        assertThat(hold.status()).isEqualTo(HoldStatus.ACTIVE);
+        verify(seatLock).hold(any(SeatClaim.class));
+    }
+
+    @Test
+    void refusesThePassOfSomeoneElseOfAnotherEventOrThatRanOut() {
+        when(sales.findById(EVENT_ID)).thenReturn(Optional.of(saleWithWaitingRoom()));
+        String someoneElses = queuePasses.issue(EVENT_ID, OTHER_CUSTOMER, NOW.plusSeconds(60));
+        String anotherEvents = queuePasses.issue(UUID.randomUUID(), CUSTOMER, NOW.plusSeconds(60));
+        String ranOut = queuePasses.issue(EVENT_ID, CUSTOMER, NOW);
+
+        assertThatThrownBy(() -> service.hold(CUSTOMER, KEY, request(A1), someoneElses))
+                .isInstanceOf(QueuePassException.class)
+                .hasMessage("Esse passe da fila não vale aqui. Entre na sala de espera deste evento.");
+        assertThatThrownBy(() -> service.hold(CUSTOMER, KEY, request(A1), anotherEvents))
+                .isInstanceOf(QueuePassException.class)
+                .hasMessage("Esse passe da fila não vale aqui. Entre na sala de espera deste evento.");
+        assertThatThrownBy(() -> service.hold(CUSTOMER, KEY, request(A1), ranOut))
+                .isInstanceOf(QueuePassException.class)
+                .hasMessage("Seu passe da fila venceu. Entre na sala de espera de novo.");
+        verifyNoInteractions(seatLock);
     }
 
     @Test

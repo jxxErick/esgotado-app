@@ -76,6 +76,12 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
                 exception.getMessage());
     }
 
+    /** A hold without a valid pass of the line is a turn not yet come, not a lack of rights (RF26). */
+    @ExceptionHandler(QueuePassException.class)
+    ProblemDetail queuePass(QueuePassException exception) {
+        return problem(HttpStatus.FORBIDDEN, typeOf(exception), "Fila virtual", exception.getMessage());
+    }
+
     @ExceptionHandler(ForbiddenException.class)
     ProblemDetail forbidden(ForbiddenException exception) {
         return problem(HttpStatus.FORBIDDEN, typeOf(exception), "Acesso negado", exception.getMessage());

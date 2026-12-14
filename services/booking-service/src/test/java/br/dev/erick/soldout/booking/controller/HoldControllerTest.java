@@ -5,6 +5,7 @@ import static br.dev.erick.soldout.booking.controller.Logins.organizer;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -21,6 +22,7 @@ import br.dev.erick.soldout.booking.dto.HoldResponse;
 import br.dev.erick.soldout.booking.dto.HoldResponse.HeldSeat;
 import br.dev.erick.soldout.booking.dto.HoldResponse.TicketOption;
 import br.dev.erick.soldout.booking.exception.ActiveHoldException;
+import br.dev.erick.soldout.booking.exception.QueuePassException;
 import br.dev.erick.soldout.booking.exception.SeatUnavailableException;
 import br.dev.erick.soldout.booking.model.HoldStatus;
 import br.dev.erick.soldout.booking.model.TicketType;
@@ -80,7 +82,7 @@ class HoldControllerTest {
 
     @Test
     void holdsSeatsForTheCustomerInTheToken() throws Exception {
-        when(holdService.hold(eq(CUSTOMER), eq(KEY), any(CreateHoldRequest.class)))
+        when(holdService.hold(eq(CUSTOMER), eq(KEY), any(CreateHoldRequest.class), isNull()))
                 .thenReturn(HOLD);
 
         mockMvc.perform(holdRequest().header("Idempotency-Key", KEY).with(customer(CUSTOMER)))
@@ -92,7 +94,7 @@ class HoldControllerTest {
                 .andExpect(jsonPath("$.seats[0].options[1].type").value("HALF"))
                 .andExpect(jsonPath("$.seats[0].options[1].total").value(99.00))
                 .andExpect(jsonPath("$.total").value(180.00));
-        verify(holdService).hold(CUSTOMER, KEY, new CreateHoldRequest(EVENT_ID, List.of(SEAT_ID)));
+        verify(holdService).hold(CUSTOMER, KEY, new CreateHoldRequest(EVENT_ID, List.of(SEAT_ID)), null);
     }
 
     @Test
@@ -131,7 +133,7 @@ class HoldControllerTest {
     @Test
     void tellsWhichHoldTheCustomerAlreadyHas() throws Exception {
         UUID existing = UUID.randomUUID();
-        when(holdService.hold(any(), anyString(), any())).thenThrow(new ActiveHoldException(existing));
+        when(holdService.hold(any(), anyString(), any(), any())).thenThrow(new ActiveHoldException(existing));
 
         mockMvc.perform(holdRequest().header("Idempotency-Key", KEY).with(customer(CUSTOMER)))
                 .andExpect(status().isConflict())
@@ -141,13 +143,30 @@ class HoldControllerTest {
 
     @Test
     void saysWhenSomeoneElseGotASeatFirst() throws Exception {
-        when(holdService.hold(any(), anyString(), any())).thenThrow(new SeatUnavailableException());
+        when(holdService.hold(any(), anyString(), any(), any())).thenThrow(new SeatUnavailableException());
 
         mockMvc.perform(holdRequest().header("Idempotency-Key", KEY).with(customer(CUSTOMER)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.type").value("urn:soldout:problem:seat-unavailable"))
                 .andExpect(jsonPath("$.detail")
                         .value("Alguém acabou de segurar um dos assentos escolhidos. Escolha outros."));
+    }
+
+    @Test
+    void handsTheQueuePassOnAndSaysWhyItWasRefused() throws Exception {
+        when(holdService.hold(any(), anyString(), any(), eq("pass-from-the-line")))
+                .thenThrow(QueuePassException.expired());
+
+        mockMvc.perform(holdRequest()
+                        .header("Idempotency-Key", KEY)
+                        .header("X-Queue-Pass", "pass-from-the-line")
+                        .with(customer(CUSTOMER)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.type").value("urn:soldout:problem:queue-pass"))
+                .andExpect(jsonPath("$.title").value("Fila virtual"))
+                .andExpect(jsonPath("$.detail").value("Seu passe da fila venceu. Entre na sala de espera de novo."));
+        verify(holdService)
+                .hold(CUSTOMER, KEY, new CreateHoldRequest(EVENT_ID, List.of(SEAT_ID)), "pass-from-the-line");
     }
 
     @Test
