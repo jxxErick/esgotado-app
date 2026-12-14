@@ -78,11 +78,11 @@
 ## Marco 6 — Fila virtual
 *Pronto quando:* num evento com fila, abro duas janelas, vejo as posições andando em lotes e só reservo com o passe.
 
-- [ ] **T6.1** `WaitingRoomRepository` (ZSET) e `WaitingRoomService`: entrar, posição e estimativa **(RF24)**
-- [ ] **T6.2** `AdmissionService` com lock no Redis e passe HMAC com validade **(RF25)**
-- [ ] **T6.3** Hold exige o passe em evento com fila **(RF26)**
-- [ ] **T6.4** Tela da sala de espera
-- [ ] **T6.5** Testes: ordem de chegada, lotes, passe vencido e passe de outro evento
+- [x] **T6.1** `WaitingRoomRepository` (ZSET) e `WaitingRoomService`: entrar, posição e estimativa **(RF24)**
+- [x] **T6.2** `AdmissionService` com lock no Redis e passe HMAC com validade **(RF25)**
+- [x] **T6.3** Hold exige o passe em evento com fila **(RF26)**
+- [x] **T6.4** Tela da sala de espera
+- [x] **T6.5** Testes: ordem de chegada, lotes, passe vencido e passe de outro evento
 
 ## Marco 7 — Portaria
 *Pronto quando:* leio o QR de um ingresso com a câmera do celular e vejo VÁLIDO; leio de novo e vejo JÁ USADO.

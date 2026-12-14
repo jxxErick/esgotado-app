@@ -73,7 +73,7 @@ A estrutura de pastas de cada serviço está em [04-code-standards.md §1](04-co
 | `signing_key` | `id`, `algorithm`, `public_key`, `private_key`, `created_at` — o par Ed25519 dos ingressos nasce no primeiro boot |
 | `outbox_message`, `processed_message` | ver §6 |
 
-Redis (booking): `seat-lock:{eventId}:{seatId}` (trava rápida, §5), `waiting-room:{eventId}:queue` (ZSET), `waiting-room:{eventId}:admitted` (ZSET) e `waiting-room:{eventId}:admission-lock`.
+Redis (booking): `seat-lock:{eventId}:{seatId}` (trava rápida, §5) e a fila de cada evento (§7.5): `waiting-room:{eventId}:queue` (ZSET, nota = ordem de chegada), `waiting-room:{eventId}:arrivals` (o contador dessa ordem), `waiting-room:{eventId}:admitted` (ZSET, nota = fim do passe) e `waiting-room:{eventId}:admission-lock`. As chaves da fila somem quando o show começa.
 
 ### 3.3 `payment_db`
 
@@ -211,10 +211,13 @@ update ticket set status = 'USED', checked_in_at = :now, checked_in_gate = :gate
 
 ### 7.5 Fila virtual
 
-1. `POST /waiting-room/{eventId}/join` → `ZADD NX` no ZSET da fila com o horário de entrada (entrar de novo não perde o lugar).
-2. `AdmissionService` roda a cada segundo; uma instância por vez (lock no Redis) admite o próximo lote (`ZPOPMIN batchSize`) quando passa o intervalo do evento.
-3. `GET /waiting-room/{eventId}` devolve a posição e o tempo estimado, ou o **passe**: um token HMAC com evento, cliente e validade de 15 min. A tela consulta de novo no intervalo que a resposta sugere.
-4. Em evento com fila, `POST /holds` exige o cabeçalho `X-Queue-Pass` com um passe válido daquele cliente para aquele evento.
+Cada passo é um script Lua só, então nada fica pela metade entre as duas instâncias; as chaves levam o `{eventId}` como hash tag, como a trava dos assentos.
+
+1. `POST /waiting-room/{eventId}/join` → quem tem passe válido recebe o passe de novo; quem não está na fila entra com `ZADD` e a nota do contador (`INCR waiting-room:{eventId}:arrivals`), então a ordem é a que o Redis viu, venha o cliente por qualquer instância. Entrar de novo não perde o lugar. Responde como o `GET`.
+2. `AdmissionService` roda a cada segundo nas duas instâncias. Para cada evento com fila ainda à venda, um script cria a `admission-lock` com `SET NX PX <intervalo do evento>` e, só se criou, tira o próximo lote (`ZPOPMIN batchSize`) e põe cada um em `admitted` com o fim do passe como nota. A trava é ao mesmo tempo o "uma instância por vez" e o ritmo: o lote seguinte só sai quando ela vence. Fila vazia não cria trava: quem chega quando ninguém entrou no último intervalo passa no segundo seguinte.
+3. `GET /waiting-room/{eventId}` devolve `WAITING` com a posição, o tempo estimado e quando perguntar de novo (`retryAfterSeconds`: logo depois do próximo lote, no máximo 30 s), ou `ADMITTED` com o **passe** e a validade de 15 min. A estimativa é o que falta da trava + 1 s do job + intervalo × lotes na frente, sendo os lotes na frente `(posição − 1) / batchSize` arredondado para baixo. Quem não está na fila nem tem passe recebe 404, e a tela entra de novo.
+4. O passe é `base64url(evento:cliente:validade)` + `.` + `base64url(HMAC-SHA256)` (§9), e qualquer instância confere sem perguntar ao Redis. Em evento com fila, `POST /holds` exige o cabeçalho `X-Queue-Pass` com um passe válido daquele cliente para aquele evento; sem passe, vencido, de outra pessoa ou de outro evento, 403 `urn:soldout:problem:queue-pass` com o título "Fila virtual". O passe só abre a reserva: a reserva feita vale os seus 10 minutos mesmo que o passe vença no meio.
+5. O passe que vence sem uso sai de `admitted` (no próximo lote, ou quando o cliente pergunta), e entrar de novo põe o cliente no fim da fila.
 
 ## 8. API
 
@@ -275,7 +278,7 @@ Pelo gateway, tudo fica em `/api/<serviço>/…`; dentro do serviço a rota não
 - **Defesa em profundidade:** o gateway valida o JWT e **cada serviço valida de novo**; papel por rota; dono conferido no service (`customerId = sub`). Cada serviço tem uma tabela com todas as rotas e os papéis que podem chamá-las, conferida contra todos os papéis e sem token (`RouteSecurityTest`); rota nova sem linha na tabela quebra o build.
 - **Webhook:** `X-Psp-Signature: sha256=hex(HMAC(segredo, timestamp + "." + corpo))`, `X-Psp-Timestamp` (recusa diferença > 5 min), comparação em tempo constante. A idempotência usa o `eventId` de dentro do corpo assinado; o `X-Psp-Event-Id` não é assinado e por isso precisa bater com ele.
 - **Ingresso:** Ed25519; o par nasce no primeiro boot e fica em `signing_key` (ou vem do ambiente).
-- **Passe da fila:** HMAC-SHA256 com segredo compartilhado pelas duas instâncias do booking.
+- **Passe da fila:** HMAC-SHA256 com segredo compartilhado pelas duas instâncias do booking (`QUEUE_PASS_SECRET`, com 32 caracteres ou mais; sem ele o booking não sobe), conferido em tempo constante.
 - **Segredos:** só no ambiente (`.env`, fora do git). O `.env.example` traz valores de demonstração para rodar local.
 
 ## 10. Gateway
@@ -307,7 +310,7 @@ Pagamento e banco são **lista fechada** (só o que está na tabela passa); cat�
 |---|---|---|
 | `/` | Vitrine com busca (texto, categoria, cidade e página ficam no endereço) | todos |
 | `/eventos/:id` | Evento + mapa de assentos ao vivo | todos (reservar: customer) |
-| `/eventos/:id/fila` | Sala de espera (Marco 6) | customer |
+| `/eventos/:id/fila` | Sala de espera do evento com fila | customer |
 | `/checkout/:holdId` | Inteira/meia, forma de pagamento, contagem regressiva | customer |
 | `/pedidos` | Meus pedidos | customer |
 | `/pedidos/:id` | Pix (QR + copia e cola), status ao vivo, estorno | customer |
@@ -326,6 +329,7 @@ Estrutura: `src/app/core/` (auth, interceptors, layout e o que mais de uma tela 
 - **Mapa ao vivo.** O stream SSE abre antes do mapa carregar, e o que chega no meio é aplicado por cima. Depois de cada reconexão o mapa carrega de novo, porque o que mudou com o stream fora do ar não chega mais. Numa queda o navegador reconecta sozinho; se o gateway responder com erro (nenhuma instância viva), o `EventSource` desiste e o site abre outro em 3 s. Um assento escolhido que outra pessoa pegou sai da seleção com um aviso.
 - **Mapa no teclado e no leitor de tela.** SVG com um `checkbox` por assento e uma parada de Tab só para o mapa inteiro: setas andam pelos assentos (de um setor para o outro também), Home e End vão às pontas da fileira, Espaço e Enter escolhem. As marcas dentro do assento (×, ponto, ✓) dizem o mesmo que a cor.
 - **Reserva.** A chave de idempotência muda quando a escolha muda; a mesma escolha mandada de novo (resposta perdida) devolve a mesma reserva. O visitante que tenta reservar vai ao login com os assentos guardados na aba (`sessionStorage`) e volta com eles escolhidos.
+- **Fila virtual.** Em evento com fila e sem passe, o mapa aparece ao vivo, mas escolher assento pede para entrar na fila. A sala de espera mostra a posição (numa região `role=status`, que o leitor de tela anuncia quando muda), quantos estão na frente, o tempo estimado e quanto a fila já andou, e pergunta de novo quando a resposta manda. Resposta perdida não tira ninguém do lugar: a tela tenta de novo em 5 s, e um 404 (fora da fila) a faz entrar de novo. Na vez do cliente, o passe vai para a aba (`sessionStorage`, até vencer) e a tela volta ao mapa com o tempo do passe correndo; a reserva manda o `X-Queue-Pass`. Passe recusado ou vencido sai da aba, e a tela oferece a fila de novo.
 - **Inteira ou meia.** O `GET /holds/{id}` traz, para cada assento, o preço como inteira e como meia, calculado pelas mesmas regras que fecham o pedido; o checkout só soma o que o booking mandou.
 - **Status do pedido.** A tela pergunta de novo a cada 2 s enquanto o pedido espera o banco (ou o estorno) e para quando ele fecha. O pagamento aparece um instante depois do pedido, porque chega pelo Kafka; até lá, "Gerando o Pix…".
 - **App do banco.** `/banco/:chargeId` faz o papel do celular de quem paga: outra cara, sem a barra da loja e sem login, como o QR de um Pix de verdade. Pagar ali faz o simulador chamar o webhook, como um Pix real.

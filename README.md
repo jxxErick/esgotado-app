@@ -4,7 +4,7 @@
 
 > Venda de ingressos que aguenta a abertura das vendas: **fila virtual justa**, **mapa de assentos ao vivo** e **nenhum lugar vendido duas vezes**, nem com milhares de pessoas clicando no mesmo segundo.
 
-**Status:** Marco 5 (o site) pronto em 13/12/2026: a compra inteira acontece pelo navegador, da vitrine ao mapa ao vivo, ao checkout, ao Pix pago no "app do banco" e aos ingressos com QR, e o organizador cadastra o local, cria o evento, põe os preços, publica e acompanha as vendas num painel ao vivo. Por baixo já funcionavam o catálogo (Marco 1), a reserva com mapa ao vivo (Marco 2), o pagamento com saga (Marco 3) e o gateway com login e duas instâncias do booking (Marco 4). Os próximos marcos estão no [plano](docs/03-todo.md).
+**Status:** Marco 6 (a fila virtual) pronto em 14/12/2026: num evento com fila, o cliente entra na sala de espera, vê a posição andar em lotes no ritmo que o organizador escolheu e, na vez dele, volta ao mapa com um passe assinado que vale 15 minutos; sem o passe, a reserva é recusada. Por baixo já funcionavam o catálogo (Marco 1), a reserva com mapa ao vivo (Marco 2), o pagamento com saga (Marco 3), o gateway com login e duas instâncias do booking (Marco 4) e o site, da vitrine aos ingressos e ao painel do organizador (Marco 5). Os próximos marcos estão no [plano](docs/03-todo.md).
 
 **Stack:** Java 21 (roda no JRE 25) · Spring Boot 4.2 · Spring Cloud Gateway 5 · Kafka 4 (KRaft) · PostgreSQL 17 · Redis 8 · Keycloak 26 · Angular 22 · Docker Compose (porta 8040).
 
@@ -56,6 +56,8 @@ Abra http://localhost:8040. O Keycloak fica em http://localhost:8040/auth e já 
 
 Quem cria a conta pela tela de login já entra como `customer`.
 
+Quem já tinha um `.env` de antes do Marco 6 precisa copiar a linha `QUEUE_PASS_SECRET` do `.env.example`: sem ela o compose não sobe.
+
 ## O que já funciona
 
 **O site** (http://localhost:8040):
@@ -64,13 +66,14 @@ Quem cria a conta pela tela de login já entra como `customer`.
 |---|---|---|
 | Vitrine com busca por texto, categoria e cidade | `/` | qualquer um |
 | Evento com o mapa de assentos ao vivo: livre, reservado, vendido e o que é seu | `/eventos/:id` | qualquer um (reservar: cliente) |
+| Sala de espera do evento com fila: a posição andando em lotes, quantos estão na frente e o tempo estimado | `/eventos/:id/fila` | cliente |
 | Pagamento: inteira ou meia em cada assento, Pix ou cartão, com o tempo da reserva correndo | `/checkout/:holdId` | cliente |
 | Pedido: QR do Pix, copia e cola e o status mudando sozinho | `/pedidos/:id` | cliente |
 | "App do banco" simulado, que paga o Pix | `/banco/:chargeId` | quem tem o Pix |
 | Meus ingressos, cada um com o QR para a portaria | `/ingressos` | cliente |
 | Organizador: locais, eventos, preços, publicar e o painel de vendas ao vivo | `/organizador` | organizador |
 
-Para comprar: entre como `cliente`, abra um evento, toque nos assentos livres e reserve; no pagamento escolha inteira ou meia e Pix, e na tela do pedido use **Pagar no app do banco (simulado)**, que abre o banco em outra aba. Pago o Pix, o pedido confirma sozinho e os ingressos aparecem em **Meus ingressos**. Para vender: entre como `organizador`, cadastre um local em **Meus locais**, crie o evento, salve os preços e publique; o painel do evento mostra cada reserva e cada venda na hora.
+Para comprar: entre como `cliente`, abra um evento, toque nos assentos livres e reserve; no pagamento escolha inteira ou meia e Pix, e na tela do pedido use **Pagar no app do banco (simulado)**, que abre o banco em outra aba. Pago o Pix, o pedido confirma sozinho e os ingressos aparecem em **Meus ingressos**. Em evento com o selo **Fila virtual**, o mapa pede para entrar na fila antes: a sala de espera mostra a posição andando e, na sua vez, devolve você ao mapa com o tempo do passe correndo. Para vender: entre como `organizador`, cadastre um local em **Meus locais**, crie o evento, salve os preços e publique; o painel do evento mostra cada reserva e cada venda na hora.
 
 O site é Angular 22 (standalone, zoneless, signals), feito para teclado e leitor de tela (o mapa é um grupo de `checkbox` com setas para andar) e legível num celular de 360 px.
 
@@ -97,12 +100,22 @@ docker compose exec kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-s
 |---|---|---|
 | Mapa de assentos do evento à venda, por setor, com quantos ainda sobram | `GET /events/{id}/seats` | qualquer um |
 | Mapa ao vivo: cada assento que muda chega por SSE (evento `seats-changed`) | `GET /events/{id}/seats/stream` | qualquer um |
-| Segurar assentos por 10 minutos, tudo ou nada; o mesmo `Idempotency-Key` devolve a mesma reserva | `POST /holds` | cliente |
+| Segurar assentos por 10 minutos, tudo ou nada; o mesmo `Idempotency-Key` devolve a mesma reserva; em evento com fila, só com o passe em `X-Queue-Pass` | `POST /holds` | cliente |
 | Ver a reserva, com o preço de cada assento como inteira e como meia | `GET /holds/{id}` | cliente |
 | Soltar os assentos | `DELETE /holds/{id}` | cliente |
 | Painel de vendas: lugares vendidos, reservados e livres, e o que os pedidos pagos renderam, por setor | `GET /events/{id}/sales` | organizador do evento |
+| Entrar na fila de um evento com fila virtual; entrar de novo mantém o lugar | `POST /waiting-room/{id}/join` | cliente |
+| Posição, tempo estimado e quando perguntar de novo, ou o passe assinado | `GET /waiting-room/{id}` | cliente |
 
 As duas instâncias usam a trava de assento escolhida no `.env`: `SEAT_LOCK=postgres` (o padrão) ou `redis`. As duas passam no mesmo teste de contrato, com 500 pedidos ao mesmo tempo no mesmo assento e um só vencedor. Reservas vencidas soltam os assentos sozinhas.
+
+A fila mora no Redis e anda em lotes. As duas instâncias tentam admitir a cada segundo, mas uma trava que vive um intervalo do evento deixa só uma passar, e só uma vez por intervalo. Na sua vez, o cliente ganha um passe HMAC (evento, cliente e validade de 15 minutos) que qualquer instância confere sem perguntar ao Redis; o segredo é o `QUEUE_PASS_SECRET` do `.env`. Para ver a fila andar na stack que está no ar:
+
+```bash
+node scripts/check-waiting-room.mjs
+```
+
+Ele publica um evento que admite uma pessoa a cada 6 s, põe os três usuários de demonstração na fila, confere que a reserva sem passe, com o passe de outra pessoa ou com o de outro evento dá 403, e que o lote seguinte só sai depois do intervalo.
 
 Para ver o mapa mudar ao vivo enquanto alguém segura e solta assentos:
 
