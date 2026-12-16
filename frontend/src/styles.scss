@@ -1,32 +1,41 @@
+@use '@fontsource-variable/archivo/wdth.css';
+
+/*
+ * Look: a wall of gig posters and the tickets they sell. Titles are set like a poster, in a heavy
+ * condensed grotesque on paper white; every ticket has a stub behind a perforation. One loud ink,
+ * vermilion, for what to do next; black rules hold the grid. Light only, on purpose.
+ */
 :root {
-  color-scheme: dark;
-  --color-background: #16111f;
-  --color-surface: #221a31;
-  --color-surface-raised: #2c2240;
-  --color-border: #3a2f4f;
-  --color-text: #f5f2fa;
-  --color-muted: #b9afcc;
-  --color-accent: #ff4d6d;
-  --color-accent-soft: #ff8ba0;
-  --color-on-accent: #16111f;
-  --color-success: #3ddc97;
-  --color-warning: #ffb547;
-  --color-danger: #ff7a8f;
-  --color-info: #7cc4ff;
-  --seat-free: #3ddc97;
+  color-scheme: light;
+  --color-background: #f3f2ed;
+  --color-surface: #ffffff;
+  --color-surface-raised: #ebeae4;
+  --color-border: #d3d1c8;
+  --color-rule: #151515;
+  --color-field: #6d6b64;
+  --color-text: #151515;
+  --color-muted: #55534c;
+  --color-accent: #d4311a;
+  --color-accent-soft: #b02512;
+  --color-accent-tint: #fbe4df;
+  --color-on-accent: #ffffff;
+  --color-success: #1b7340;
+  --color-warning: #9a5a00;
+  --color-danger: #b3261e;
+  --color-info: #1f4fbf;
+  --seat-free: #1b7340;
   --seat-chosen: var(--color-accent);
-  --seat-mine: #b48cff;
-  --seat-held: #ffb547;
-  --seat-sold: #5d5373;
-  --radius: 0.75rem;
-  --radius-small: 0.5rem;
-  font-family:
-    system-ui,
-    -apple-system,
-    'Segoe UI',
-    Roboto,
-    sans-serif;
+  --seat-mine: #1f4fbf;
+  --seat-held: #e2a400;
+  --seat-sold: #cfcdc5;
+  --radius: 3px;
+  --radius-small: 2px;
+  --display: 'Archivo Variable', sans-serif;
+  --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+  font-family: 'Archivo Variable', system-ui, sans-serif;
+  font-stretch: 100%;
   line-height: 1.5;
+  font-variant-numeric: tabular-nums;
 }
 
 *,
@@ -42,27 +51,56 @@ body {
   color: var(--color-text);
 }
 
+::selection {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-field) transparent;
+}
+
 a {
+  color: var(--color-text);
+  text-decoration-color: var(--color-accent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+a:hover {
   color: var(--color-accent-soft);
 }
 
+/* Poster lettering: heavy, condensed, upper case */
 h1,
 h2,
 h3 {
-  line-height: 1.2;
   margin: 0;
+  font-family: var(--display);
+  line-height: 1.02;
+  text-wrap: balance;
 }
 
 h1 {
-  font-size: clamp(1.6rem, 4.5vw, 2.4rem);
+  font-size: clamp(2rem, 5.5vw, 3.4rem);
+  font-weight: 850;
+  font-stretch: 68%;
+  letter-spacing: -0.005em;
+  text-transform: uppercase;
 }
 
 h2 {
-  font-size: 1.3rem;
+  font-size: clamp(1.45rem, 3vw, 1.9rem);
+  font-weight: 800;
+  font-stretch: 72%;
+  text-transform: uppercase;
 }
 
 h3 {
-  font-size: 1.05rem;
+  font-size: 1.2rem;
+  font-weight: 750;
+  font-stretch: 85%;
 }
 
 p {
@@ -70,7 +108,7 @@ p {
 }
 
 :focus-visible {
-  outline: 3px solid var(--color-accent-soft);
+  outline: 3px solid var(--color-rule);
   outline-offset: 2px;
 }
 
@@ -81,15 +119,16 @@ p {
 
 .page-header {
   display: grid;
-  gap: 0.4rem;
+  gap: 0.5rem;
+  padding-bottom: 0.9rem;
+  border-bottom: 3px solid var(--color-rule);
 }
 
-.eyebrow {
-  color: var(--color-muted);
-  font-size: 0.8rem;
+/* A way back to the list above this page */
+.back {
+  justify-self: start;
   font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
+  font-size: 0.95rem;
 }
 
 .muted {
@@ -111,15 +150,15 @@ p {
 .card {
   display: grid;
   gap: 0.75rem;
-  padding: 1rem;
-  border: 1px solid var(--color-border);
+  padding: 1.1rem;
+  border: 1.5px solid var(--color-rule);
   border-radius: var(--radius);
   background: var(--color-surface);
 }
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr));
   gap: 1rem;
 }
 
@@ -129,19 +168,25 @@ p {
   justify-content: center;
   gap: 0.4rem;
   min-height: 2.75rem;
-  padding: 0.55rem 1.1rem;
-  border: 1px solid var(--color-border);
-  border-radius: 999px;
-  background: var(--color-surface-raised);
+  padding: 0.55rem 1.15rem;
+  border: 1.5px solid var(--color-rule);
+  border-radius: var(--radius-small);
+  background: var(--color-surface);
   color: var(--color-text);
   font: inherit;
-  font-weight: 700;
+  font-weight: 750;
+  letter-spacing: 0.01em;
   text-decoration: none;
   cursor: pointer;
+  transition:
+    background 0.15s,
+    color 0.15s,
+    border-color 0.15s;
 }
 
 .button:hover {
-  border-color: var(--color-muted);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
 }
 
 .button--primary {
@@ -153,6 +198,7 @@ p {
 .button--primary:hover {
   border-color: var(--color-accent-soft);
   background: var(--color-accent-soft);
+  color: var(--color-on-accent);
 }
 
 .button--ghost {
@@ -161,12 +207,12 @@ p {
 
 .button--small {
   min-height: 2.25rem;
-  padding: 0.3rem 0.8rem;
+  padding: 0.3rem 0.85rem;
   font-size: 0.9rem;
 }
 
 .button:disabled {
-  opacity: 0.55;
+  opacity: 0.5;
   cursor: not-allowed;
 }
 
@@ -177,7 +223,7 @@ p {
 
 .field label,
 .field legend {
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .field small {
@@ -187,6 +233,7 @@ p {
 .field .error {
   color: var(--color-danger);
   font-size: 0.9rem;
+  font-weight: 600;
 }
 
 input,
@@ -195,11 +242,24 @@ textarea {
   width: 100%;
   min-height: 2.75rem;
   padding: 0.5rem 0.75rem;
-  border: 1px solid var(--color-border);
+  border: 1.5px solid var(--color-field);
   border-radius: var(--radius-small);
-  background: var(--color-background);
+  background: var(--color-surface);
   color: var(--color-text);
   font: inherit;
+  caret-color: var(--color-accent);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: #77756d;
+}
+
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  border-color: var(--color-rule);
+  outline-offset: 0;
 }
 
 input[type='checkbox'],
@@ -227,49 +287,59 @@ fieldset {
   gap: 0.6rem;
   min-height: 2.75rem;
   padding: 0.4rem 0.75rem;
-  border: 1px solid var(--color-border);
+  border: 1.5px solid var(--color-field);
   border-radius: var(--radius-small);
+  background: var(--color-surface);
   cursor: pointer;
 }
 
 .choice:has(input:checked) {
   border-color: var(--color-accent);
-  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+  background: var(--color-accent-tint);
 }
 
+/* Notices: a full frame in the color of what they say, never a stripe down one side */
 .alert {
   display: grid;
   gap: 0.35rem;
   padding: 0.85rem 1rem;
-  border: 1px solid var(--color-border);
-  border-left-width: 4px;
+  border: 1.5px solid var(--color-rule);
   border-radius: var(--radius-small);
   background: var(--color-surface);
 }
 
 .alert--error {
-  border-left-color: var(--color-danger);
+  border-color: var(--color-danger);
+  background: #fbe9e7;
 }
 
 .alert--success {
-  border-left-color: var(--color-success);
+  border-color: var(--color-success);
+  background: #e6f3ea;
 }
 
 .alert--info {
-  border-left-color: var(--color-info);
+  border-color: var(--color-info);
+  background: #e8eefb;
 }
 
 .alert--warning {
-  border-left-color: var(--color-warning);
+  border-color: var(--color-warning);
+  background: #fbf0dc;
 }
 
+/* Small printed tags */
 .badge {
   display: inline-block;
-  padding: 0.1rem 0.6rem;
-  border: 1px solid currentColor;
-  border-radius: 999px;
-  font-size: 0.8rem;
-  font-weight: 700;
+  padding: 0.1rem 0.45rem;
+  border: 1.5px solid currentColor;
+  border-radius: 2px;
+  font-family: var(--display);
+  font-size: 0.78rem;
+  font-weight: 800;
+  font-stretch: 80%;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
   white-space: nowrap;
 }
 
@@ -300,14 +370,20 @@ fieldset {
 
 .table th,
 .table td {
-  padding: 0.5rem;
+  padding: 0.55rem 0.5rem;
   border-bottom: 1px solid var(--color-border);
   text-align: left;
 }
 
 .table th {
+  border-bottom: 2px solid var(--color-rule);
   color: var(--color-muted);
-  font-size: 0.85rem;
+  font-family: var(--display);
+  font-size: 0.82rem;
+  font-weight: 800;
+  font-stretch: 80%;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
 .table .number {
@@ -325,7 +401,7 @@ fieldset {
 
 .empty {
   padding: 2rem 1rem;
-  border: 1px dashed var(--color-border);
+  border: 1.5px dashed var(--color-field);
   border-radius: var(--radius);
   color: var(--color-muted);
   text-align: center;
@@ -342,7 +418,7 @@ fieldset {
 
 /* Seats of the map and of its legend (features/event) */
 .seat rect {
-  fill: transparent;
+  fill: var(--color-surface);
   stroke: var(--seat-free);
   stroke-width: 2;
 }
@@ -365,7 +441,7 @@ g.seat--chosen {
 }
 
 g.seat--available:hover rect {
-  fill: color-mix(in srgb, var(--seat-free) 30%, transparent);
+  fill: color-mix(in srgb, var(--seat-free) 22%, white);
 }
 
 .seat--chosen rect {
@@ -383,9 +459,21 @@ g.seat--available:hover rect {
   stroke: var(--seat-held);
 }
 
+.seat--held path {
+  stroke: var(--color-text);
+}
+
+.seat--held circle {
+  fill: var(--color-text);
+}
+
 .seat--sold rect {
   fill: var(--seat-sold);
   stroke: var(--seat-sold);
+}
+
+.seat--sold path {
+  stroke: var(--color-muted);
 }
 
 g.seat:focus {
@@ -405,4 +493,10 @@ g.seat:focus-visible rect {
 /* A date written out ("sábado, 9 de janeiro…") starts with a capital, the rest as the locale writes it */
 .when::first-letter {
   text-transform: uppercase;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
 }

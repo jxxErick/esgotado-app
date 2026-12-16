@@ -13,7 +13,6 @@ import { OrganizerApi } from '../services/organizer-api';
   template: `
     <section class="page">
       <header class="page-header">
-        <p class="eyebrow">Organizador</p>
         <h1>Meus eventos</h1>
         <div class="actions">
           <a class="button button--primary" routerLink="/organizador/eventos/novo">Novo evento</a>

@@ -14,7 +14,6 @@ import { OrganizerApi } from '../services/organizer-api';
   template: `
     <section class="page">
       <header class="page-header">
-        <p class="eyebrow">Organizador</p>
         <h1>Novo evento</h1>
         <p class="muted">
           O evento nasce como rascunho: os preços vêm depois, e as vendas abrem quando você

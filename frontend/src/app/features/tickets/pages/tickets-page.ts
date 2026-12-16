@@ -60,6 +60,11 @@ import { TicketsApi } from '../services/tickets-api';
       display: grid;
       gap: 0.75rem;
     }
+
+    /* A ticket with its stub needs more room than a showcase card */
+    .grid {
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, 27rem), 1fr));
+    }
   `,
 })
 export class TicketsPage {

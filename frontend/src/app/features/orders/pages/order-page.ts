@@ -37,7 +37,6 @@ const POLL_MS = 2000;
       @let current = order.value();
       <article class="page">
         <header class="page-header">
-          <p class="eyebrow">Pedido</p>
           <h1>{{ current.eventTitle }}</h1>
           <p class="muted when">
             {{ current.startsAt | date: "EEEE, d 'de' MMMM 'de' y 'às' HH:mm" }}

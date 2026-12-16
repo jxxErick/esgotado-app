@@ -9,9 +9,9 @@ import { Ticket } from '../models/ticket';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let item = ticket();
-    <article class="card ticket" [class.used]="item.status === 'USED'">
+    <article class="ticket" [class.used]="item.status === 'USED'">
       <div class="seat">
-        <p class="eyebrow">{{ item.sectorName }}</p>
+        <h3>{{ item.sectorName }}</h3>
         <p class="place">Fileira {{ item.row }} · Assento {{ item.number }}</p>
         <p>
           @if (item.status === 'VALID') {
@@ -27,33 +27,52 @@ import { Ticket } from '../models/ticket';
           <p class="muted small">Leve o documento da meia-entrada: a portaria confere.</p>
         }
       </div>
-      <app-qr-code
-        [value]="item.code"
-        [label]="
-          'QR do ingresso ' + item.sectorName + ', fileira ' + item.row + ', assento ' + item.number
-        "
-        [size]="168"
-      />
+      <div class="stub">
+        <app-qr-code
+          [value]="item.code"
+          [label]="
+            'QR do ingresso ' +
+            item.sectorName +
+            ', fileira ' +
+            item.row +
+            ', assento ' +
+            item.number
+          "
+          [size]="168"
+        />
+      </div>
     </article>
   `,
   styles: `
+    /* The ticket itself: seat on the left, the QR on the stub behind the perforation */
     .ticket {
-      grid-template-columns: minmax(0, 1fr) auto;
-      align-items: center;
-      gap: 1rem;
-    }
-
-    @media (max-width: 26rem) {
-      .ticket {
-        grid-template-columns: minmax(0, 1fr);
-        justify-items: center;
-        text-align: center;
-      }
+      --stub: 12.5rem;
+      --notch: 0.8rem;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) var(--stub);
+      border: 1.5px solid var(--color-rule);
+      border-radius: var(--radius);
+      background: var(--color-surface);
+      mask:
+        radial-gradient(circle var(--notch) at calc(100% - var(--stub)) 0, #0000 98%, #000) top /
+          100% 51% no-repeat,
+        radial-gradient(circle var(--notch) at calc(100% - var(--stub)) 100%, #0000 98%, #000)
+          bottom / 100% 51% no-repeat;
     }
 
     .seat {
       display: grid;
-      gap: 0.35rem;
+      gap: 0.45rem;
+      align-content: center;
+      padding: 1.2rem;
+    }
+
+    h3 {
+      font-size: 2rem;
+      font-weight: 900;
+      font-stretch: 62%;
+      line-height: 0.95;
+      text-transform: uppercase;
     }
 
     .place {
@@ -69,8 +88,49 @@ import { Ticket } from '../models/ticket';
       font-size: 0.85rem;
     }
 
-    .used app-qr-code {
+    .stub {
+      display: grid;
+      place-items: center;
+      padding: 1rem 0.75rem;
+      border-left: 2px dashed var(--color-rule);
+      background: var(--color-accent);
+    }
+
+    /* White around the code so any camera finds its edges */
+    .stub app-qr-code {
+      display: block;
+      padding: 0.5rem;
+      background: #fff;
+    }
+
+    .used .stub {
+      background: var(--color-surface-raised);
+    }
+
+    .used .stub app-qr-code {
       opacity: 0.35;
+    }
+
+    .used h3 {
+      color: var(--color-muted);
+    }
+
+    /* On a narrow phone the stub tears off downwards */
+    @media (max-width: 30rem) {
+      .ticket {
+        grid-template-columns: minmax(0, 1fr);
+        mask: none;
+      }
+
+      .seat {
+        justify-items: center;
+        text-align: center;
+      }
+
+      .stub {
+        border-top: 2px dashed var(--color-rule);
+        border-left: 0;
+      }
     }
   `,
 })

@@ -162,10 +162,10 @@ const PART_LABELS: Readonly<Record<PartKey, string>> = {
   `,
   styles: `
     :host {
-      /* Ordinal ramp (blue 200 / 350 / 550), validated on the card surface #221a31 */
-      --part-sold: #9dc8f7;
-      --part-held: #519ced;
-      --part-available: #1b64be;
+      /* Ordinal ramp on white: what is sold is the darkest, what is left the lightest */
+      --part-sold: #1b4fa0;
+      --part-held: #5b8fe0;
+      --part-available: #c4d8f6;
 
       display: grid;
       gap: 1rem;
@@ -226,7 +226,7 @@ const PART_LABELS: Readonly<Record<PartKey, string>> = {
       flex-basis: 0;
       min-width: 3px;
       padding: 0 0.5rem;
-      border-radius: 4px;
+      border-radius: 2px;
       container-type: inline-size;
       cursor: default;
     }
@@ -244,7 +244,7 @@ const PART_LABELS: Readonly<Record<PartKey, string>> = {
 
     .block--sold {
       background: var(--part-sold);
-      color: #0b0b0b;
+      color: #fff;
     }
 
     .block--held {
@@ -254,7 +254,7 @@ const PART_LABELS: Readonly<Record<PartKey, string>> = {
 
     .block--available {
       background: var(--part-available);
-      color: #fff;
+      color: #0b0b0b;
     }
 
     .share {
@@ -282,7 +282,7 @@ const PART_LABELS: Readonly<Record<PartKey, string>> = {
       border: 1px solid var(--color-border);
       border-radius: var(--radius-small);
       background: var(--color-surface-raised);
-      box-shadow: 0 0.5rem 1rem rgb(0 0 0 / 35%);
+      box-shadow: 0 0.5rem 1rem rgb(0 0 0 / 16%);
       color: var(--color-text);
       font-size: 0.85rem;
     }

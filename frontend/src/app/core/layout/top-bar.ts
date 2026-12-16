@@ -46,40 +46,51 @@ import { AuthService } from '../auth/auth.service';
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 0.5rem 1.25rem;
-      padding: 0.75rem 1rem;
-      border-bottom: 1px solid var(--color-border);
-      background: var(--color-surface);
+      gap: 0.5rem 1.5rem;
+      padding: 0.7rem 1.25rem;
+      background: var(--color-rule);
+      color: #fff;
     }
 
     .brand {
       display: inline-flex;
       align-items: center;
-      gap: 0.5rem;
-      color: var(--color-text);
-      font-size: 1.25rem;
-      font-weight: 800;
+      gap: 0.55rem;
+      color: #fff;
+      font-family: var(--display);
+      font-size: 1.6rem;
+      font-weight: 900;
+      font-stretch: 62%;
       letter-spacing: 0.02em;
+      line-height: 1;
+      text-transform: uppercase;
       text-decoration: none;
+    }
+
+    .brand:hover {
+      color: #fff;
     }
 
     nav {
       display: flex;
       flex-wrap: wrap;
-      gap: 0.25rem 1rem;
+      gap: 0.25rem 1.1rem;
     }
 
     nav a {
       padding: 0.35rem 0;
-      color: var(--color-muted);
-      font-weight: 600;
+      color: #cfcdc5;
+      font-weight: 700;
       text-decoration: none;
     }
 
-    nav a.active,
     nav a:hover {
-      color: var(--color-text);
-      box-shadow: inset 0 -2px 0 var(--color-accent);
+      color: #fff;
+    }
+
+    nav a.active {
+      color: #fff;
+      box-shadow: inset 0 -3px 0 var(--color-accent);
     }
 
     .session {
@@ -90,7 +101,22 @@ import { AuthService } from '../auth/auth.service';
     }
 
     .greeting {
-      color: var(--color-muted);
+      color: #cfcdc5;
+    }
+
+    .button--ghost {
+      border-color: rgb(255 255 255 / 55%);
+      color: #fff;
+    }
+
+    .button--ghost:hover {
+      border-color: #fff;
+      background: rgb(255 255 255 / 10%);
+      color: #fff;
+    }
+
+    :focus-visible {
+      outline-color: #fff;
     }
   `,
 })

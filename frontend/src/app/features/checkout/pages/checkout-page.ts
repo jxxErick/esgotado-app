@@ -59,7 +59,6 @@ const ENDED_MESSAGES: Readonly<Record<string, string>> = {
       } @else {
         <form class="page" (submit)="$event.preventDefault(); placeOrder(current)">
           <header class="page-header">
-            <p class="eyebrow">Pagamento</p>
             <h1>Finalize seu pedido</h1>
             <p class="alert alert--info">
               <span>

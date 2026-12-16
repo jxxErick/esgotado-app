@@ -20,7 +20,7 @@ import { ShowcaseApi } from '../services/showcase-api';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="hero">
-      <h1>Ingressos que não somem na hora H</h1>
+      <h1>Ingressos que não somem <span>na hora H</span></h1>
       <p>Fila virtual justa, mapa de assentos ao vivo e nenhum lugar vendido duas vezes.</p>
     </section>
 
@@ -116,18 +116,27 @@ import { ShowcaseApi } from '../services/showcase-api';
 
     .hero {
       display: grid;
-      gap: 0.5rem;
-      padding: 1.5rem 0 0;
+      gap: 0.9rem;
+      padding: 1.75rem 0 1.25rem;
+      border-bottom: 3px solid var(--color-rule);
     }
 
     .hero h1 {
-      font-size: clamp(1.75rem, 5vw, 2.75rem);
-      line-height: 1.15;
+      max-width: 15ch;
+      font-size: clamp(2.9rem, 8.5vw, 5.75rem);
+      font-weight: 900;
+      font-stretch: 62%;
+      line-height: 0.9;
+    }
+
+    .hero h1 span {
+      color: var(--color-accent);
     }
 
     .hero p {
-      color: var(--color-muted);
-      font-size: 1.125rem;
+      max-width: 52ch;
+      font-size: 1.2rem;
+      font-weight: 500;
     }
 
     .search {

@@ -15,7 +15,6 @@ import { OrganizerApi } from '../services/organizer-api';
   template: `
     <section class="page">
       <header class="page-header">
-        <p class="eyebrow">Organizador</p>
         <h1>Meus locais</h1>
         <div class="actions">
           <a class="button button--ghost" routerLink="/organizador">Meus eventos</a>

@@ -45,7 +45,6 @@ interface Work {
   template: `
     <section class="page gate">
       <header class="page-header">
-        <p class="eyebrow">Portaria</p>
         @if (working(); as work) {
           <h1>{{ work.event.title }}</h1>
           <p class="muted when">

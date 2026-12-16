@@ -39,9 +39,7 @@ import { OrganizerApi } from '../services/organizer-api';
       @if (event(); as current) {
         <article class="page">
           <header class="page-header">
-            <p class="eyebrow">
-              <a routerLink="/organizador">Meus eventos</a>
-            </p>
+            <a class="back" routerLink="/organizador">Meus eventos</a>
             <h1>{{ current.title }}</h1>
             <p class="actions">
               @if (current.status === 'PUBLISHED') {
