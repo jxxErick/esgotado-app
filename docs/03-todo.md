@@ -87,9 +87,9 @@
 ## Marco 7 — Portaria
 *Pronto quando:* leio o QR de um ingresso com a câmera do celular e vejo VÁLIDO; leio de novo e vejo JÁ USADO.
 
-- [ ] **T7.1** `TicketVerifier` e `POST /check-ins` com UPDATE condicional **(RF22)**
-- [ ] **T7.2** Teste com dois portões ao mesmo tempo **(RF23)**
-- [ ] **T7.3** Tela da portaria com a câmera e a resposta grande (verde, vermelho, "conferir documento" para meia)
+- [x] **T7.1** `TicketVerifier` e `POST /check-ins` com UPDATE condicional **(RF22)**
+- [x] **T7.2** Teste com dois portões ao mesmo tempo **(RF23)**
+- [x] **T7.3** Tela da portaria com a câmera e a resposta grande (verde, vermelho, "conferir documento" para meia)
 
 ## Marco 8 — Caos e observabilidade
 *Pronto quando:* ligo o modo caos e as vendas continuam; um clique em "comprar" aparece como um trace só no Grafana.

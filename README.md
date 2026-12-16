@@ -4,7 +4,7 @@
 
 > Venda de ingressos que aguenta a abertura das vendas: **fila virtual justa**, **mapa de assentos ao vivo** e **nenhum lugar vendido duas vezes**, nem com milhares de pessoas clicando no mesmo segundo.
 
-**Status:** Marco 6 (a fila virtual) pronto em 14/12/2026: num evento com fila, o cliente entra na sala de espera, vê a posição andar em lotes no ritmo que o organizador escolheu e, na vez dele, volta ao mapa com um passe assinado que vale 15 minutos; sem o passe, a reserva é recusada. Por baixo já funcionavam o catálogo (Marco 1), a reserva com mapa ao vivo (Marco 2), o pagamento com saga (Marco 3), o gateway com login e duas instâncias do booking (Marco 4) e o site, da vitrine aos ingressos e ao painel do organizador (Marco 5). Os próximos marcos estão no [plano](docs/03-todo.md).
+**Status:** Marco 7 (a portaria) pronto em 15/12/2026: a câmera do celular lê o QR do ingresso e a tela responde grande, VÁLIDO (com o assento e, na meia, o aviso para conferir o documento), JÁ USADO (quando e por qual portão entrou) ou INVÁLIDO; dois portões lendo o mesmo ingresso no mesmo instante dão um VÁLIDO e um JÁ USADO. Por baixo já funcionavam o catálogo (Marco 1), a reserva com mapa ao vivo (Marco 2), o pagamento com saga (Marco 3), o gateway com login e duas instâncias do booking (Marco 4), o site, da vitrine aos ingressos e ao painel do organizador (Marco 5), e a fila virtual (Marco 6). Os próximos marcos estão no [plano](docs/03-todo.md).
 
 **Stack:** Java 21 (roda no JRE 25) · Spring Boot 4.2 · Spring Cloud Gateway 5 · Kafka 4 (KRaft) · PostgreSQL 17 · Redis 8 · Keycloak 26 · Angular 22 · Docker Compose (porta 8040).
 
@@ -72,8 +72,11 @@ Quem já tinha um `.env` de antes do Marco 6 precisa copiar a linha `QUEUE_PASS_
 | "App do banco" simulado, que paga o Pix | `/banco/:chargeId` | quem tem o Pix |
 | Meus ingressos, cada um com o QR para a portaria | `/ingressos` | cliente |
 | Organizador: locais, eventos, preços, publicar e o painel de vendas ao vivo | `/organizador` | organizador |
+| Portaria: o evento e o nome do portão, a câmera (ou um leitor USB) e a resposta grande, VÁLIDO, JÁ USADO ou INVÁLIDO | `/portaria` | portaria |
 
-Para comprar: entre como `cliente`, abra um evento, toque nos assentos livres e reserve; no pagamento escolha inteira ou meia e Pix, e na tela do pedido use **Pagar no app do banco (simulado)**, que abre o banco em outra aba. Pago o Pix, o pedido confirma sozinho e os ingressos aparecem em **Meus ingressos**. Em evento com o selo **Fila virtual**, o mapa pede para entrar na fila antes: a sala de espera mostra a posição andando e, na sua vez, devolve você ao mapa com o tempo do passe correndo. Para vender: entre como `organizador`, cadastre um local em **Meus locais**, crie o evento, salve os preços e publique; o painel do evento mostra cada reserva e cada venda na hora.
+Para comprar: entre como `cliente`, abra um evento, toque nos assentos livres e reserve; no pagamento escolha inteira ou meia e Pix, e na tela do pedido use **Pagar no app do banco (simulado)**, que abre o banco em outra aba. Pago o Pix, o pedido confirma sozinho e os ingressos aparecem em **Meus ingressos**. Em evento com o selo **Fila virtual**, o mapa pede para entrar na fila antes: a sala de espera mostra a posição andando e, na sua vez, devolve você ao mapa com o tempo do passe correndo. Para vender: entre como `organizador`, cadastre um local em **Meus locais**, crie o evento, salve os preços e publique; o painel do evento mostra cada reserva e cada venda na hora. Para conferir na entrada: entre como `portaria`, abra **Portaria**, escolha o evento e dê um nome ao portão (o aparelho lembra os dois), ligue a câmera e aponte para o QR de **Meus ingressos**.
+
+A câmera só abre com o site em https ou em `localhost`. Para usar a do celular com a stack deste PC, ligue o celular no USB com a depuração ativada e rode `adb reverse tcp:8040 tcp:8040`: o celular abre http://localhost:8040/portaria como se fosse o PC, e o login funciona porque o endereço é o mesmo.
 
 O site é Angular 22 (standalone, zoneless, signals), feito para teclado e leitor de tela (o mapa é um grupo de `checkbox` com setas para andar) e legível num celular de 360 px.
 
@@ -142,6 +145,21 @@ node scripts/smoke-purchase.mjs
 ```
 
 Ele cria um evento, compra no Pix e no cartão e confere os ingressos. Com `HOLD_DURATION=30s` no `.env` (e o booking recriado com `docker compose up -d`), também vê um pedido vencer e um pagamento atrasado virar estorno; essa parte para e sobe o `payment-service`.
+
+**Portaria** (`/api/booking`):
+
+| O quê | Rota | Quem |
+|---|---|---|
+| Eventos que a portaria pode conferir: os que começaram até 12 h atrás e os próximos | `GET /check-ins/events` | portaria |
+| Ler o QR: VÁLIDO (assento e tipo), JÁ USADO (quando e por qual portão entrou) ou INVÁLIDO (o motivo e, se for de outro evento, qual) | `POST /check-ins` | portaria |
+
+A assinatura Ed25519 do QR é conferida antes de tudo, e a entrada é um `UPDATE` condicional (`where status = 'VALID'`): quando dois portões leem o mesmo ingresso no mesmo instante, o Postgres deixa um só mudar a linha, e o outro responde JÁ USADO com a hora e o portão de quem entrou. Para conferir na stack que está no ar:
+
+```bash
+node scripts/check-gate.mjs
+```
+
+Ele publica um show para daqui a 2 horas e outro para daqui a um mês, compra ingressos como `cliente` e lê cada um em dois portões ao mesmo tempo, pelo gateway que reparte entre as duas instâncias do booking: sempre um VÁLIDO e um JÁ USADO. Depois confere a terceira leitura, um QR alterado, um ingresso de outra noite (INVÁLIDO hoje, VÁLIDO na noite dele) e que só a portaria lê ingressos.
 
 **Gateway** (tudo em `/api`):
 

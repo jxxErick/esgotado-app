@@ -200,14 +200,18 @@ Evento:     DRAFT ──► PUBLISHED
 
 ### 7.4 Check-in
 
-O QR carrega `base64url(json) + "." + base64url(assinatura Ed25519)`, com o id do ingresso e do evento. A portaria (`POST /check-ins`) confere a assinatura e faz:
+O QR carrega `base64url(json) + "." + base64url(assinatura Ed25519)`, com o id do ingresso e do evento. A portaria manda `POST /check-ins` com o evento que está conferindo, o nome do portão (até 40 caracteres) e o texto do QR. O booking confere a assinatura e faz:
 
 ```sql
-update ticket set status = 'USED', checked_in_at = :now, checked_in_gate = :gate
+update ticket set status = 'USED', checked_in_at = :now, checked_in_gate = :gate, version = version + 1
  where id = :ticketId and status = 'VALID'
 ```
 
-1 linha → **VÁLIDO**; 0 linhas → **JÁ USADO** (com hora e portão); assinatura ruim ou ingresso de outro evento → **INVÁLIDO**. Dois portões ao mesmo tempo: o banco serializa e só um vence (RF23).
+1 linha → **VÁLIDO**, com setor, fileira, assento e tipo (na meia, a tela pede o documento); 0 linhas → **JÁ USADO**, com a hora e o portão da primeira entrada; assinatura ruim, QR que não é do Esgotado, ingresso que não está nas vendas ou de outro evento → **INVÁLIDO**, com o motivo (e, se for de outro evento, qual evento e quando). A resposta é sempre 200, porque a portaria precisa de uma resposta para qualquer QR; só o evento da própria portaria fora das vendas dá 404.
+
+Dois portões ao mesmo tempo (RF23): no READ COMMITTED do Postgres, o segundo `UPDATE` espera a trava da linha, reavalia o `where` na versão confirmada e não muda nada. O booking então relê a linha (o contexto do JPA é limpo depois do `UPDATE`) e responde JÁ USADO com a hora e o portão de quem venceu. A hora vai truncada em microssegundos, a precisão do Postgres, para as duas respostas dizerem o mesmo instante; o `version` sobe junto porque a entidade usa trava otimista.
+
+`GET /check-ins/events` dá à portaria os eventos que ela pode conferir: os que começaram até 12 h atrás (ainda chega gente atrasada) e os próximos, até 50, por data.
 
 ### 7.5 Fila virtual
 
@@ -249,7 +253,8 @@ Pelo gateway, tudo fica em `/api/<serviço>/…`; dentro do serviço a rota não
 | POST | `/orders` | customer | Fecha o pedido a partir do hold |
 | GET | `/orders`, `/orders/{id}` | dono | Meus pedidos / status |
 | GET | `/tickets` | customer | Meus ingressos com QR |
-| POST | `/check-ins` | gate | Lê o QR |
+| GET | `/check-ins/events` | gate | Eventos que a portaria pode conferir |
+| POST | `/check-ins` | gate | Lê o QR: VÁLIDO, JÁ USADO ou INVÁLIDO (sempre 200) |
 | POST | `/waiting-room/{eventId}/join` | customer | Entra na fila |
 | GET | `/waiting-room/{eventId}` | customer | Posição ou passe |
 
@@ -316,7 +321,7 @@ Pagamento e banco são **lista fechada** (só o que está na tabela passa); cat�
 | `/pedidos/:id` | Pix (QR + copia e cola), status ao vivo, estorno | customer |
 | `/banco/:chargeId` | "App do banco" simulado, sem a barra da loja | aberto (quem tem o Pix) |
 | `/ingressos` | Meus ingressos com QR | customer |
-| `/portaria` | Leitor de QR pela câmera (Marco 7) | gate |
+| `/portaria` | Evento e portão, leitura pela câmera ou por leitor USB, resposta grande | gate |
 | `/organizador`, `/organizador/locais`, `/organizador/eventos/novo`, `/organizador/eventos/:id` | Meus eventos, locais, novo evento, preços, publicar e painel de vendas | organizer |
 | `/admin/caos` | Modo caos do banco (Marco 8) | admin |
 | `/sem-acesso` | Conta logada sem o papel da tela | todos |
@@ -333,6 +338,7 @@ Estrutura: `src/app/core/` (auth, interceptors, layout e o que mais de uma tela 
 - **Inteira ou meia.** O `GET /holds/{id}` traz, para cada assento, o preço como inteira e como meia, calculado pelas mesmas regras que fecham o pedido; o checkout só soma o que o booking mandou.
 - **Status do pedido.** A tela pergunta de novo a cada 2 s enquanto o pedido espera o banco (ou o estorno) e para quando ele fecha. O pagamento aparece um instante depois do pedido, porque chega pelo Kafka; até lá, "Gerando o Pix…".
 - **App do banco.** `/banco/:chargeId` faz o papel do celular de quem paga: outra cara, sem a barra da loja e sem login, como o QR de um Pix de verdade. Pagar ali faz o simulador chamar o webhook, como um Pix real.
+- **Portaria.** O aparelho guarda o evento e o nome do portão (`localStorage`, pela mesma classe que fica quieta quando o navegador bloqueia o armazenamento), e no dia seguinte a tela já abre lendo; se o evento saiu da lista, ela pede outro. A câmera traseira abre com `getUserMedia` e, a cada 150 ms, um quadro reduzido a 720 px passa pelo jsQR, no próprio thread (o leitor só carrega nesta rota, uns 32 kB comprimidos). O mesmo QR parado na frente da câmera vale uma leitura só: ele só é lido de novo depois de sumir por 3 s, e uma resposta perdida libera a leitura na hora. A resposta ocupa o topo, verde ou vermelha, com a marca e as palavras dizendo o mesmo que a cor, numa região `role=status`, e o celular vibra (curto no VÁLIDO, duas vezes no resto). Um leitor USB digita o código e aperta Enter no campo de código, que também serve quando a câmera não lê; sem câmera ou sem permissão, a tela diz o motivo e o campo continua lá. A câmera só abre em contexto seguro (https ou `localhost`), e o nginx só a libera para o próprio site (`Permissions-Policy: camera=(self)`). Para usar a câmera do celular com a stack do PC, `adb reverse tcp:8040 tcp:8040` faz o celular abrir http://localhost:8040, e o login continua valendo porque o emissor é o mesmo.
 - **Painel de vendas.** Indicadores (ingressos vendidos, receita, taxas, pedidos pagos), a ocupação do local numa barra segmentada (vendidos, reservados, livres) e uma tabela por setor que também é a versão em texto do gráfico. As cores são uma rampa azul de um tom só, conferida contra o fundo do card. O painel pergunta de novo a cada mudança de assento no stream, no máximo duas vezes por segundo; logo depois de publicar o booking ainda não conhece a venda (404), e o painel tenta de novo a cada 2 s.
 
 ## 12. Observabilidade
