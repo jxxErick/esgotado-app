@@ -32,12 +32,17 @@ export async function login(username) {
 
 /**
  * Creates a venue with one sector, an event on it, prices it at 60 and publishes it; waits for booking to see it. The
- * event has no waiting room unless one is given.
+ * event starts in 30 days, at 23:00 UTC, and has no waiting room, unless told otherwise.
  */
 export async function publishEvent(
   organizer,
   label,
-  { rowCount = 2, seatsPerRow = 5, waitingRoom = { enabled: false, batchSize: 50, intervalSeconds: 10 } } = {},
+  {
+    rowCount = 2,
+    seatsPerRow = 5,
+    waitingRoom = { enabled: false, batchSize: 50, intervalSeconds: 10 },
+    startsAt = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 11) + "23:00:00Z",
+  } = {},
 ) {
   const tag = Date.now().toString(36);
   const venue = await created(organizer, "/api/catalog/venues", {
@@ -46,7 +51,6 @@ export async function publishEvent(
     address: "Rua Chile, 3",
     sectors: [{ name: "Plateia", rowCount, seatsPerRow }],
   });
-  const startsAt = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 11) + "23:00:00Z";
   const draft = await created(organizer, "/api/catalog/events", {
     venueId: venue.id,
     title: `Fumaça do ${label} ${tag}`,
@@ -67,6 +71,57 @@ export async function publishEvent(
     return found.status === 200 ? found.body : null;
   });
   return { id: draft.id, seats: map.sectors.flatMap((sector) => sector.seats) };
+}
+
+/**
+ * Buys tickets for the customer: holds the first free seats, pays the Pix in the simulated bank app and waits for the
+ * order to be confirmed. One ticket per type given, in that order; returns the tickets.
+ */
+export async function buyTickets(customer, event, types) {
+  const map = (await call("GET", `/api/booking/events/${event.id}/seats`)).body;
+  const free = map.sectors
+    .flatMap((sector) => sector.seats.map((seat) => ({ ...seat, sectorName: sector.name })))
+    .filter((seat) => seat.status === "AVAILABLE");
+  expect(free.length >= types.length, `${types.length} assento(s) livre(s), há ${free.length}`);
+  const seats = free.slice(0, types.length);
+  const tickets = types.map((type, index) => ({ seatId: seats[index].seatId, type }));
+
+  const hold = await call("POST", "/api/booking/holds", {
+    token: customer,
+    headers: { "Idempotency-Key": crypto.randomUUID() },
+    body: { eventId: event.id, seatIds: tickets.map((one) => one.seatId) },
+  });
+  expect(hold.status === 201, `segurar assentos deu ${hold.status}`);
+  const order = await call("POST", "/api/booking/orders", {
+    token: customer,
+    body: { holdId: hold.body.holdId, tickets, paymentMethod: "PIX" },
+  });
+  expect(order.status === 201, `fechar o pedido deu ${order.status}: ${JSON.stringify(order.body)}`);
+  const orderId = order.body.orderId;
+
+  const payment = await waitFor("a cobrança do Pix", async () => {
+    const found = await call("GET", `/api/payments/orders/${orderId}`, { token: customer });
+    return found.status === 200 && found.body.status === "AWAITING_PAYMENT" ? found.body : null;
+  });
+  const paid = await call("POST", `/api/psp/charges/${payment.chargeId}/pay`);
+  expect(paid.status === 200, `pagar no app do banco deu ${paid.status}`);
+  await waitFor("o pedido ser confirmado", async () => {
+    const found = await call("GET", `/api/booking/orders/${orderId}`, { token: customer });
+    return found.body?.status === "CONFIRMED";
+  });
+
+  const mine = (await call("GET", "/api/booking/tickets", { token: customer })).body;
+  const bought = seats.map((seat) =>
+    mine.find(
+      (ticket) =>
+        ticket.orderId === orderId &&
+        ticket.sectorName === seat.sectorName &&
+        ticket.row === seat.row &&
+        ticket.number === seat.number,
+    ),
+  );
+  expect(bought.every(Boolean), `${tickets.length} ingresso(s) do pedido ${orderId}`);
+  return bought;
 }
 
 async function created(token, path, body) {
