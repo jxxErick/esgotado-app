@@ -115,6 +115,19 @@ public final class ModelFixtures {
         return order;
     }
 
+    /** The ticket of the order's seat at {@code index}, carrying the code the test signed for it. */
+    public static Ticket ticket(UUID ticketId, CustomerOrder order, int index, String code) {
+        return Ticket.issue(ticketId, order, order.getItems().get(index), code, NOW);
+    }
+
+    /** What the gate's conditional UPDATE leaves on a ticket. */
+    public static Ticket checkedIn(Ticket ticket, Instant at, String gate) {
+        ReflectionTestUtils.setField(ticket, "status", TicketStatus.USED);
+        ReflectionTestUtils.setField(ticket, "checkedInAt", at);
+        ReflectionTestUtils.setField(ticket, "checkedInGate", gate);
+        return ticket;
+    }
+
     public static Hold withId(Hold hold) {
         ReflectionTestUtils.setField(hold, "id", UUID.randomUUID());
         return hold;

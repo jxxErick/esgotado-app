@@ -23,6 +23,10 @@ public final class Logins {
         return user(userId, "organizer");
     }
 
+    public static RequestPostProcessor gate() {
+        return user(UUID.randomUUID(), "gate");
+    }
+
     private static RequestPostProcessor user(UUID userId, String role) {
         return jwt().jwt(token -> token.subject(userId.toString()))
                 .authorities(new SimpleGrantedAuthority("ROLE_" + role));

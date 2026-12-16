@@ -10,4 +10,7 @@ public interface EventSaleRepository extends JpaRepository<EventSale, UUID> {
 
     /** The events whose waiting room still lets people in: the sale ends when the show starts. */
     List<EventSale> findByWaitingRoomEnabledTrueAndStartsAtAfter(Instant now);
+
+    /** The shows a gate can work, soonest first. */
+    List<EventSale> findTop50ByStartsAtAfterOrderByStartsAtAsc(Instant since);
 }
