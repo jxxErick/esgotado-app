@@ -91,6 +91,12 @@ export const routes: Routes = [
     ],
   },
   {
+    path: 'portaria',
+    title: 'Portaria | Esgotado',
+    canActivate: [requireRole('gate')],
+    loadComponent: () => import('./features/gate/pages/gate-page').then((page) => page.GatePage),
+  },
+  {
     path: 'sem-acesso',
     title: 'Sem acesso | Esgotado',
     loadComponent: () =>

@@ -23,6 +23,9 @@ import { AuthService } from '../auth/auth.service';
         @if (auth.hasRole('organizer')) {
           <a routerLink="/organizador" routerLinkActive="active">Organizador</a>
         }
+        @if (auth.hasRole('gate')) {
+          <a routerLink="/portaria" routerLinkActive="active">Portaria</a>
+        }
       </nav>
       <div class="session">
         @if (auth.user(); as user) {
