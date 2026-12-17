@@ -26,16 +26,19 @@ public class AdmissionService {
 
     private final EventSaleRepository sales;
     private final WaitingRoomRepository waitingRoom;
+    private final BookingMetrics metrics;
     private final WaitingRoomProperties properties;
     private final Clock clock;
 
     public AdmissionService(
             EventSaleRepository sales,
             WaitingRoomRepository waitingRoom,
+            BookingMetrics metrics,
             WaitingRoomProperties properties,
             Clock clock) {
         this.sales = sales;
         this.waitingRoom = waitingRoom;
+        this.metrics = metrics;
         this.properties = properties;
         this.clock = clock;
     }
@@ -44,16 +47,19 @@ public class AdmissionService {
     public void admitDue() {
         Instant now = clock.instant();
         Instant passExpiresAt = now.plus(properties.passDuration());
+        long peopleWaiting = 0;
         for (EventSale sale : sales.findByWaitingRoomEnabledTrueAndStartsAtAfter(now)) {
             try {
                 List<UUID> admitted = waitingRoom.admitNextBatch(sale, now, passExpiresAt);
                 if (!admitted.isEmpty()) {
                     log.info("Admitted {} from the line of event {}", admitted.size(), sale.getId());
                 }
+                peopleWaiting += waitingRoom.lineLength(sale.getId());
             } catch (DataAccessException exception) {
                 // Without Redis the line just waits for the next round; the other events still go
                 log.warn("Could not let the next batch into event {}: {}", sale.getId(), exception.getMessage());
             }
         }
+        metrics.peopleWaiting(peopleWaiting);
     }
 }

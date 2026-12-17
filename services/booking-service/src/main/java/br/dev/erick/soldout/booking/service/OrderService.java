@@ -51,6 +51,7 @@ public class OrderService {
     private final EventSaleRepository sales;
     private final PricingService pricing;
     private final MessagePublisher messages;
+    private final BookingMetrics metrics;
     private final Clock clock;
 
     public OrderService(
@@ -60,6 +61,7 @@ public class OrderService {
             EventSaleRepository sales,
             PricingService pricing,
             MessagePublisher messages,
+            BookingMetrics metrics,
             Clock clock) {
         this.orders = orders;
         this.holds = holds;
@@ -67,6 +69,7 @@ public class OrderService {
         this.sales = sales;
         this.pricing = pricing;
         this.messages = messages;
+        this.metrics = metrics;
         this.clock = clock;
     }
 
@@ -95,6 +98,7 @@ public class OrderService {
         CustomerOrder order =
                 orders.save(CustomerOrder.place(hold, request.paymentMethod(), priced(hold, request.tickets()), now));
         messages.publish(OrderPlacedMessage.TOPIC, order.getId().toString(), OrderPlacedMessage.of(order));
+        metrics.orderMovedTo(order.getStatus());
         log.info(
                 "Order {} placed: {} seats, {}", order.getId(), order.getItems().size(), order.getPaymentMethod());
         return view(order);
@@ -141,6 +145,7 @@ public class OrderService {
                             OrderExpiredMessage.TOPIC,
                             order.getId().toString(),
                             new OrderExpiredMessage(order.getId()));
+                    metrics.orderMovedTo(order.getStatus());
                     log.info("Order {} expired without payment", order.getId());
                 });
     }

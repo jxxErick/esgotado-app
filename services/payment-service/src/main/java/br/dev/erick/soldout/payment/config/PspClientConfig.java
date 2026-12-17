@@ -7,8 +7,12 @@ import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig;
 import io.github.resilience4j.core.IntervalFunction;
 import io.github.resilience4j.retry.Retry;
 import io.github.resilience4j.retry.RetryConfig;
+import io.micrometer.core.instrument.Gauge;
+import io.micrometer.core.instrument.binder.MeterBinder;
 import io.micrometer.observation.ObservationRegistry;
 import java.net.http.HttpClient;
+import java.util.List;
+import java.util.Locale;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Bean;
@@ -61,6 +65,20 @@ public class PspClientConfig {
                 .getEventPublisher()
                 .onStateTransition(event -> log.warn("Bank circuit: {}", event.getStateTransition()));
         return circuitBreaker;
+    }
+
+    /** The circuit for the dashboard: each state's gauge is 1 while the circuit is in it (docs/02-design.md §12). */
+    @Bean
+    public MeterBinder pspCircuitBreakerMetrics(CircuitBreaker pspCircuitBreaker) {
+        return registry -> {
+            for (CircuitBreaker.State state :
+                    List.of(CircuitBreaker.State.CLOSED, CircuitBreaker.State.OPEN, CircuitBreaker.State.HALF_OPEN)) {
+                Gauge.builder("soldout.bank.circuit", pspCircuitBreaker, breaker -> breaker.getState() == state ? 1 : 0)
+                        .tag("state", state.name().toLowerCase(Locale.ROOT))
+                        .description("1 while the circuit to the bank is in this state")
+                        .register(registry);
+            }
+        };
     }
 
     @Bean

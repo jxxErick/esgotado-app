@@ -9,6 +9,7 @@ import br.dev.erick.soldout.booking.exception.BusinessRuleException;
 import br.dev.erick.soldout.booking.exception.ConflictException;
 import br.dev.erick.soldout.booking.exception.ForbiddenException;
 import br.dev.erick.soldout.booking.exception.NotFoundException;
+import br.dev.erick.soldout.booking.exception.SeatUnavailableException;
 import br.dev.erick.soldout.booking.model.EventSale;
 import br.dev.erick.soldout.booking.model.EventSeat;
 import br.dev.erick.soldout.booking.model.Hold;
@@ -46,6 +47,7 @@ public class HoldService {
     private final OrderService orderService;
     private final PricingService pricing;
     private final QueuePassService queuePasses;
+    private final BookingMetrics metrics;
     private final BookingProperties properties;
     private final Clock clock;
 
@@ -59,6 +61,7 @@ public class HoldService {
             OrderService orderService,
             PricingService pricing,
             QueuePassService queuePasses,
+            BookingMetrics metrics,
             BookingProperties properties,
             Clock clock) {
         this.holds = holds;
@@ -70,6 +73,7 @@ public class HoldService {
         this.orderService = orderService;
         this.pricing = pricing;
         this.queuePasses = queuePasses;
+        this.metrics = metrics;
         this.properties = properties;
         this.clock = clock;
     }
@@ -99,8 +103,14 @@ public class HoldService {
 
         Hold hold = holds.save(
                 Hold.start(sale.getId(), customerId, idempotencyKey, now, now.plus(properties.holdDuration())));
-        seatLock.hold(new SeatClaim(sale.getId(), hold.getId(), seatIds, hold.getExpiresAt()));
+        try {
+            seatLock.hold(new SeatClaim(sale.getId(), hold.getId(), seatIds, hold.getExpiresAt()));
+        } catch (SeatUnavailableException taken) {
+            metrics.holdRefused();
+            throw taken;
+        }
         seatStatus.publishAfterCommit(sale.getId(), seatIds, SeatStatus.HELD);
+        metrics.holdCreated();
         return view(hold);
     }
 

@@ -24,6 +24,7 @@ import br.dev.erick.soldout.booking.model.OrderStatus;
 import br.dev.erick.soldout.booking.repository.CustomerOrderRepository;
 import br.dev.erick.soldout.booking.repository.HoldRepository;
 import br.dev.erick.soldout.booking.repository.ProcessedMessageRepository;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.math.BigDecimal;
 import java.util.Optional;
 import java.util.UUID;
@@ -42,8 +43,9 @@ class PaymentResultServiceTest {
     private final TicketService tickets = mock(TicketService.class);
     private final ProcessedMessageRepository processedMessages = mock(ProcessedMessageRepository.class);
     private final MessagePublisher messages = mock(MessagePublisher.class);
-    private final PaymentResultService service =
-            new PaymentResultService(orders, holds, holdService, tickets, processedMessages, messages, CLOCK);
+    private final SimpleMeterRegistry registry = new SimpleMeterRegistry();
+    private final PaymentResultService service = new PaymentResultService(
+            orders, holds, holdService, tickets, processedMessages, messages, new BookingMetrics(registry), CLOCK);
 
     private final Hold hold = activeHold(CUSTOMER);
     private final CustomerOrder order = pendingOrder(hold);
@@ -64,6 +66,8 @@ class PaymentResultServiceTest {
         verify(holdService).convert(hold, NOW);
         verify(tickets).issue(order, NOW);
         verifyNoInteractions(messages);
+        assertThat(registry.counter("soldout.orders", "status", "confirmed").count())
+                .isEqualTo(1);
     }
 
     @Test

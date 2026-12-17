@@ -57,6 +57,7 @@ import br.dev.erick.soldout.booking.repository.HoldRepository;
 import br.dev.erick.soldout.booking.service.lock.SeatLockStrategy;
 import br.dev.erick.soldout.booking.service.pricing.HalfPriceRule;
 import br.dev.erick.soldout.booking.service.pricing.ServiceFeeRule;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.List;
@@ -92,8 +93,20 @@ class HoldServiceTest {
     private final PricingService pricing =
             new PricingService(List.of(new HalfPriceRule(), new ServiceFeeRule(properties)));
     private final QueuePassService queuePasses = new QueuePassService(WAITING_ROOM);
+    private final SimpleMeterRegistry registry = new SimpleMeterRegistry();
     private final HoldService service = new HoldService(
-            holds, sales, seats, seatLock, seatStatus, orders, orderService, pricing, queuePasses, properties, CLOCK);
+            holds,
+            sales,
+            seats,
+            seatLock,
+            seatStatus,
+            orders,
+            orderService,
+            pricing,
+            queuePasses,
+            new BookingMetrics(registry),
+            properties,
+            CLOCK);
 
     @BeforeEach
     void onSaleWithAllSeatsOfTheEvent() {
@@ -125,6 +138,8 @@ class HoldServiceTest {
         assertThat(hold.expiresAt()).isEqualTo(NOW.plus(HOLD_DURATION));
         assertThat(hold.seats()).extracting(HeldSeat::seatId).containsExactly(A1, B1);
         assertThat(hold.total()).isEqualByComparingTo("630.00");
+        assertThat(registry.counter("soldout.holds", "result", "created").count())
+                .isEqualTo(1);
     }
 
     @Test
@@ -230,6 +245,10 @@ class HoldServiceTest {
                 .isInstanceOf(SeatUnavailableException.class)
                 .hasMessage("Alguém acabou de segurar um dos assentos escolhidos. Escolha outros.");
         verifyNoInteractions(seatStatus);
+        assertThat(registry.counter("soldout.holds", "result", "refused").count())
+                .isEqualTo(1);
+        assertThat(registry.counter("soldout.holds", "result", "created").count())
+                .isZero();
     }
 
     @Test

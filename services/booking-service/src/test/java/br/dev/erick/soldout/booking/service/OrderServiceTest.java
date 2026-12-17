@@ -47,6 +47,7 @@ import br.dev.erick.soldout.booking.repository.EventSeatRepository;
 import br.dev.erick.soldout.booking.repository.HoldRepository;
 import br.dev.erick.soldout.booking.service.pricing.HalfPriceRule;
 import br.dev.erick.soldout.booking.service.pricing.ServiceFeeRule;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.List;
@@ -73,7 +74,9 @@ class OrderServiceTest {
             new BigDecimal("0.10"));
     private final PricingService pricing =
             new PricingService(List.of(new HalfPriceRule(), new ServiceFeeRule(properties)));
-    private final OrderService service = new OrderService(orders, holds, seats, sales, pricing, messages, CLOCK);
+    private final SimpleMeterRegistry registry = new SimpleMeterRegistry();
+    private final OrderService service =
+            new OrderService(orders, holds, seats, sales, pricing, messages, new BookingMetrics(registry), CLOCK);
 
     private final Hold hold = activeHold(CUSTOMER);
 
@@ -115,6 +118,9 @@ class OrderServiceTest {
                                 new BigDecimal("297.00"),
                                 PaymentMethod.PIX,
                                 hold.getExpiresAt()));
+        assertThat(registry.counter("soldout.orders", "status", "pending_payment")
+                        .count())
+                .isEqualTo(1);
     }
 
     @Test

@@ -37,6 +37,7 @@ public class PaymentResultService {
     private final TicketService tickets;
     private final ProcessedMessageRepository processedMessages;
     private final MessagePublisher messages;
+    private final BookingMetrics metrics;
     private final Clock clock;
 
     public PaymentResultService(
@@ -46,6 +47,7 @@ public class PaymentResultService {
             TicketService tickets,
             ProcessedMessageRepository processedMessages,
             MessagePublisher messages,
+            BookingMetrics metrics,
             Clock clock) {
         this.orders = orders;
         this.holds = holds;
@@ -53,6 +55,7 @@ public class PaymentResultService {
         this.tickets = tickets;
         this.processedMessages = processedMessages;
         this.messages = messages;
+        this.metrics = metrics;
         this.clock = clock;
     }
 
@@ -125,7 +128,12 @@ public class PaymentResultService {
             log.warn("{} for unknown order {}; ignoring it", type, orderId);
             return;
         }
-        change.accept(hold.get(), orders.findWithItemsById(orderId).orElseThrow());
+        CustomerOrder order = orders.findWithItemsById(orderId).orElseThrow();
+        OrderStatus before = order.getStatus();
+        change.accept(hold.get(), order);
+        if (order.getStatus() != before) {
+            metrics.orderMovedTo(order.getStatus());
+        }
     }
 
     /** A late or repeated result for an order that already moved on: only valid transitions apply (RF19). */

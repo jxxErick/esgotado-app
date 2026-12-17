@@ -37,17 +37,30 @@ public class CheckInService {
     private final TicketRepository tickets;
     private final EventSaleRepository sales;
     private final TicketVerifier verifier;
+    private final BookingMetrics metrics;
     private final Clock clock;
 
-    public CheckInService(TicketRepository tickets, EventSaleRepository sales, TicketVerifier verifier, Clock clock) {
+    public CheckInService(
+            TicketRepository tickets,
+            EventSaleRepository sales,
+            TicketVerifier verifier,
+            BookingMetrics metrics,
+            Clock clock) {
         this.tickets = tickets;
         this.sales = sales;
         this.verifier = verifier;
+        this.metrics = metrics;
         this.clock = clock;
     }
 
     @Transactional
     public CheckInResponse checkIn(CheckInRequest request) {
+        CheckInResponse answer = answer(request);
+        metrics.checkedIn(answer.result());
+        return answer;
+    }
+
+    private CheckInResponse answer(CheckInRequest request) {
         EventSale sale = sales.findById(request.eventId())
                 .orElseThrow(() -> new NotFoundException(EventSaleService.SALE_NOT_FOUND));
         Optional<TicketClaims> claims = verifier.verify(request.code().strip());

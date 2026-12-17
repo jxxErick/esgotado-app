@@ -112,6 +112,12 @@ public class WaitingRoomRepository {
                 : admitted.stream().map(UUID::fromString).toList();
     }
 
+    /** @return how many are in the event's line, not counting those let in */
+    public long lineLength(UUID eventId) {
+        Long length = redis.opsForZSet().zCard(queue(eventId));
+        return length == null ? 0 : length;
+    }
+
     private QueueSpot spot(UUID eventId, UUID customerId, Instant now, Instant keepUntil, boolean join) {
         List<Long> spot = redis.execute(
                 SPOT,

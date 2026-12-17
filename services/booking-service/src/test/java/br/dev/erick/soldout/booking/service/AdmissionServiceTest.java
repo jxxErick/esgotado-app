@@ -4,6 +4,7 @@ import static br.dev.erick.soldout.booking.model.ModelFixtures.CLOCK;
 import static br.dev.erick.soldout.booking.model.ModelFixtures.NOW;
 import static br.dev.erick.soldout.booking.model.ModelFixtures.WAITING_ROOM;
 import static br.dev.erick.soldout.booking.model.ModelFixtures.saleWithWaitingRoom;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
@@ -13,6 +14,7 @@ import static org.mockito.Mockito.when;
 import br.dev.erick.soldout.booking.model.EventSale;
 import br.dev.erick.soldout.booking.repository.EventSaleRepository;
 import br.dev.erick.soldout.booking.repository.WaitingRoomRepository;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -28,7 +30,9 @@ class AdmissionServiceTest {
 
     private final EventSaleRepository sales = mock(EventSaleRepository.class);
     private final WaitingRoomRepository waitingRoom = mock(WaitingRoomRepository.class);
-    private final AdmissionService admission = new AdmissionService(sales, waitingRoom, WAITING_ROOM, CLOCK);
+    private final SimpleMeterRegistry registry = new SimpleMeterRegistry();
+    private final AdmissionService admission =
+            new AdmissionService(sales, waitingRoom, new BookingMetrics(registry), WAITING_ROOM, CLOCK);
 
     private final EventSale first = saleWithWaitingRoom();
     private final EventSale second = saleWithWaitingRoom();
@@ -45,6 +49,16 @@ class AdmissionServiceTest {
 
         verify(waitingRoom).admitNextBatch(first, NOW, PASS_EXPIRES);
         verify(waitingRoom).admitNextBatch(second, NOW, PASS_EXPIRES);
+    }
+
+    @Test
+    void measuresTheLinesOfAllWaitingRooms() {
+        when(waitingRoom.lineLength(first.getId())).thenReturn(120L);
+        when(waitingRoom.lineLength(second.getId())).thenReturn(30L);
+
+        admission.admitDue();
+
+        assertThat(registry.get("soldout.waiting_room.size").gauge().value()).isEqualTo(150);
     }
 
     @Test

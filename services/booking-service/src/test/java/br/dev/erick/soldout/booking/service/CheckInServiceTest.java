@@ -31,6 +31,7 @@ import br.dev.erick.soldout.booking.model.TicketClaims;
 import br.dev.erick.soldout.booking.model.TicketType;
 import br.dev.erick.soldout.booking.repository.EventSaleRepository;
 import br.dev.erick.soldout.booking.repository.TicketRepository;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.security.GeneralSecurityException;
 import java.security.KeyPairGenerator;
 import java.time.Duration;
@@ -49,12 +50,13 @@ class CheckInServiceTest {
     private final TicketRepository tickets = mock(TicketRepository.class);
     private final EventSaleRepository sales = mock(EventSaleRepository.class);
     private final Ed25519TicketCodec codec;
+    private final SimpleMeterRegistry registry = new SimpleMeterRegistry();
     private final CheckInService service;
     private final CustomerOrder order = pendingOrder(activeHold(CUSTOMER));
 
     CheckInServiceTest() throws GeneralSecurityException {
         codec = codecWithNewKeys();
-        service = new CheckInService(tickets, sales, codec, CLOCK);
+        service = new CheckInService(tickets, sales, codec, new BookingMetrics(registry), CLOCK);
     }
 
     @BeforeEach
@@ -85,6 +87,8 @@ class CheckInServiceTest {
                         CheckInResponse::checkedInAt,
                         CheckInResponse::checkedInGate)
                 .containsExactly(ticketId, sale().getTitle(), "Pista", "A", 1, TicketType.FULL, NOW, GATE);
+        assertThat(registry.counter("soldout.checkins", "result", "valid").count())
+                .isEqualTo(1);
     }
 
     @Test
