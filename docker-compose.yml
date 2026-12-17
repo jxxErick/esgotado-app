@@ -10,6 +10,11 @@ x-jwt: &jwt
   JWT_ISSUER: http://localhost:${PORT:-8040}/auth/realms/soldout
   JWT_JWK_SET_URI: http://keycloak:8080/auth/realms/soldout/protocol/openid-connect/certs
 
+# COMPOSE_PROFILES=observability in the .env starts otel-lgtm and turns on the export from every service
+# (docs/02-design.md §12)
+x-observability: &observability
+  SPRING_PROFILES_ACTIVE: ${COMPOSE_PROFILES:-}
+
 x-booking: &booking
   <<: *java-app
   image: esgotado/booking-service
@@ -24,7 +29,7 @@ x-booking: &booking
     redis:
       condition: service_healthy
   environment:
-    <<: *jwt
+    <<: [*jwt, *observability]
     DB_URL: jdbc:postgresql://postgres:5432/booking_db
     DB_USER: booking
     DB_PASSWORD: ${BOOKING_DB_PASSWORD}
@@ -145,7 +150,7 @@ services:
       kafka:
         condition: service_healthy
     environment:
-      <<: *jwt
+      <<: [*jwt, *observability]
       DB_URL: jdbc:postgresql://postgres:5432/catalog_db
       DB_USER: catalog
       DB_PASSWORD: ${CATALOG_DB_PASSWORD}
@@ -155,9 +160,12 @@ services:
   # Two instances on purpose: every lock has to hold between processes (RNF05)
   booking-service-1:
     <<: *booking
+    # Names the instance in the traces and metrics
+    hostname: booking-service-1
 
   booking-service-2:
     <<: *booking
+    hostname: booking-service-2
 
   payment-service:
     <<: *java-app
@@ -170,7 +178,7 @@ services:
       kafka:
         condition: service_healthy
     environment:
-      <<: *jwt
+      <<: [*jwt, *observability]
       DB_URL: jdbc:postgresql://postgres:5432/payment_db
       DB_USER: payment
       DB_PASSWORD: ${PAYMENT_DB_PASSWORD}
@@ -186,6 +194,7 @@ services:
       context: .
       dockerfile: psp-simulator/Dockerfile
     environment:
+      <<: *observability
       PSP_API_KEY: ${PSP_API_KEY:?copy .env.example to .env}
       PSP_WEBHOOK_SECRET: ${PSP_WEBHOOK_SECRET:?copy .env.example to .env}
       # The webhooks go over the internal network; the gateway does not expose this route
@@ -213,7 +222,7 @@ services:
         condition: service_healthy
     environment:
       # The gateway checks every token first; each service checks it again (docs/02-design.md §9)
-      <<: *jwt
+      <<: [*jwt, *observability]
       CATALOG_URI: http://catalog-service:8081
       BOOKING_1_URI: http://booking-service-1:8082
       BOOKING_2_URI: http://booking-service-2:8082
@@ -237,6 +246,23 @@ services:
     ports:
       - "${BIND_ADDRESS:-127.0.0.1}:${PORT:-8040}:80"
 
+  # Grafana with Tempo, Prometheus and Loki in one container: the traces, metrics and logs of every service
+  # (docs/02-design.md §12). Anyone who reaches the port is an admin there, so it only listens on this PC.
+  otel-lgtm:
+    image: grafana/otel-lgtm:0.43.0
+    profiles: [observability]
+    restart: unless-stopped
+    environment:
+      GF_USERS_DEFAULT_THEME: light
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /otel-lgtm/esgotado-dashboards/esgotado.json
+    volumes:
+      - ./infra/grafana/dashboards.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/esgotado.yaml:ro
+      - ./infra/grafana/dashboards:/otel-lgtm/esgotado-dashboards:ro
+      - lgtmdata:/data
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3040}:3000"
+
 volumes:
   pgdata:
   kafkadata:
+  lgtmdata:

@@ -1,0 +1,11 @@
+# The Esgotado dashboard, next to the ones otel-lgtm brings (docs/02-design.md §12).
+# After changing the JSON: docker compose restart otel-lgtm (Docker Desktop does not tell Grafana the file changed).
+apiVersion: 1
+
+providers:
+  - name: Esgotado
+    type: file
+    allowUiUpdates: false
+    options:
+      path: /otel-lgtm/esgotado-dashboards
+      foldersFromFilesStructure: false
