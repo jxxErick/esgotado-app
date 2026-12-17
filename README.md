@@ -73,6 +73,7 @@ Quem já tinha um `.env` de antes do Marco 6 precisa copiar a linha `QUEUE_PASS_
 | Meus ingressos, cada um com o QR para a portaria | `/ingressos` | cliente |
 | Organizador: locais, eventos, preços, publicar e o painel de vendas ao vivo | `/organizador` | organizador |
 | Portaria: o evento e o nome do portão, a câmera (ou um leitor USB) e a resposta grande, VÁLIDO, JÁ USADO ou INVÁLIDO | `/portaria` | portaria |
+| Modo caos do banco: lentidão, falhas, webhook duplicado ou atrasado e recusa de cartão | `/admin/caos` | admin |
 
 Para comprar: entre como `cliente`, abra um evento, toque nos assentos livres e reserve; no pagamento escolha inteira ou meia e Pix, e na tela do pedido use **Pagar no app do banco (simulado)**, que abre o banco em outra aba. Pago o Pix, o pedido confirma sozinho e os ingressos aparecem em **Meus ingressos**. Em evento com o selo **Fila virtual**, o mapa pede para entrar na fila antes: a sala de espera mostra a posição andando e, na sua vez, devolve você ao mapa com o tempo do passe correndo. Para vender: entre como `organizador`, cadastre um local em **Meus locais**, crie o evento, salve os preços e publique; o painel do evento mostra cada reserva e cada venda na hora. Para conferir na entrada: entre como `portaria`, abra **Portaria**, escolha o evento e dê um nome ao portão (o aparelho lembra os dois), ligue a câmera e aponte para o QR de **Meus ingressos**.
 
@@ -175,6 +176,28 @@ node scripts/check-gateway.mjs
 ```
 
 Ele testa as barreiras do gateway, abre dois mapas ao vivo (um em cada instância) e vê os dois receberem a mesma reserva, solta 16 reservas ao mesmo tempo no mesmo assento (uma só ganha), estoura o limite de um usuário e derruba cada instância do booking por vez enquanto o site segue respondendo; essa parte para e sobe o `booking-service-1` e o `booking-service-2`.
+
+**Modo caos** (`/admin/caos` no site, `GET`/`PUT /api/psp/chaos`, só `admin`):
+
+O banco simulado pode responder devagar, falhar uma parte das chamadas ou todas (503), mandar cada webhook duas vezes, atrasar os webhooks e recusar uma parte dos cartões. O pagamento segura com timeout de 3 s, retry com pausas crescentes e circuit breaker, e a cobrança que não passou volta a ser tentada enquanto o pedido não vence; o webhook repetido vale uma vez só, e o pagamento que chega depois do prazo vira estorno. Para conferir na stack que está no ar:
+
+```bash
+node scripts/check-chaos.mjs
+```
+
+Ele confere que só o `admin` mexe no caos e compra com o banco mais lento que o timeout, com o banco fora do ar até o circuito abrir (e fechar de novo quando ele volta), com 30% das chamadas falhando, com webhooks em dobro e com todos os cartões recusados (os assentos voltam ao mapa). Com o booking subido com `HOLD_DURATION=2m`, também atrasa o webhook para além do prazo e vê o pedido vencer e o dinheiro voltar num estorno. No fim o banco volta ao normal, mesmo se algo falhar.
+
+**Traces, métricas e logs** (perfil `observability`):
+
+```bash
+COMPOSE_PROFILES=observability docker compose up -d --build
+```
+
+(ou descomente `COMPOSE_PROFILES=observability` no `.env`). Sobe o [`grafana/otel-lgtm`](https://github.com/grafana/docker-otel-lgtm), com Grafana, Tempo, Prometheus e Loki num container só, e liga nos cinco serviços o envio por OpenTelemetry. O Grafana abre em http://localhost:3040 (só neste PC, sem login) direto no painel **Esgotado**: fila virtual, reservas, pedidos por status, check-ins, o modo caos e o circuito do banco, tempo de resposta e erros de cada serviço, as compras recentes e os avisos dos logs.
+
+Um clique em "comprar" é um trace só, do gateway ao banco e de volta: o pedido grava a mensagem na outbox junto com o trace que a escreveu, e o relay manda pelo Kafka nesse mesmo trace; o pagamento chama o banco, o banco guarda o trace na cobrança e manda o webhook nele, até quando é o job do cartão que aprova, e a confirmação volta pelo Kafka até o booking emitir os ingressos e avisar o mapa ao vivo. As novas tentativas de cobrança entram no trace do pedido que as pediu. No Pix, pagar é outro clique, no "app do banco", e ele vira o próprio trace, do banco até os ingressos. Cada linha de log vai ao Loki com o trace e o span, e no console também aparece o `traceId`; nenhum log leva dado pessoal.
+
+![Uma compra no cartão num trace só, no Tempo: gateway, booking, Kafka, pagamento, banco, o webhook do job do cartão e a confirmação de volta ao booking](docs/img/trace-compra-cartao.png)
 
 ## Desenvolvimento
 

@@ -343,10 +343,13 @@ Estrutura: `src/app/core/` (auth, interceptors, layout e o que mais de uma tela 
 
 ## 12. Observabilidade
 
-- Micrometer Tracing + OpenTelemetry (OTLP) para o `grafana/otel-lgtm` (Grafana, Tempo, Prometheus e Loki num container só, perfil `observability` do compose).
-- Observação ligada no `KafkaTemplate` e nos listeners: o trace atravessa o Kafka.
-- Métricas de negócio: `soldout.holds` (criados, recusados), `soldout.orders` (por status), `soldout.waiting_room.size`, `soldout.checkins`.
-- Logs com `traceId`; nunca dado pessoal.
+- Micrometer Tracing com a ponte para o OpenTelemetry (`spring-boot-starter-opentelemetry`) e OTLP para o `grafana/otel-lgtm` (Grafana, Tempo, Prometheus e Loki num container só). Tudo vem junto no perfil `observability`: `COMPOSE_PROFILES=observability` sobe o container e, pelo `SPRING_PROFILES_ACTIVE` que o compose passa a cada serviço, liga o envio de traces, métricas e logs. Sem o perfil nada sai do serviço.
+- Amostragem de 100%: a demonstração segue um clique só. Ficam de fora as rodadas dos jobs, os filtros de segurança, os comandos do Redis (a fila chama o Redis a cada segundo), o actuator e os health checks que o gateway faz no booking.
+- **Um clique, um trace.** O gateway passa o trace ao serviço no cabeçalho `traceparent`. A outbox guarda o `traceparent` de quem escreveu a mensagem, e o relay, que roda num job, faz o envio dentro dele: a observação do `KafkaTemplate` põe o cabeçalho e a dos listeners continua o trace do outro lado. O pagamento guarda o trace no pagamento, para a nova tentativa do job de cobrança entrar nele; o banco guarda o trace na cobrança e na entrega do webhook, para o webhook ir no trace da compra mesmo quando é o job do cartão que aprova ou quando sai atrasado ou repetido.
+- Métricas de negócio no booking: `soldout.holds` (`result`: created, refused), `soldout.orders` (`status`: cada status a que o pedido chega), `soldout.waiting_room.size` (as duas instâncias medem a mesma fila; o painel usa o máximo) e `soldout.checkins` (`result`: valid, already_used, invalid). Os contadores nascem zerados, para o primeiro evento já aparecer no painel. No pagamento, `soldout.bank.circuit` (`state`); no banco, `soldout.bank.chaos`. E `http.server.requests` e `http.client.requests` com histograma, para os percentis.
+- O `service.instance.id` é o `hostname` do container: as duas instâncias do booking mandam séries separadas.
+- O painel **Esgotado** (`infra/grafana/dashboards/esgotado.json`) é provisionado e é a página inicial do Grafana, em `localhost:3040`, que escuta só neste PC porque o acesso anônimo do otel-lgtm é de admin. O tema é o claro.
+- Logs com `traceId` e `spanId` em cada linha do console (padrão do Spring Boot), e o appender do OpenTelemetry (`logback-spring.xml`) manda cada linha ao Loki com o trace. Nunca dado pessoal: os logs citam ids de pedido, evento e cobrança, nunca nome, e-mail ou cartão.
 
 ## 13. Infra
 

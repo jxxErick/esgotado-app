@@ -94,11 +94,11 @@
 ## Marco 8 — Caos e observabilidade
 *Pronto quando:* ligo o modo caos e as vendas continuam; um clique em "comprar" aparece como um trace só no Grafana.
 
-- [ ] **T8.1** Modo caos no simulador e tela de admin **(RF28)**
-- [ ] **T8.2** Testes de resiliência: banco fora do ar, webhook duplicado e webhook atrasado virando estorno **(RNF04)**
-- [ ] **T8.3** OpenTelemetry para o `otel-lgtm`, com o trace atravessando o Kafka **(RNF06)**
-- [ ] **T8.4** Métricas de negócio e painel provisionado no Grafana
-- [ ] **T8.5** Logs com `traceId`
+- [x] **T8.1** Modo caos no simulador e tela de admin **(RF28)**
+- [x] **T8.2** Testes de resiliência: banco fora do ar, webhook duplicado e webhook atrasado virando estorno **(RNF04)**
+- [x] **T8.3** OpenTelemetry para o `otel-lgtm`, com o trace atravessando o Kafka **(RNF06)**
+- [x] **T8.4** Métricas de negócio e painel provisionado no Grafana
+- [x] **T8.5** Logs com `traceId`
 
 ## Marco 9 — Prova de carga
 *Pronto quando:* o README mostra o k6 com 5 mil compradores para 500 assentos, nas duas travas, e a auditoria com zero duplicidade.
