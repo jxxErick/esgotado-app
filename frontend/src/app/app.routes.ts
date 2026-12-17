@@ -97,6 +97,12 @@ export const routes: Routes = [
     loadComponent: () => import('./features/gate/pages/gate-page').then((page) => page.GatePage),
   },
   {
+    path: 'admin/caos',
+    title: 'Modo caos | Esgotado',
+    canActivate: [requireRole('admin')],
+    loadComponent: () => import('./features/admin/pages/chaos-page').then((page) => page.ChaosPage),
+  },
+  {
     path: 'sem-acesso',
     title: 'Sem acesso | Esgotado',
     loadComponent: () =>
