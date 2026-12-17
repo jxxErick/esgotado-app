@@ -10,6 +10,7 @@ import br.dev.erick.soldout.payment.model.Payment;
 import br.dev.erick.soldout.payment.model.PaymentMethod;
 import br.dev.erick.soldout.payment.repository.PaymentRepository;
 import br.dev.erick.soldout.payment.service.method.PaymentMethodHandler;
+import io.micrometer.tracing.CurrentTraceContext;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -39,6 +40,7 @@ public class ChargeService {
     private final PspClient psp;
     private final RetryBackoff backoff;
     private final TransactionOperations transactions;
+    private final TraceHandoff traces;
     private final PaymentProperties properties;
     private final Clock clock;
 
@@ -48,6 +50,7 @@ public class ChargeService {
             PspClient psp,
             RetryBackoff backoff,
             TransactionOperations transactions,
+            TraceHandoff traces,
             PaymentProperties properties,
             Clock clock) {
         this.payments = payments;
@@ -55,6 +58,7 @@ public class ChargeService {
         this.psp = psp;
         this.backoff = backoff;
         this.transactions = transactions;
+        this.traces = traces;
         this.properties = properties;
         this.clock = clock;
     }
@@ -66,6 +70,14 @@ public class ChargeService {
         if (payment == null) {
             return;
         }
+        // A retry from the job joins the trace of the order that asked for the charge
+        try (CurrentTraceContext.Scope scope = traces.resume(payment.getTraceparent())) {
+            requestCharge(payment);
+        }
+    }
+
+    private void requestCharge(Payment payment) {
+        UUID paymentId = payment.getId();
         CreatedCharge charge;
         try {
             charge = handlers.get(payment.getMethod()).charge(payment);

@@ -103,6 +103,6 @@ class OutboxRelayServiceTest {
     }
 
     private static OutboxMessage message(String key) {
-        return new OutboxMessage("catalog.events", key, "EventPublished", "{}", NOW);
+        return new OutboxMessage("catalog.events", key, "EventPublished", "{}", null, NOW);
     }
 }

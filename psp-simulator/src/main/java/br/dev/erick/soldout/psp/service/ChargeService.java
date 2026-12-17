@@ -31,6 +31,7 @@ public class ChargeService {
     private final ChargeRepository charges;
     private final WebhookService webhooks;
     private final ChaosService chaos;
+    private final TraceHandoff traces;
     private final PspProperties properties;
     private final Clock clock;
 
@@ -38,11 +39,13 @@ public class ChargeService {
             ChargeRepository charges,
             WebhookService webhooks,
             ChaosService chaos,
+            TraceHandoff traces,
             PspProperties properties,
             Clock clock) {
         this.charges = charges;
         this.webhooks = webhooks;
         this.chaos = chaos;
+        this.traces = traces;
         this.properties = properties;
         this.clock = clock;
     }
@@ -93,7 +96,7 @@ public class ChargeService {
     private Charge newCharge(CreateChargeRequest request) {
         UUID chargeId = UUID.randomUUID();
         Instant now = clock.instant();
-        return switch (request.method()) {
+        Charge charge = switch (request.method()) {
             case PIX -> {
                 Instant expiresAt =
                         request.expiresAt() != null ? request.expiresAt() : now.plus(properties.pixExpiration());
@@ -102,6 +105,8 @@ public class ChargeService {
             }
             case CARD -> Charge.card(chargeId, request.reference(), request.amount(), now);
         };
+        charge.keepTrace(traces.current());
+        return charge;
     }
 
     private PixCopyPaste pixCode(UUID chargeId, CreateChargeRequest request) {

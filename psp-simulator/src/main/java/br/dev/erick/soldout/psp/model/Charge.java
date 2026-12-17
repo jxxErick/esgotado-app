@@ -26,6 +26,9 @@ public class Charge {
     private Instant endedAt;
     private ChargeRefund refund;
 
+    /** The trace that created the charge: the card job and the expiry answer later, and their webhooks join it. */
+    private String traceparent;
+
     private Charge(
             UUID id,
             String reference,
@@ -50,6 +53,10 @@ public class Charge {
 
     public static Charge card(UUID id, String reference, BigDecimal amount, Instant now) {
         return new Charge(id, reference, ChargeMethod.CARD, amount, null, now, null);
+    }
+
+    public void keepTrace(String traceparent) {
+        this.traceparent = traceparent;
     }
 
     /** The payer confirms the Pix in the bank's app. */
@@ -177,5 +184,9 @@ public class Charge {
 
     public synchronized ChargeRefund getRefund() {
         return refund;
+    }
+
+    public String getTraceparent() {
+        return traceparent;
     }
 }

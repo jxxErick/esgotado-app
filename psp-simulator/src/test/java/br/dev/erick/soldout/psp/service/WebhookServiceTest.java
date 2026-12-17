@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import br.dev.erick.soldout.psp.MutableClock;
 import br.dev.erick.soldout.psp.PspFixtures;
+import br.dev.erick.soldout.psp.TestTracing;
 import br.dev.erick.soldout.psp.client.WebhookClient;
 import br.dev.erick.soldout.psp.config.PspProperties;
 import br.dev.erick.soldout.psp.exception.WebhookDeliveryException;
@@ -16,6 +17,9 @@ import br.dev.erick.soldout.psp.model.PixCopyPaste;
 import br.dev.erick.soldout.psp.model.SignedWebhook;
 import br.dev.erick.soldout.psp.model.WebhookType;
 import br.dev.erick.soldout.psp.repository.WebhookDeliveryRepository;
+import io.micrometer.tracing.Span;
+import io.micrometer.tracing.TraceContext;
+import io.micrometer.tracing.Tracer;
 import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -40,10 +44,14 @@ class WebhookServiceTest {
     private final MutableClock clock = new MutableClock(NOW);
     private final WebhookDeliveryRepository deliveries = new WebhookDeliveryRepository();
     private final List<SignedWebhook> attempts = new ArrayList<>();
+    private final Tracer tracer = TestTracing.tracer();
+    private final List<String> sentInTraces = new ArrayList<>();
     private boolean merchantDown;
 
     private final WebhookClient client = webhook -> {
         attempts.add(webhook);
+        TraceContext trace = tracer.currentTraceContext().context();
+        sentInTraces.add(trace == null ? null : trace.traceId());
         if (merchantDown) {
             throw new WebhookDeliveryException("connection refused", null);
         }
@@ -59,6 +67,7 @@ class WebhookServiceTest {
                 client,
                 new WebhookSigner(properties),
                 chaos,
+                new TraceHandoff(tracer),
                 JsonMapper.builder().build(),
                 properties,
                 clock);
@@ -185,5 +194,33 @@ class WebhookServiceTest {
         assertThat(attempts.get(1).eventId()).isEqualTo(attempts.get(0).eventId());
         assertThat(attempts.get(1).body()).isEqualTo(attempts.get(0).body());
         assertThat(deliveries.count()).isZero();
+    }
+
+    @Test
+    void theWebhookGoesInTheTraceOfTheRequestThatCausedIt() {
+        WebhookService service = service(PspFixtures.properties());
+        Span payment = tracer.nextSpan().name("pay in the bank app").start();
+        try (Tracer.SpanInScope scope = tracer.withSpan(payment)) {
+            service.notify(CHARGE, WebhookType.PAID);
+        } finally {
+            payment.end();
+        }
+
+        service.deliverDue();
+
+        assertThat(sentInTraces).containsExactly(payment.context().traceId());
+    }
+
+    @Test
+    void aWebhookAJobRaisesGoesInTheTraceThatCreatedTheCharge() {
+        WebhookService service = service(PspFixtures.properties());
+        Charge card = Charge.card(UUID.randomUUID(), "order-2", new BigDecimal("120.00"), NOW);
+        card.keepTrace("00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01");
+
+        service.notify(card, WebhookType.PAID);
+        service.deliverDue();
+
+        assertThat(sentInTraces).containsExactly("0af7651916cd43dd8448eb211c80319c");
+        assertThat(tracer.currentTraceContext().context()).isNull();
     }
 }

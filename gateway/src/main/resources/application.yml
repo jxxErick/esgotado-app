@@ -64,3 +64,46 @@ management:
     health:
       probes:
         enabled: true
+  tracing:
+    sampling:
+      # Every request becomes a trace: the demo follows a single click (docs/02-design.md §12)
+      probability: 1.0
+  observations:
+    enable:
+      # Scheduled rounds, security filters and Redis commands would bury the requests: the waiting room
+      # jobs alone call Redis every second
+      "[tasks.scheduled.execution]": false
+      "[spring.security]": false
+      lettuce: false
+  otlp:
+    metrics:
+      export:
+        # Only with the observability profile, below
+        enabled: false
+        step: 10s
+        base-time-unit: seconds
+
+---
+# COMPOSE_PROFILES=observability: traces, metrics and logs go to Grafana's otel-lgtm (docs/02-design.md §12)
+spring:
+  config:
+    activate:
+      on-profile: observability
+management:
+  opentelemetry:
+    otlp:
+      endpoint: ${OTLP_ENDPOINT:http://otel-lgtm:4318}
+    resource-attributes:
+      # The two booking instances send the same series: the instance keeps them apart
+      "[service.instance.id]": ${HOSTNAME:${spring.application.name}}
+  otlp:
+    metrics:
+      export:
+        enabled: true
+        url: ${OTLP_ENDPOINT:http://otel-lgtm:4318}/v1/metrics
+  metrics:
+    distribution:
+      # Buckets for the latency percentiles on the dashboard
+      percentiles-histogram:
+        "[http.server.requests]": true
+        "[http.client.requests]": true

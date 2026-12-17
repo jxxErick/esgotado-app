@@ -27,8 +27,8 @@ class ChargeExpirationServiceTest {
     private final MutableClock clock = new MutableClock(NOW);
     private final ChargeRepository charges = new ChargeRepository();
     private final WebhookService webhooks = mock(WebhookService.class);
-    private final ChargeService chargeService =
-            new ChargeService(charges, webhooks, PspFixtures.calm(), PspFixtures.properties(), clock);
+    private final ChargeService chargeService = new ChargeService(
+            charges, webhooks, PspFixtures.calm(), PspFixtures.noTraces(), PspFixtures.properties(), clock);
     private final ChargeExpirationService expiration = new ChargeExpirationService(charges, webhooks, clock);
 
     @Test

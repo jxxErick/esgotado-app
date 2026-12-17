@@ -7,6 +7,8 @@ import static org.mockito.Mockito.verify;
 
 import br.dev.erick.soldout.catalog.model.OutboxMessage;
 import br.dev.erick.soldout.catalog.repository.OutboxMessageRepository;
+import io.micrometer.tracing.Span;
+import io.micrometer.tracing.Tracer;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -32,7 +34,8 @@ class OutboxMessagePublisherTest {
 
     @Test
     void savesTheMessageForTheRelayWithItsType() {
-        OutboxMessagePublisher publisher = new OutboxMessagePublisher(repository, jsonMapper, CLOCK);
+        OutboxMessagePublisher publisher =
+                new OutboxMessagePublisher(repository, jsonMapper, new TraceHandoff(Tracer.NOOP), CLOCK);
         UUID eventId = UUID.randomUUID();
 
         publisher.publish("catalog.events", eventId.toString(), new TicketSoldMessage(eventId, "Noite do Rock"));
@@ -44,8 +47,29 @@ class OutboxMessagePublisherTest {
         assertThat(message.getMessageType()).isEqualTo("TicketSold");
         assertThat(message.getCreatedAt()).isEqualTo(NOW);
         assertThat(message.isPublished()).isFalse();
+        assertThat(message.getTraceparent()).isNull();
         JsonNode payload = jsonMapper.readTree(message.getPayload());
         assertThat(payload.get("eventId").asString()).isEqualTo(eventId.toString());
         assertThat(payload.get("title").asString()).isEqualTo("Noite do Rock");
+    }
+
+    @Test
+    void keepsTheTraceThatWroteTheMessageSoItsDeliveryJoinsIt() {
+        Tracer tracer = TestTracing.tracer();
+        OutboxMessagePublisher publisher =
+                new OutboxMessagePublisher(repository, jsonMapper, new TraceHandoff(tracer), CLOCK);
+        UUID eventId = UUID.randomUUID();
+        Span request = tracer.nextSpan().name("publish event").start();
+
+        try (Tracer.SpanInScope scope = tracer.withSpan(request)) {
+            publisher.publish("catalog.events", eventId.toString(), new TicketSoldMessage(eventId, "Noite do Rock"));
+        } finally {
+            request.end();
+        }
+
+        verify(repository).save(saved.capture());
+        assertThat(saved.getValue().getTraceparent())
+                .isEqualTo("00-" + request.context().traceId() + "-"
+                        + request.context().spanId() + "-01");
     }
 }

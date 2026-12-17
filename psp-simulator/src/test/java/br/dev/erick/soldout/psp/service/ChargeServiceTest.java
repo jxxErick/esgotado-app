@@ -42,7 +42,13 @@ class ChargeServiceTest {
     private final ChargeService service = service(PspFixtures.calm());
 
     private ChargeService service(ChaosService chaos) {
-        return new ChargeService(charges, webhooks, chaos, PspFixtures.properties(), Clock.fixed(NOW, ZoneOffset.UTC));
+        return new ChargeService(
+                charges,
+                webhooks,
+                chaos,
+                PspFixtures.noTraces(),
+                PspFixtures.properties(),
+                Clock.fixed(NOW, ZoneOffset.UTC));
     }
 
     private static final ChaosSettings ALWAYS_FAILING = new ChaosSettings(Duration.ZERO, 1, false, Duration.ZERO, 0);

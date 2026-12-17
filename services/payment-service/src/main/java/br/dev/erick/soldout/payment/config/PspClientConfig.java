@@ -7,6 +7,7 @@ import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig;
 import io.github.resilience4j.core.IntervalFunction;
 import io.github.resilience4j.retry.Retry;
 import io.github.resilience4j.retry.RetryConfig;
+import io.micrometer.observation.ObservationRegistry;
 import java.net.http.HttpClient;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -24,7 +25,7 @@ public class PspClientConfig {
     private static final Logger log = LoggerFactory.getLogger(PspClientConfig.class);
 
     @Bean
-    public PspApiClient pspApiClient(PspProperties properties) {
+    public PspApiClient pspApiClient(PspProperties properties, ObservationRegistry observationRegistry) {
         HttpClient httpClient = HttpClient.newBuilder()
                 .connectTimeout(properties.connectTimeout())
                 .build();
@@ -34,6 +35,8 @@ public class PspClientConfig {
                 .baseUrl(properties.url().toString())
                 .requestFactory(requestFactory)
                 .defaultHeader("X-Api-Key", properties.apiKey())
+                // Each call is a span, and its traceparent goes to the bank (docs/02-design.md §12)
+                .observationRegistry(observationRegistry)
                 .build();
         return HttpServiceProxyFactory.builderFor(RestClientAdapter.create(restClient))
                 .build()

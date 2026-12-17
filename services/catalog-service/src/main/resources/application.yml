@@ -25,6 +25,11 @@ spring:
         default_batch_fetch_size: 50
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    # A message sent and read joins the trace that wrote it: the outbox keeps its traceparent (docs/02-design.md §12)
+    template:
+      observation-enabled: true
+    listener:
+      observation-enabled: true
     producer:
       acks: all
       properties:
@@ -65,3 +70,44 @@ management:
     health:
       probes:
         enabled: true
+  tracing:
+    sampling:
+      # Every request becomes a trace: the demo follows a single click (docs/02-design.md §12)
+      probability: 1.0
+  observations:
+    enable:
+      # Scheduled rounds and security filters would bury the requests
+      "[tasks.scheduled.execution]": false
+      "[spring.security]": false
+  otlp:
+    metrics:
+      export:
+        # Only with the observability profile, below
+        enabled: false
+        step: 10s
+        base-time-unit: seconds
+
+---
+# COMPOSE_PROFILES=observability: traces, metrics and logs go to Grafana's otel-lgtm (docs/02-design.md §12)
+spring:
+  config:
+    activate:
+      on-profile: observability
+management:
+  opentelemetry:
+    otlp:
+      endpoint: ${OTLP_ENDPOINT:http://otel-lgtm:4318}
+    resource-attributes:
+      # The two booking instances send the same series: the instance keeps them apart
+      "[service.instance.id]": ${HOSTNAME:${spring.application.name}}
+  otlp:
+    metrics:
+      export:
+        enabled: true
+        url: ${OTLP_ENDPOINT:http://otel-lgtm:4318}/v1/metrics
+  metrics:
+    distribution:
+      # Buckets for the latency percentiles on the dashboard
+      percentiles-histogram:
+        "[http.server.requests]": true
+        "[http.client.requests]": true

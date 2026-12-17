@@ -10,6 +10,7 @@ import br.dev.erick.soldout.psp.model.SignedWebhook;
 import br.dev.erick.soldout.psp.model.WebhookDelivery;
 import br.dev.erick.soldout.psp.model.WebhookType;
 import br.dev.erick.soldout.psp.repository.WebhookDeliveryRepository;
+import io.micrometer.tracing.CurrentTraceContext;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -34,6 +35,7 @@ public class WebhookService {
     private final WebhookClient client;
     private final WebhookSigner signer;
     private final ChaosService chaos;
+    private final TraceHandoff traces;
     private final JsonMapper jsonMapper;
     private final PspProperties properties;
     private final Clock clock;
@@ -43,6 +45,7 @@ public class WebhookService {
             WebhookClient client,
             WebhookSigner signer,
             ChaosService chaos,
+            TraceHandoff traces,
             JsonMapper jsonMapper,
             PspProperties properties,
             Clock clock) {
@@ -50,12 +53,16 @@ public class WebhookService {
         this.client = client;
         this.signer = signer;
         this.chaos = chaos;
+        this.traces = traces;
         this.jsonMapper = jsonMapper;
         this.properties = properties;
         this.clock = clock;
     }
 
-    /** The event keeps the time it happened, however late the webhook leaves. */
+    /**
+     * The event keeps the time it happened, however late the webhook leaves, and the trace that caused it: the request
+     * at hand, or the one that created the charge when a job answers (the card, the expiry).
+     */
     public void notify(Charge charge, WebhookType type) {
         Instant now = clock.instant();
         WebhookPayload payload = new WebhookPayload(
@@ -63,9 +70,11 @@ public class WebhookService {
         String body = jsonMapper.writeValueAsString(payload);
         ChaosSettings settings = chaos.current();
         Instant firstAttemptAt = now.plus(settings.webhookDelay());
-        deliveries.add(new WebhookDelivery(payload.eventId(), body, firstAttemptAt));
+        String request = traces.current();
+        String traceparent = request != null ? request : charge.getTraceparent();
+        deliveries.add(new WebhookDelivery(payload.eventId(), body, traceparent, firstAttemptAt));
         if (settings.duplicateWebhooks()) {
-            deliveries.add(new WebhookDelivery(payload.eventId(), body, firstAttemptAt));
+            deliveries.add(new WebhookDelivery(payload.eventId(), body, traceparent, firstAttemptAt));
         }
     }
 
@@ -78,7 +87,8 @@ public class WebhookService {
     private void deliver(WebhookDelivery delivery, Instant now) {
         long timestamp = now.getEpochSecond();
         String signature = signer.sign(timestamp, delivery.getBody());
-        try {
+        // The call to the merchant joins the trace of the event, and its traceparent goes along
+        try (CurrentTraceContext.Scope scope = traces.resume(delivery.getTraceparent())) {
             client.deliver(new SignedWebhook(delivery.getEventId(), timestamp, signature, delivery.getBody()));
             deliveries.remove(delivery);
         } catch (WebhookDeliveryException failure) {

@@ -40,6 +40,10 @@ public class Payment {
     private Instant nextAttemptAt;
 
     private Instant expiresAt;
+
+    /** The trace of the order that asked for the payment: a charge retried by the job joins it (docs/02-design.md §12). */
+    private String traceparent;
+
     private Instant createdAt;
     private Instant updatedAt;
     private Instant approvedAt;
@@ -80,6 +84,10 @@ public class Payment {
             Instant now,
             Instant firstAttemptAt) {
         return new Payment(orderId, customerId, amount, method, expiresAt, now, firstAttemptAt);
+    }
+
+    public void keepTrace(String traceparent) {
+        this.traceparent = traceparent;
     }
 
     /**
@@ -215,6 +223,10 @@ public class Payment {
 
     public Instant getExpiresAt() {
         return expiresAt;
+    }
+
+    public String getTraceparent() {
+        return traceparent;
     }
 
     public Instant getCreatedAt() {

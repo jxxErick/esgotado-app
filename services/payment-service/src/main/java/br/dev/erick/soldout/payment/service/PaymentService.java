@@ -32,6 +32,7 @@ public class PaymentService {
     private final ProcessedMessageRepository inbox;
     private final ChargeService charges;
     private final TransactionOperations transactions;
+    private final TraceHandoff traces;
     private final PaymentProperties properties;
     private final Clock clock;
 
@@ -40,12 +41,14 @@ public class PaymentService {
             ProcessedMessageRepository inbox,
             ChargeService charges,
             TransactionOperations transactions,
+            TraceHandoff traces,
             PaymentProperties properties,
             Clock clock) {
         this.payments = payments;
         this.inbox = inbox;
         this.charges = charges;
         this.transactions = transactions;
+        this.traces = traces;
         this.properties = properties;
         this.clock = clock;
     }
@@ -91,6 +94,7 @@ public class PaymentService {
                 order.expiresAt(),
                 now,
                 now.plus(properties.claimDuration()));
+        payment.keepTrace(traces.current());
         if (payment.isPastDueAt(now)) {
             // Read after the order's time ran out, as after this service was down: its OrderExpired comes next
             payment.expire(now);

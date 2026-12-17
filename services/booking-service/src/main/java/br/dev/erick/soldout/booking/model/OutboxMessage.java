@@ -24,16 +24,27 @@ public class OutboxMessage {
     private String messageKey;
     private String messageType;
     private String payload;
+
+    /** The W3C traceparent of the work that wrote the message: its delivery joins that trace (docs/02-design.md §12). */
+    private String traceparent;
+
     private Instant createdAt;
     private Instant publishedAt;
 
     protected OutboxMessage() {}
 
-    public OutboxMessage(String topic, String messageKey, String messageType, String payload, Instant createdAt) {
+    public OutboxMessage(
+            String topic,
+            String messageKey,
+            String messageType,
+            String payload,
+            String traceparent,
+            Instant createdAt) {
         this.topic = topic;
         this.messageKey = messageKey;
         this.messageType = messageType;
         this.payload = payload;
+        this.traceparent = traceparent;
         this.createdAt = createdAt;
     }
 
@@ -63,6 +74,10 @@ public class OutboxMessage {
 
     public String getPayload() {
         return payload;
+    }
+
+    public String getTraceparent() {
+        return traceparent;
     }
 
     public Instant getCreatedAt() {

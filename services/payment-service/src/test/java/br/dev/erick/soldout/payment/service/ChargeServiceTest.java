@@ -35,7 +35,9 @@ import br.dev.erick.soldout.payment.repository.PaymentRepository;
 import br.dev.erick.soldout.payment.service.method.CardPaymentHandler;
 import br.dev.erick.soldout.payment.service.method.PaymentMethodHandler;
 import br.dev.erick.soldout.payment.service.method.PixPaymentHandler;
+import io.micrometer.tracing.Tracer;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -48,6 +50,7 @@ class ChargeServiceTest {
     private final PaymentRepository payments = mock(PaymentRepository.class);
     private final PspClient psp = mock(PspClient.class);
     private final MutableClock clock = new MutableClock(NOW);
+    private final Tracer tracer = TestTracing.tracer();
     private final ChargeService service = service(List.of(new PixPaymentHandler(psp), new CardPaymentHandler(psp)));
 
     @Test
@@ -63,6 +66,22 @@ class ChargeServiceTest {
         assertThat(payment.getStatus()).isEqualTo(PaymentStatus.AWAITING_PAYMENT);
         assertThat(payment.getPixCopyPaste()).isEqualTo(PIX_CODE);
         assertThat(payment.getNextAttemptAt()).isNull();
+    }
+
+    @Test
+    void aRetryJoinsTheTraceOfTheOrderThatAskedForTheCharge() {
+        Payment payment = stored(pendingPayment(PaymentMethod.CARD));
+        payment.keepTrace("00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01");
+        List<String> askedIn = new ArrayList<>();
+        given(psp.createCharge(any())).willAnswer(call -> {
+            askedIn.add(tracer.currentTraceContext().context().traceId());
+            return new CreatedCharge(CHARGE_ID, null);
+        });
+
+        service.charge(payment.getId());
+
+        assertThat(askedIn).containsExactly("0af7651916cd43dd8448eb211c80319c");
+        assertThat(tracer.currentTraceContext().context()).isNull();
     }
 
     @Test
@@ -193,6 +212,7 @@ class ChargeServiceTest {
                 psp,
                 new RetryBackoff(paymentProperties()),
                 TransactionOperations.withoutTransaction(),
+                new TraceHandoff(tracer),
                 paymentProperties(),
                 clock);
     }

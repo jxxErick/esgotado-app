@@ -30,7 +30,7 @@ class CardProcessingServiceTest {
     private final WebhookService webhooks = mock(WebhookService.class);
     private final PspProperties properties = PspFixtures.properties();
     private final ChargeService chargeService =
-            new ChargeService(charges, webhooks, PspFixtures.calm(), properties, clock);
+            new ChargeService(charges, webhooks, PspFixtures.calm(), PspFixtures.noTraces(), properties, clock);
 
     /** Declines 30% of the cards, and this time the draw comes out as given. */
     private CardProcessingService processing(double draw) {

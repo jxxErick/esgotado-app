@@ -4,6 +4,8 @@ import br.dev.erick.soldout.psp.config.PspProperties;
 import br.dev.erick.soldout.psp.model.ChaosSettings;
 import br.dev.erick.soldout.psp.repository.ChaosSettingsRepository;
 import br.dev.erick.soldout.psp.service.ChaosService;
+import br.dev.erick.soldout.psp.service.TraceHandoff;
+import io.micrometer.tracing.Tracer;
 import java.net.URI;
 import java.time.Duration;
 import java.time.Instant;
@@ -41,6 +43,11 @@ public final class PspFixtures {
     }
 
     /** A bank that behaves. */
+    /** Outside any trace, as the tests that do not look at traces run. */
+    public static TraceHandoff noTraces() {
+        return new TraceHandoff(Tracer.NOOP);
+    }
+
     public static ChaosService calm() {
         return chaos(ChaosSettings.CALM, 0.5);
     }

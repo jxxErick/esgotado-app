@@ -11,12 +11,17 @@ public class WebhookDelivery {
 
     private final UUID eventId;
     private final String body;
+
+    /** The trace that caused the event: the call to the merchant joins it (docs/02-design.md §12). */
+    private final String traceparent;
+
     private int failedAttempts;
     private Instant nextAttemptAt;
 
-    public WebhookDelivery(UUID eventId, String body, Instant firstAttemptAt) {
+    public WebhookDelivery(UUID eventId, String body, String traceparent, Instant firstAttemptAt) {
         this.eventId = eventId;
         this.body = body;
+        this.traceparent = traceparent;
         this.nextAttemptAt = firstAttemptAt;
     }
 
@@ -35,6 +40,10 @@ public class WebhookDelivery {
 
     public String getBody() {
         return body;
+    }
+
+    public String getTraceparent() {
+        return traceparent;
     }
 
     public int getFailedAttempts() {

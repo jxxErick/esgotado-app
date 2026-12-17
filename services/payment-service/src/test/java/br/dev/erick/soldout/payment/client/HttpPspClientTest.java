@@ -16,6 +16,7 @@ import br.dev.erick.soldout.payment.model.RefundOrder;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
+import io.micrometer.observation.ObservationRegistry;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.net.InetSocketAddress;
@@ -72,7 +73,9 @@ class HttpPspClientTest {
                 Duration.ofMinutes(1));
         PspClientConfig config = new PspClientConfig();
         client = new HttpPspClient(
-                config.pspApiClient(properties), config.pspCircuitBreaker(properties), config.pspRetry(properties));
+                config.pspApiClient(properties, ObservationRegistry.NOOP),
+                config.pspCircuitBreaker(properties),
+                config.pspRetry(properties));
     }
 
     @AfterEach

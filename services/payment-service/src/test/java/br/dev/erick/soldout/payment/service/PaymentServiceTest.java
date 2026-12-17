@@ -32,6 +32,8 @@ import br.dev.erick.soldout.payment.model.PaymentMethod;
 import br.dev.erick.soldout.payment.model.PaymentStatus;
 import br.dev.erick.soldout.payment.repository.PaymentRepository;
 import br.dev.erick.soldout.payment.repository.ProcessedMessageRepository;
+import io.micrometer.tracing.Span;
+import io.micrometer.tracing.Tracer;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -48,8 +50,15 @@ class PaymentServiceTest {
     private final ProcessedMessageRepository inbox = mock(ProcessedMessageRepository.class);
     private final ChargeService charges = mock(ChargeService.class);
     private final MutableClock clock = new MutableClock(NOW);
+    private final Tracer tracer = TestTracing.tracer();
     private final PaymentService service = new PaymentService(
-            payments, inbox, charges, TransactionOperations.withoutTransaction(), paymentProperties(), clock);
+            payments,
+            inbox,
+            charges,
+            TransactionOperations.withoutTransaction(),
+            new TraceHandoff(tracer),
+            paymentProperties(),
+            clock);
 
     @Test
     void aPlacedOrderGetsAPendingPaymentAndThenItsCharge() {
@@ -68,6 +77,23 @@ class PaymentServiceTest {
         // The retry job keeps away while the first attempt runs
         assertThat(saved.getNextAttemptAt()).isEqualTo(NOW.plusSeconds(30));
         verify(charges).charge(saved.getId());
+    }
+
+    @Test
+    void thePaymentKeepsTheTraceOfTheOrderForTheRetries() {
+        given(inbox.markProcessed(MESSAGE_ID, "OrderPlaced", NOW)).willReturn(1);
+        given(payments.save(any())).willAnswer(invocation -> invocation.getArgument(0));
+        Span read = tracer.nextSpan().name("order.events process").start();
+
+        try (Tracer.SpanInScope scope = tracer.withSpan(read)) {
+            service.orderPlaced(MESSAGE_ID, PLACED);
+        } finally {
+            read.end();
+        }
+
+        assertThat(saved().getTraceparent())
+                .isEqualTo(
+                        "00-" + read.context().traceId() + "-" + read.context().spanId() + "-01");
     }
 
     @Test
