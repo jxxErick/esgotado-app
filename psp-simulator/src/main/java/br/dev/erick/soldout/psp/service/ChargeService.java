@@ -21,7 +21,7 @@ import org.springframework.stereotype.Service;
 
 /**
  * The bank's side of a charge (docs/02-design.md §8): the merchant creates, cancels and refunds it with the API key;
- * anyone with the id sees it and pays it in the "bank's app".
+ * anyone with the id sees it and pays it in the "bank's app". Only the merchant's calls suffer the chaos mode.
  */
 @Service
 public class ChargeService {
@@ -30,12 +30,19 @@ public class ChargeService {
 
     private final ChargeRepository charges;
     private final WebhookService webhooks;
+    private final ChaosService chaos;
     private final PspProperties properties;
     private final Clock clock;
 
-    public ChargeService(ChargeRepository charges, WebhookService webhooks, PspProperties properties, Clock clock) {
+    public ChargeService(
+            ChargeRepository charges,
+            WebhookService webhooks,
+            ChaosService chaos,
+            PspProperties properties,
+            Clock clock) {
         this.charges = charges;
         this.webhooks = webhooks;
+        this.chaos = chaos;
         this.properties = properties;
         this.clock = clock;
     }
@@ -44,6 +51,7 @@ public class ChargeService {
     public ChargeResponse create(String apiKey, String idempotencyKey, CreateChargeRequest request) {
         requireMerchant(apiKey);
         requireIdempotencyKey(idempotencyKey);
+        chaos.disturbMerchantCall();
         return view(charges.saveOnce(idempotencyKey, () -> newCharge(request)));
     }
 
@@ -62,6 +70,7 @@ public class ChargeService {
     /** Cancelling a closed charge changes nothing; a paid one answers charge-already-paid. */
     public ChargeResponse cancel(String apiKey, UUID chargeId) {
         requireMerchant(apiKey);
+        chaos.disturbMerchantCall();
         Charge charge = find(chargeId);
         if (charge.cancel(clock.instant())) {
             webhooks.notify(charge, WebhookType.CANCELLED);
@@ -73,6 +82,7 @@ public class ChargeService {
     public RefundResponse refund(String apiKey, UUID chargeId, String idempotencyKey) {
         requireMerchant(apiKey);
         requireIdempotencyKey(idempotencyKey);
+        chaos.disturbMerchantCall();
         Charge charge = find(chargeId);
         if (charge.refund(idempotencyKey, UUID.randomUUID(), clock.instant())) {
             webhooks.notify(charge, WebhookType.REFUNDED);

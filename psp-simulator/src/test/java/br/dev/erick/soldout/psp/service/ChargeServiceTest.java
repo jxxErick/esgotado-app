@@ -16,9 +16,11 @@ import br.dev.erick.soldout.psp.PspFixtures;
 import br.dev.erick.soldout.psp.dto.ChargeResponse;
 import br.dev.erick.soldout.psp.dto.CreateChargeRequest;
 import br.dev.erick.soldout.psp.dto.RefundResponse;
+import br.dev.erick.soldout.psp.exception.BankUnavailableException;
 import br.dev.erick.soldout.psp.exception.BusinessRuleException;
 import br.dev.erick.soldout.psp.exception.NotFoundException;
 import br.dev.erick.soldout.psp.exception.UnauthorizedException;
+import br.dev.erick.soldout.psp.model.ChaosSettings;
 import br.dev.erick.soldout.psp.model.ChargeMethod;
 import br.dev.erick.soldout.psp.model.ChargeStatus;
 import br.dev.erick.soldout.psp.model.WebhookType;
@@ -36,8 +38,14 @@ class ChargeServiceTest {
     private static final BigDecimal AMOUNT = new BigDecimal("396.00");
 
     private final WebhookService webhooks = mock(WebhookService.class);
-    private final ChargeService service = new ChargeService(
-            new ChargeRepository(), webhooks, PspFixtures.properties(), Clock.fixed(NOW, ZoneOffset.UTC));
+    private final ChargeRepository charges = new ChargeRepository();
+    private final ChargeService service = service(PspFixtures.calm());
+
+    private ChargeService service(ChaosService chaos) {
+        return new ChargeService(charges, webhooks, chaos, PspFixtures.properties(), Clock.fixed(NOW, ZoneOffset.UTC));
+    }
+
+    private static final ChaosSettings ALWAYS_FAILING = new ChaosSettings(Duration.ZERO, 1, false, Duration.ZERO, 0);
 
     private static CreateChargeRequest pix(Instant expiresAt) {
         return new CreateChargeRequest("order-1", AMOUNT, ChargeMethod.PIX, expiresAt);
@@ -143,5 +151,39 @@ class ChargeServiceTest {
 
         assertThatThrownBy(() -> service.pay(unknown)).isInstanceOf(NotFoundException.class);
         verifyNoInteractions(webhooks);
+    }
+
+    @Test
+    void anUnstableBankFailsTheMerchantCallsBeforeDoingAnything() {
+        ChargeService unstable = service(PspFixtures.chaos(ALWAYS_FAILING, 0.5));
+
+        assertThatThrownBy(() -> unstable.create(API_KEY, "key-1", pix(null)))
+                .isInstanceOf(BankUnavailableException.class);
+        assertThat(charges.findPending(ChargeMethod.PIX)).isEmpty();
+
+        ChargeResponse charge = service.create(API_KEY, "key-1", pix(null));
+        assertThatThrownBy(() -> unstable.cancel(API_KEY, charge.chargeId()))
+                .isInstanceOf(BankUnavailableException.class);
+        assertThatThrownBy(() -> unstable.refund(API_KEY, charge.chargeId(), "refund-1"))
+                .isInstanceOf(BankUnavailableException.class);
+        assertThat(service.get(charge.chargeId()).status()).isEqualTo(ChargeStatus.PENDING);
+        verifyNoInteractions(webhooks);
+    }
+
+    @Test
+    void theChaosLeavesTheBankAppAlone() {
+        ChargeResponse charge = service.create(API_KEY, "key-1", pix(null));
+        ChargeService unstable = service(PspFixtures.chaos(ALWAYS_FAILING, 0.5));
+
+        assertThat(unstable.get(charge.chargeId()).status()).isEqualTo(ChargeStatus.PENDING);
+        assertThat(unstable.pay(charge.chargeId()).status()).isEqualTo(ChargeStatus.PAID);
+    }
+
+    @Test
+    void aWrongApiKeyIsRefusedBeforeAnyChaos() {
+        ChargeService unstable = service(PspFixtures.chaos(ALWAYS_FAILING, 0.5));
+
+        assertThatThrownBy(() -> unstable.create("wrong-key", "key-1", pix(null)))
+                .isInstanceOf(UnauthorizedException.class);
     }
 }

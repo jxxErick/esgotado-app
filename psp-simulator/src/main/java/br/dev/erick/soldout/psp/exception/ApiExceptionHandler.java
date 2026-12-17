@@ -71,6 +71,11 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
         return problem(HttpStatus.FORBIDDEN, typeOf(exception), "Acesso negado", exception.getMessage());
     }
 
+    @ExceptionHandler(BankUnavailableException.class)
+    ProblemDetail bankUnavailable(BankUnavailableException exception) {
+        return problem(HttpStatus.SERVICE_UNAVAILABLE, typeOf(exception), "Banco indisponível", exception.getMessage());
+    }
+
     @ExceptionHandler(Exception.class)
     ProblemDetail unexpected(Exception exception) {
         log.error("Unexpected error", exception);

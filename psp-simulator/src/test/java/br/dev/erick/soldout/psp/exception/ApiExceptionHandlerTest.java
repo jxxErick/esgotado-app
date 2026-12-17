@@ -56,6 +56,14 @@ class ApiExceptionHandlerTest {
     }
 
     @Test
+    void answersAnUnstableBankWith503() throws Exception {
+        mockMvc.perform(get("/fail/bank-unavailable"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.type").value("urn:soldout:problem:bank-unavailable"))
+                .andExpect(jsonPath("$.title").value("Banco indisponível"));
+    }
+
+    @Test
     void listsTheInvalidFields() throws Exception {
         mockMvc.perform(post("/fail/validate")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -103,6 +111,11 @@ class ApiExceptionHandlerTest {
         @GetMapping("/forbidden")
         void forbidden() {
             throw new ForbiddenException("Chave de API inválida.");
+        }
+
+        @GetMapping("/bank-unavailable")
+        void bankUnavailable() {
+            throw new BankUnavailableException("O banco está instável. Tente de novo em instantes.");
         }
 
         @PostMapping("/validate")

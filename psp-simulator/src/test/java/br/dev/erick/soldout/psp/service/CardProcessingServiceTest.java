@@ -14,13 +14,13 @@ import br.dev.erick.soldout.psp.PspFixtures;
 import br.dev.erick.soldout.psp.config.PspProperties;
 import br.dev.erick.soldout.psp.dto.ChargeResponse;
 import br.dev.erick.soldout.psp.dto.CreateChargeRequest;
+import br.dev.erick.soldout.psp.model.ChaosSettings;
 import br.dev.erick.soldout.psp.model.ChargeMethod;
 import br.dev.erick.soldout.psp.model.ChargeStatus;
 import br.dev.erick.soldout.psp.model.WebhookType;
 import br.dev.erick.soldout.psp.repository.ChargeRepository;
 import java.math.BigDecimal;
 import java.time.Duration;
-import java.util.random.RandomGenerator;
 import org.junit.jupiter.api.Test;
 
 class CardProcessingServiceTest {
@@ -28,11 +28,14 @@ class CardProcessingServiceTest {
     private final MutableClock clock = new MutableClock(NOW);
     private final ChargeRepository charges = new ChargeRepository();
     private final WebhookService webhooks = mock(WebhookService.class);
-    private final PspProperties properties = PspFixtures.properties(0.3, 12);
-    private final ChargeService chargeService = new ChargeService(charges, webhooks, properties, clock);
+    private final PspProperties properties = PspFixtures.properties();
+    private final ChargeService chargeService =
+            new ChargeService(charges, webhooks, PspFixtures.calm(), properties, clock);
 
+    /** Declines 30% of the cards, and this time the draw comes out as given. */
     private CardProcessingService processing(double draw) {
-        return new CardProcessingService(charges, webhooks, fixed(draw), properties, clock);
+        ChaosService chaos = PspFixtures.chaos(ChaosSettings.declining(0.3), draw);
+        return new CardProcessingService(charges, webhooks, chaos, properties, clock);
     }
 
     private ChargeResponse cardCharge() {
@@ -73,19 +76,5 @@ class CardProcessingServiceTest {
 
         assertThat(chargeService.get(charge.chargeId()).status()).isEqualTo(ChargeStatus.DECLINED);
         verify(webhooks).notify(any(), eq(WebhookType.DECLINED));
-    }
-
-    private static RandomGenerator fixed(double draw) {
-        return new RandomGenerator() {
-            @Override
-            public long nextLong() {
-                return 0;
-            }
-
-            @Override
-            public double nextDouble() {
-                return draw;
-            }
-        };
     }
 }

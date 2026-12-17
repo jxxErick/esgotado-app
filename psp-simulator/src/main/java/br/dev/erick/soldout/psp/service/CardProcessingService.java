@@ -7,29 +7,28 @@ import br.dev.erick.soldout.psp.model.WebhookType;
 import br.dev.erick.soldout.psp.repository.ChargeRepository;
 import java.time.Clock;
 import java.time.Instant;
-import java.util.random.RandomGenerator;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
-/** The bank answers a card charge by itself after a short pause, declining the configured share of them (RF14). */
+/** The bank answers a card charge by itself after a short pause, declining the share set in chaos mode (RF14). */
 @Service
 public class CardProcessingService {
 
     private final ChargeRepository charges;
     private final WebhookService webhooks;
-    private final RandomGenerator random;
+    private final ChaosService chaos;
     private final PspProperties properties;
     private final Clock clock;
 
     public CardProcessingService(
             ChargeRepository charges,
             WebhookService webhooks,
-            RandomGenerator cardDecisionRandom,
+            ChaosService chaos,
             PspProperties properties,
             Clock clock) {
         this.charges = charges;
         this.webhooks = webhooks;
-        this.random = cardDecisionRandom;
+        this.chaos = chaos;
         this.properties = properties;
         this.clock = clock;
     }
@@ -44,7 +43,7 @@ public class CardProcessingService {
     }
 
     private void answer(Charge charge, Instant now) {
-        if (random.nextDouble() < properties.cardDeclineRate()) {
+        if (chaos.declinesCard()) {
             if (charge.decline(now)) {
                 webhooks.notify(charge, WebhookType.DECLINED);
             }

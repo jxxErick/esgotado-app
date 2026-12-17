@@ -19,7 +19,8 @@ import org.springframework.validation.annotation.Validated;
  * @param pixLocation where a dynamic Pix code points; the charge id goes at the end
  * @param pixExpiration how long a Pix charge stays open when the merchant does not say
  * @param cardProcessingDelay how long the bank takes to answer a card charge
- * @param cardDeclineRate share of card charges the bank declines, from 0 to 1 (RF14)
+ * @param cardDeclineRate share of card charges the bank declines when it starts, from 0 to 1 (RF14); the chaos mode
+ *     changes it while the bank runs
  * @param jobInterval pause between two rounds of the bank's jobs (expiring, answering cards, sending webhooks)
  * @param webhookUrl where the merchant receives the webhooks
  * @param webhookSecret the shared secret of the webhook signature

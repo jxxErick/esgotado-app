@@ -14,10 +14,10 @@ public class WebhookDelivery {
     private int failedAttempts;
     private Instant nextAttemptAt;
 
-    public WebhookDelivery(UUID eventId, String body, Instant now) {
+    public WebhookDelivery(UUID eventId, String body, Instant firstAttemptAt) {
         this.eventId = eventId;
         this.body = body;
-        this.nextAttemptAt = now;
+        this.nextAttemptAt = firstAttemptAt;
     }
 
     public boolean isDueAt(Instant now) {

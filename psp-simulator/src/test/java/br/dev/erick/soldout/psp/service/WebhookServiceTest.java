@@ -10,6 +10,7 @@ import br.dev.erick.soldout.psp.PspFixtures;
 import br.dev.erick.soldout.psp.client.WebhookClient;
 import br.dev.erick.soldout.psp.config.PspProperties;
 import br.dev.erick.soldout.psp.exception.WebhookDeliveryException;
+import br.dev.erick.soldout.psp.model.ChaosSettings;
 import br.dev.erick.soldout.psp.model.Charge;
 import br.dev.erick.soldout.psp.model.PixCopyPaste;
 import br.dev.erick.soldout.psp.model.SignedWebhook;
@@ -49,10 +50,15 @@ class WebhookServiceTest {
     };
 
     private WebhookService service(PspProperties properties) {
+        return service(properties, PspFixtures.calm());
+    }
+
+    private WebhookService service(PspProperties properties, ChaosService chaos) {
         return new WebhookService(
                 deliveries,
                 client,
                 new WebhookSigner(properties),
+                chaos,
                 JsonMapper.builder().build(),
                 properties,
                 clock);
@@ -142,5 +148,42 @@ class WebhookServiceTest {
         Mac mac = Mac.getInstance("HmacSHA256");
         mac.init(new SecretKeySpec(WEBHOOK_SECRET.getBytes(UTF_8), "HmacSHA256"));
         return HexFormat.of().formatHex(mac.doFinal(content.getBytes(UTF_8)));
+    }
+
+    @Test
+    void aDelayedWebhookWaitsBeforeItsFirstTryAndKeepsTheTimeOfTheEvent() {
+        ChaosSettings late = new ChaosSettings(Duration.ZERO, 0, false, Duration.ofSeconds(45), 0);
+        WebhookService service = service(PspFixtures.properties(), PspFixtures.chaos(late, 0.5));
+        service.notify(CHARGE, WebhookType.PAID);
+
+        clock.advance(Duration.ofSeconds(44));
+        service.deliverDue();
+        assertThat(attempts).isEmpty();
+
+        clock.advance(Duration.ofSeconds(1));
+        service.deliverDue();
+        assertThat(attempts).hasSize(1);
+        assertThat(attempts.getFirst().timestamp())
+                .isEqualTo(NOW.plusSeconds(45).getEpochSecond());
+        assertThat(JsonMapper.builder()
+                        .build()
+                        .readTree(attempts.getFirst().body())
+                        .get("occurredAt")
+                        .asString())
+                .isEqualTo(NOW.toString());
+    }
+
+    @Test
+    void aDuplicatedWebhookGoesTwiceWithTheSameEventAndBody() {
+        ChaosSettings twice = new ChaosSettings(Duration.ZERO, 0, true, Duration.ZERO, 0);
+        WebhookService service = service(PspFixtures.properties(), PspFixtures.chaos(twice, 0.5));
+
+        service.notify(CHARGE, WebhookType.PAID);
+        service.deliverDue();
+
+        assertThat(attempts).hasSize(2);
+        assertThat(attempts.get(1).eventId()).isEqualTo(attempts.get(0).eventId());
+        assertThat(attempts.get(1).body()).isEqualTo(attempts.get(0).body());
+        assertThat(deliveries.count()).isZero();
     }
 }

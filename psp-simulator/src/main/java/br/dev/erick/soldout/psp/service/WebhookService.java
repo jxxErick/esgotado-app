@@ -4,6 +4,7 @@ import br.dev.erick.soldout.psp.client.WebhookClient;
 import br.dev.erick.soldout.psp.config.PspProperties;
 import br.dev.erick.soldout.psp.dto.WebhookPayload;
 import br.dev.erick.soldout.psp.exception.WebhookDeliveryException;
+import br.dev.erick.soldout.psp.model.ChaosSettings;
 import br.dev.erick.soldout.psp.model.Charge;
 import br.dev.erick.soldout.psp.model.SignedWebhook;
 import br.dev.erick.soldout.psp.model.WebhookDelivery;
@@ -21,7 +22,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Tells the merchant what happened to a charge (RF19). A webhook that does not get through goes again after a pause
- * that doubles each time, with the same event id; every attempt is signed again, so its timestamp stays fresh.
+ * that doubles each time, with the same event id; every attempt is signed again, so its timestamp stays fresh. In
+ * chaos mode a webhook can wait before its first try, and go out twice.
  */
 @Service
 public class WebhookService {
@@ -31,6 +33,7 @@ public class WebhookService {
     private final WebhookDeliveryRepository deliveries;
     private final WebhookClient client;
     private final WebhookSigner signer;
+    private final ChaosService chaos;
     private final JsonMapper jsonMapper;
     private final PspProperties properties;
     private final Clock clock;
@@ -39,22 +42,31 @@ public class WebhookService {
             WebhookDeliveryRepository deliveries,
             WebhookClient client,
             WebhookSigner signer,
+            ChaosService chaos,
             JsonMapper jsonMapper,
             PspProperties properties,
             Clock clock) {
         this.deliveries = deliveries;
         this.client = client;
         this.signer = signer;
+        this.chaos = chaos;
         this.jsonMapper = jsonMapper;
         this.properties = properties;
         this.clock = clock;
     }
 
+    /** The event keeps the time it happened, however late the webhook leaves. */
     public void notify(Charge charge, WebhookType type) {
         Instant now = clock.instant();
         WebhookPayload payload = new WebhookPayload(
                 UUID.randomUUID(), type.code(), charge.getId(), charge.getReference(), charge.getAmount(), now);
-        deliveries.add(new WebhookDelivery(payload.eventId(), jsonMapper.writeValueAsString(payload), now));
+        String body = jsonMapper.writeValueAsString(payload);
+        ChaosSettings settings = chaos.current();
+        Instant firstAttemptAt = now.plus(settings.webhookDelay());
+        deliveries.add(new WebhookDelivery(payload.eventId(), body, firstAttemptAt));
+        if (settings.duplicateWebhooks()) {
+            deliveries.add(new WebhookDelivery(payload.eventId(), body, firstAttemptAt));
+        }
     }
 
     @Scheduled(fixedDelayString = "${soldout.psp.job-interval}")
