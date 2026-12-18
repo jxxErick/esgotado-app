@@ -10,7 +10,8 @@ import java.util.UUID;
  *
  * @param position place in line, from 1 (only while waiting)
  * @param estimatedWaitSeconds rough wait until this customer's batch goes in (only while waiting)
- * @param retryAfterSeconds when to ask again, just after the next batch (only while waiting)
+ * @param retryAfterSeconds when to ask again: after about half the wait, in whole batches, and never later than this
+ *     customer's own batch (only while waiting)
  * @param pass what POST /holds expects in X-Queue-Pass (only once let in)
  * @param passExpiresAt when the pass stops working (only once let in)
  */

@@ -81,9 +81,12 @@ public class WaitingRoomService {
         // The next batch goes once the admission lock runs out, at the job's next round
         Duration untilNextBatch = spot.untilNextBatch().plus(properties.admissionTick());
         long batchesAhead = (spot.position() - 1) / sale.getAdmissionBatchSize();
-        Duration estimatedWait = untilNextBatch.plus(
-                Duration.ofSeconds(sale.getAdmissionIntervalSeconds()).multipliedBy(batchesAhead));
-        Duration retryAfter = wholeSeconds(untilNextBatch);
+        Duration interval = Duration.ofSeconds(sale.getAdmissionIntervalSeconds());
+        Duration estimatedWait = untilNextBatch.plus(interval.multipliedBy(batchesAhead));
+        // Again after about half the wait, in whole batches: the screen never misses the customer's own batch, and the
+        // line does not ask all at once after every batch. At the sale opening, 5,000 screens asking after each batch
+        // made almost four times the requests of the sale without a line (docs/02-design.md §14)
+        Duration retryAfter = wholeSeconds(untilNextBatch.plus(interval.multipliedBy(batchesAhead / 2)));
         return WaitingRoomResponse.waiting(
                 sale.getId(),
                 spot.position(),

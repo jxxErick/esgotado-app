@@ -51,9 +51,26 @@ class WaitingRoomServiceTest {
 
         WaitingRoomResponse response = service.join(EVENT_ID, CUSTOMER);
 
-        // The next batch goes in 3.2 s plus up to a tick of the job; place 5 is two batches after that one
+        // The next batch goes in 3.2 s plus up to a tick of the job; place 5 is two batches after that one, so the
+        // screen asks again one batch later, halfway there
         assertThat(response)
-                .isEqualTo(WaitingRoomResponse.waiting(EVENT_ID, 5, Duration.ofSeconds(25), Duration.ofSeconds(5)));
+                .isEqualTo(WaitingRoomResponse.waiting(EVENT_ID, 5, Duration.ofSeconds(25), Duration.ofSeconds(15)));
+    }
+
+    @Test
+    void theScreenAsksLessOftenFarBackButNeverAfterItsOwnBatch() {
+        for (int position = 1; position <= 20; position++) {
+            when(waitingRoom.spotOf(EVENT_ID, CUSTOMER, NOW))
+                    .thenReturn(QueueSpot.inLine(position, Duration.ofMillis(3_200)));
+
+            WaitingRoomResponse response = service.status(EVENT_ID, CUSTOMER);
+
+            // Batches of 2 every 10 s, the next one in 4.2 s: places 1 to 4 ask right after it, 5 to 8 one batch
+            // later, and from place 13 on every half minute
+            long batchesAhead = (position - 1) / 2;
+            assertThat(response.retryAfterSeconds()).isEqualTo(Math.min(30, 5 + 10 * (batchesAhead / 2)));
+            assertThat(response.retryAfterSeconds()).isLessThanOrEqualTo(response.estimatedWaitSeconds());
+        }
     }
 
     @Test
