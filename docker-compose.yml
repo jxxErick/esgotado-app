@@ -272,6 +272,21 @@ services:
     ports:
       - "127.0.0.1:${GRAFANA_PORT:-3040}:3000"
 
+  # The load test's k6 (docs/02-design.md §14): scripts/load-test.mjs runs it with docker compose run, against the
+  # site's address inside the network, the way a browser reaches the API
+  k6:
+    image: grafana/k6:2.4.0
+    profiles: [loadtest]
+    environment:
+      BASE_URL: http://frontend
+      DEMO_PASSWORD: ${DEMO_PASSWORD:?copy .env.example to .env}
+      # 5,000 virtual users reach about 1.6 GB at the opening; near this, Go's garbage collector works harder instead of
+      # growing, and past the limit k6 stops instead of taking the memory of the rest of the stack
+      GOMEMLIMIT: 1600MiB
+    mem_limit: 2g
+    volumes:
+      - ./load-tests:/load-tests:ro
+
 volumes:
   pgdata:
   kafkadata:

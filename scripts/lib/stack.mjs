@@ -32,7 +32,7 @@ export async function login(username) {
 
 /**
  * Creates a venue with one sector, an event on it, prices it at 60 and publishes it; waits for booking to see it. The
- * event starts in 30 days, at 23:00 UTC, and has no waiting room, unless told otherwise.
+ * event starts in 30 days, at 23:00 UTC, has no waiting room and is named after the label, unless told otherwise.
  */
 export async function publishEvent(
   organizer,
@@ -42,18 +42,20 @@ export async function publishEvent(
     seatsPerRow = 5,
     waitingRoom = { enabled: false, batchSize: 50, intervalSeconds: 10 },
     startsAt = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 11) + "23:00:00Z",
+    tag = Date.now().toString(36),
+    venueName = `Sala Fumaça ${tag}`,
+    title = `Fumaça do ${label} ${tag}`,
   } = {},
 ) {
-  const tag = Date.now().toString(36);
   const venue = await created(organizer, "/api/catalog/venues", {
-    name: `Sala Fumaça ${tag}`,
+    name: venueName,
     city: "Natal",
     address: "Rua Chile, 3",
     sectors: [{ name: "Plateia", rowCount, seatsPerRow }],
   });
   const draft = await created(organizer, "/api/catalog/events", {
     venueId: venue.id,
-    title: `Fumaça do ${label} ${tag}`,
+    title,
     category: "SHOW",
     startsAt,
     maxSeatsPerOrder: 4,
