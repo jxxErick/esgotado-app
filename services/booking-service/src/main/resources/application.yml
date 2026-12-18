@@ -74,6 +74,12 @@ soldout:
     stream-heartbeat: 15s
     # Added to each ticket on top of its price (RF12)
     service-fee-rate: 0.10
+  # API requests running at once in each instance; the others wait at the door (docs/02-design.md §14)
+  request-limit:
+    max-concurrent: ${MAX_CONCURRENT_REQUESTS:32}
+    # Each one waiting holds about 65 KB of the 384 MB heap: with 1,000 in line, the next one gets a 503 at once
+    max-waiting: ${MAX_WAITING_REQUESTS:1000}
+    max-wait: 30s
   waiting-room:
     # The HMAC key of the queue pass, the same on every instance (docs/02-design.md §9)
     pass-secret: ${QUEUE_PASS_SECRET:}
