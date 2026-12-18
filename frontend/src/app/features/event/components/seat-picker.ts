@@ -16,6 +16,8 @@ import { SEAT_VIEW_WORDS, SeatPick, SeatState, SeatView, SectorSeats } from '../
 const CELL = 28;
 const SEAT = 22;
 const ROW_LABEL = 30;
+/** With a mouse, a sector wider than its box shrinks down to this share of its size before the map scrolls. */
+const SMALLEST_SCALE = 0.8;
 
 interface SeatSpot {
   readonly seat: SeatState;
@@ -58,6 +60,7 @@ interface SectorLayout {
           <svg
             [attr.width]="layout.width"
             [attr.height]="layout.height"
+            [style.min-width.px]="layout.width * smallestScale"
             [attr.viewBox]="'0 0 ' + layout.width + ' ' + layout.height"
             role="group"
             [attr.aria-label]="'Assentos do setor ' + layout.sector.name"
@@ -141,6 +144,15 @@ interface SectorLayout {
       display: block;
     }
 
+    /* With a mouse, a sector a little wider than its box shrinks to fit, down to the min-width, instead of hiding its
+       last seats behind the scroll; with a finger, the seats keep their size and the map scrolls */
+    @media (pointer: fine) {
+      svg {
+        max-width: 100%;
+        height: auto;
+      }
+    }
+
     .row-label {
       fill: var(--color-muted);
       font-size: 12px;
@@ -159,6 +171,7 @@ export class SeatPicker {
   private readonly focusId = signal<string | null>(null);
 
   protected readonly seatSize = SEAT;
+  protected readonly smallestScale = SMALLEST_SCALE;
   protected readonly words = SEAT_VIEW_WORDS;
 
   protected readonly layouts = computed(() =>
