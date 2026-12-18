@@ -1,6 +1,10 @@
 server:
   port: 8082
   shutdown: graceful
+  tomcat:
+    # At the sale opening the gateway opens thousands of connections at once (docs/02-design.md §14). Past Tomcat's
+    # default queue of 100 they were dropped, and each one waited for the gateway to send it again (1, 3, 7, 15 s)
+    accept-count: 4096
 
 spring:
   application:
