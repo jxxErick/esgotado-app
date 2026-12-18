@@ -15,9 +15,9 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
- * A fast turnstile in front of the database (docs/02-design.md §5). Redis turns contenders away in microseconds,
- * without taking a database connection, and only who gets through reaches the same conditional UPDATE, which stays
- * the source of truth. So Redis can lose a lock, or be down, and a seat still never goes to two buyers.
+ * A fast turnstile in front of the seat rows (docs/02-design.md §5). Redis turns contenders away in microseconds,
+ * before they reach the rows, and only who gets through reaches the same conditional UPDATE, which stays the source of
+ * truth. So Redis can lose a lock, or be down, and a seat still never goes to two buyers.
  */
 public class RedisSeatLockStrategy implements SeatLockStrategy {
 

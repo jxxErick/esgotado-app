@@ -4,7 +4,7 @@
 
 > Venda de ingressos que aguenta a abertura das vendas: **fila virtual justa**, **mapa de assentos ao vivo** e **nenhum lugar vendido duas vezes**, nem com milhares de pessoas clicando no mesmo segundo.
 
-**Status:** Marco 7 (a portaria) pronto em 15/12/2026: a câmera do celular lê o QR do ingresso e a tela responde grande, VÁLIDO (com o assento e, na meia, o aviso para conferir o documento), JÁ USADO (quando e por qual portão entrou) ou INVÁLIDO; dois portões lendo o mesmo ingresso no mesmo instante dão um VÁLIDO e um JÁ USADO. Por baixo já funcionavam o catálogo (Marco 1), a reserva com mapa ao vivo (Marco 2), o pagamento com saga (Marco 3), o gateway com login e duas instâncias do booking (Marco 4), o site, da vitrine aos ingressos e ao painel do organizador (Marco 5), e a fila virtual (Marco 6). Os próximos marcos estão no [plano](docs/03-todo.md).
+**Status:** todos os marcos prontos. O último, a prova de carga (Marco 9, 18/12/2026), abriu as vendas para 5 mil compradores disputando 500 assentos, nas duas travas, com e sem fila virtual, e a auditoria não achou nenhum assento vendido duas vezes ([números](#prova-de-carga)). Antes vieram o catálogo (Marco 1), a reserva com mapa ao vivo (Marco 2), o pagamento com saga (Marco 3), o gateway com login e duas instâncias do booking (Marco 4), o site (Marco 5), a fila virtual (Marco 6), a portaria (Marco 7) e o modo caos com traces, métricas e logs (Marco 8). O que ficou para depois está no [backlog do plano](docs/03-todo.md#backlog-c).
 
 **Stack:** Java 21 (roda no JRE 25) · Spring Boot 4.2 · Spring Cloud Gateway 5 · Kafka 4 (KRaft) · PostgreSQL 17 · Redis 8 · Keycloak 26 · Angular 22 · Docker Compose (porta 8040).
 
@@ -198,6 +198,35 @@ COMPOSE_PROFILES=observability docker compose up -d --build
 Um clique em "comprar" é um trace só, do gateway ao banco e de volta: o pedido grava a mensagem na outbox junto com o trace que a escreveu, e o relay manda pelo Kafka nesse mesmo trace; o pagamento chama o banco, o banco guarda o trace na cobrança e manda o webhook nele, até quando é o job do cartão que aprova, e a confirmação volta pelo Kafka até o booking emitir os ingressos e avisar o mapa ao vivo. As novas tentativas de cobrança entram no trace do pedido que as pediu. No Pix, pagar é outro clique, no "app do banco", e ele vira o próprio trace, do banco até os ingressos. Cada linha de log vai ao Loki com o trace e o span, e no console também aparece o `traceId`; nenhum log leva dado pessoal.
 
 ![Uma compra no cartão num trace só, no Tempo: gateway, booking, Kafka, pagamento, banco, o webhook do job do cartão e a confirmação de volta ao booking](docs/img/trace-compra-cartao.png)
+
+## Prova de carga
+
+5 mil compradores disputam 500 assentos e clicam todos no mesmo segundo, nas duas travas, com e sem a fila virtual. O k6 roda dentro do Docker e passa pelo nginx, como o navegador. No fim, a auditoria (`load-tests/audit.sql`) procura assento em dobro no banco inteiro.
+
+```bash
+node scripts/load-test.mjs postgres          # trava no Postgres, sem fila
+node scripts/load-test.mjs redis --fila      # trava no Redis, com a fila virtual (100 compradores a cada 2 s)
+```
+
+Na primeira vez, o script cria as 5 mil contas no Keycloak. Cada rodada leva uns 7 minutos, devolve o booking à trava de antes e guarda o relatório em `load-tests/results/`.
+
+Resultado de 18/12/2026, com tudo num PC só (Ryzen 7 5700X, 16 GB): a stack inteira e o k6 com os 5 mil usuários virtuais dividiam 16 CPUs e 7,7 GB do Docker.
+
+| Cenário | Reserva: mediana / p95 | Assento já tomado (409) | "Muita gente" (503) | Respostas inesperadas | Assentos pagos | Assentos em dobro |
+|---|---|---|---|---|---|---|
+| Sem fila, trava no Postgres | 6,8 s / 14,4 s | 8.147 | 1.265 | 0 de 28.505 | 500 | 0 |
+| Sem fila, trava no Redis | 6,5 s / 13,3 s | 8.175 | 1.671 | 0 de 28.958 | 500 | 0 |
+| Com fila, trava no Postgres | 279 ms / 789 ms | 319 | 104 | 1 de 40.179 | 500 | 0 |
+| Com fila, trava no Redis | 215 ms / 1,84 s | 663 | 9 | 0 de 40.075 | 500 | 0 |
+
+- **Nenhum assento foi vendido duas vezes (RNF01).** Não aconteceu em nenhuma rodada, nas duas travas, nem nas que deram errado enquanto os problemas da prova eram achados. Em todas as rodadas acima, os 500 lugares foram vendidos e pagos.
+- **O p95 de 300 ms para reservar (RNF02) não foi atingido nesta máquina.** Sem fila, a reserva leva segundos: cada instância do booking atende 32 pedidos por vez e deixa até 1.000 esperando, e quem passa disso ouve "muita gente" e tenta de novo. Nenhum pedido falhou de vez, e quem conseguiu lugar teve os ingressos uns 20 s depois do clique (mediana). Com a fila, metade das reservas sai em menos de 0,3 s, e quem comprou teve os ingressos de 12 a 15 s depois do clique, fila incluída (mediana), mas o p95 ainda fica em 789 ms e 1,84 s. Os 5 mil entram na fila no mesmo segundo, e nos primeiros 20 s das vendas, enquanto os primeiros lotes reservam, o GC para cada booking por 1 a 4 s somados, em pausas de até 1,4 s. Foi aí que de 9 a 104 pedidos ouviram "muita gente". A única resposta inesperada foi um reset de conexão do nginx no segundo da abertura.
+- **As duas travas empatam aqui.** A do Redis recusa quem perdeu antes do `UPDATE`, mas nesta máquina o gargalo da abertura é a CPU e a memória do booking, e a diferença entre as travas fica dentro da variação de uma rodada para outra.
+- **O que a prova achou e mudou**, das portas locais do nginx ao heap do booking, está no [design (§14)](docs/02-design.md#14-prova-de-carga).
+
+![Mapa de assentos ao vivo numa abertura sem fila: os 500 lugares passam de livres a reservados em poucos segundos e ficam todos vendidos em meio minuto](docs/img/mapa-abertura.png)
+
+*Uma abertura sem fila no mapa ao vivo, em velocidade 2x: os lugares ficam reservados (amarelo) em poucos segundos e vendidos (cinza) conforme os pagamentos chegam. O Chrome que gravou dividia a máquina com a prova, por isso o mapa anda aos saltos.*
 
 ## Desenvolvimento
 

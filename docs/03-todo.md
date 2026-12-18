@@ -103,10 +103,10 @@
 ## Marco 9 — Prova de carga
 *Pronto quando:* o README mostra o k6 com 5 mil compradores para 500 assentos, nas duas travas, e a auditoria com zero duplicidade.
 
-- [ ] **T9.1** Auditoria: consulta que cruza assentos, holds e ingressos e acusa qualquer duplicidade **(RNF01)**
-- [ ] **T9.2** k6 "abertura de vendas": 5 mil usuários virtuais, 500 assentos, nas duas travas, com limites (thresholds) **(RNF02)**
-- [ ] **T9.3** k6 com a fila virtual ligada
-- [ ] **T9.4** README final: arquitetura, como rodar, números do k6, GIF do mapa enchendo e print do trace
+- [x] **T9.1** Auditoria: consulta que cruza assentos, holds e ingressos e acusa qualquer duplicidade **(RNF01)**
+- [x] **T9.2** k6 "abertura de vendas": 5 mil usuários virtuais, 500 assentos, nas duas travas, com limites (thresholds) **(RNF02)**
+- [x] **T9.3** k6 com a fila virtual ligada
+- [x] **T9.4** README final: arquitetura, como rodar, números do k6, GIF do mapa enchendo e print do trace
 
 ## Backlog (C)
 

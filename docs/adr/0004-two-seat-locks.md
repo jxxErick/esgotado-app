@@ -27,3 +27,7 @@ As duas herdam o mesmo `SeatLockStrategyContract` (500 threads no mesmo assento,
 
 - **Bom:** a garantia mora no banco; o Redis só alivia a pressão. O contrato comum é a prova de Liskov que dá para mostrar.
 - **Custo:** duas implementações para manter; a do Redis precisa limpar a trava ao soltar ou vencer.
+
+## Resultado na prova de carga (Marco 9)
+
+Com 5 mil compradores para 500 assentos ([design, §14](../02-design.md#14-prova-de-carga)), as duas travas venderam todos os lugares sem nenhuma duplicidade, com e sem fila. Nesta máquina elas empatam em tempo: o gargalo da abertura é a CPU e a memória do booking, e a diferença entre as duas fica dentro da variação de uma rodada para outra. A catraca do Redis também chega tarde no pedido: antes dela, o booking já travou o cliente, leu a venda e gravou a reserva no banco. Para ela aliviar o banco de verdade, teria de vir antes desse trabalho.
