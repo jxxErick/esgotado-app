@@ -17,6 +17,9 @@ x-observability: &observability
 
 x-booking: &booking
   <<: *java-app
+  # Booking and the gateway take the sale opening (docs/02-design.md §14): heap and native memory together need more
+  # than 512 MB there
+  mem_limit: 768m
   image: esgotado/booking-service
   build:
     context: .
@@ -111,6 +114,9 @@ services:
   keycloak:
     image: quay.io/keycloak/keycloak:26.8.2
     restart: unless-stopped
+    # In a container Keycloak sizes its heap by the memory it sees, the whole Docker VM here: 5,000 logins in a row grew
+    # it past 1.5 GB. 512 MB is its own default outside containers
+    mem_limit: 1g
     command: ["start-dev", "--import-realm"]
     depends_on:
       postgres:
@@ -120,6 +126,8 @@ services:
       KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak_db
       KC_DB_USERNAME: keycloak
       KC_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD}
+      # Its default is 100: a burst of logins took every connection the services had left in Postgres
+      KC_DB_POOL_MAX_SIZE: 20
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?copy .env.example to .env}
       KC_HTTP_RELATIVE_PATH: /auth
@@ -127,6 +135,7 @@ services:
       KC_HOSTNAME: http://localhost:${PORT:-8040}/auth
       KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
       KC_HEALTH_ENABLED: "true"
+      JAVA_OPTS_KC_HEAP: -Xms256m -Xmx512m
       # Read by infra/keycloak/realm-soldout.json on the first import
       SITE_URL: http://localhost:${PORT:-8040}
       DEMO_PASSWORD: ${DEMO_PASSWORD:?copy .env.example to .env}
@@ -204,6 +213,7 @@ services:
 
   gateway:
     <<: *java-app
+    mem_limit: 768m
     build:
       context: .
       dockerfile: gateway/Dockerfile

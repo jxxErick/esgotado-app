@@ -25,8 +25,12 @@ RUN apt-get update \
 USER app
 WORKDIR /app
 COPY --from=build /app.jar app.jar
+# Half the container's memory for the heap: classes, compiled code and native buffers live outside it, and at 70%
+# the gateway and booking passed their limit and swapped at the sale opening (docs/02-design.md §14). Two malloc
+# arenas and a trim every 5 s give freed native memory back instead of keeping it
 ENV TZ=America/Sao_Paulo \
-    JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=70 -Duser.timezone=America/Sao_Paulo"
+    MALLOC_ARENA_MAX=2 \
+    JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=50 -XX:TrimNativeHeapInterval=5000 -Duser.timezone=America/Sao_Paulo"
 EXPOSE 8082
 HEALTHCHECK --interval=10s --timeout=3s --start-period=60s --retries=6 \
   CMD curl -fsS http://localhost:8082/actuator/health/readiness | grep -q UP || exit 1
