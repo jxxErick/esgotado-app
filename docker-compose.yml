@@ -112,7 +112,7 @@ services:
       start_period: 15s
 
   keycloak:
-    image: quay.io/keycloak/keycloak:26.8.2
+    image: quay.io/keycloak/keycloak:26.8.3
     restart: unless-stopped
     # In a container Keycloak sizes its heap by the memory it sees, the whole Docker VM here: 5,000 logins in a row grew
     # it past 1.5 GB. 512 MB is its own default outside containers
