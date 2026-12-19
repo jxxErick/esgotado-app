@@ -1,5 +1,6 @@
 package br.dev.erick.soldout.booking.dto;
 
+import br.dev.erick.soldout.booking.model.Coupon;
 import br.dev.erick.soldout.booking.model.EventSeat;
 import br.dev.erick.soldout.booking.model.Hold;
 import br.dev.erick.soldout.booking.model.HoldStatus;
@@ -11,18 +12,28 @@ import java.util.List;
 import java.util.UUID;
 import java.util.function.Function;
 
-/** A hold and the seats it still keeps; after it ends the list is empty. */
+/** A hold and the seats it still keeps; after it ends the list is empty. {@code coupon} is null without one. */
 public record HoldResponse(
-        UUID holdId, UUID eventId, HoldStatus status, Instant expiresAt, List<HeldSeat> seats, BigDecimal total) {
+        UUID holdId,
+        UUID eventId,
+        HoldStatus status,
+        Instant expiresAt,
+        List<HeldSeat> seats,
+        BigDecimal total,
+        AppliedCoupon coupon) {
 
-    /** {@code options} prices each seat as every ticket type, so the checkout shows prices without computing any. */
-    public static HoldResponse of(Hold hold, List<EventSeat> seats, Function<EventSeat, List<TicketOption>> options) {
+    /**
+     * {@code options} prices each seat as every ticket type, with the coupon if there is one, so the checkout shows
+     * prices without computing any.
+     */
+    public static HoldResponse of(
+            Hold hold, List<EventSeat> seats, Function<EventSeat, List<TicketOption>> options, AppliedCoupon coupon) {
         List<HeldSeat> heldSeats = seats.stream()
                 .map(seat -> HeldSeat.of(seat, options.apply(seat)))
                 .toList();
         BigDecimal total = heldSeats.stream().map(HeldSeat::price).reduce(BigDecimal.ZERO, BigDecimal::add);
         return new HoldResponse(
-                hold.getId(), hold.getEventId(), hold.getStatus(), hold.getExpiresAt(), heldSeats, total);
+                hold.getId(), hold.getEventId(), hold.getStatus(), hold.getExpiresAt(), heldSeats, total, coupon);
     }
 
     public record HeldSeat(
@@ -40,6 +51,14 @@ public record HoldResponse(
                     seat.getNumber(),
                     seat.getPrice(),
                     options);
+        }
+    }
+
+    /** The coupon the options were priced with. */
+    public record AppliedCoupon(String code, int percentOff) {
+
+        public static AppliedCoupon of(Coupon coupon) {
+            return new AppliedCoupon(coupon.getCode(), coupon.getPercentOff());
         }
     }
 

@@ -35,6 +35,7 @@ import static org.mockito.Mockito.when;
 import br.dev.erick.soldout.booking.config.BookingProperties;
 import br.dev.erick.soldout.booking.dto.CreateHoldRequest;
 import br.dev.erick.soldout.booking.dto.HoldResponse;
+import br.dev.erick.soldout.booking.dto.HoldResponse.AppliedCoupon;
 import br.dev.erick.soldout.booking.dto.HoldResponse.HeldSeat;
 import br.dev.erick.soldout.booking.dto.HoldResponse.TicketOption;
 import br.dev.erick.soldout.booking.exception.ActiveHoldException;
@@ -44,17 +45,20 @@ import br.dev.erick.soldout.booking.exception.ForbiddenException;
 import br.dev.erick.soldout.booking.exception.NotFoundException;
 import br.dev.erick.soldout.booking.exception.QueuePassException;
 import br.dev.erick.soldout.booking.exception.SeatUnavailableException;
+import br.dev.erick.soldout.booking.model.Coupon;
 import br.dev.erick.soldout.booking.model.EventSale;
 import br.dev.erick.soldout.booking.model.Hold;
 import br.dev.erick.soldout.booking.model.HoldStatus;
 import br.dev.erick.soldout.booking.model.SeatClaim;
 import br.dev.erick.soldout.booking.model.SeatStatus;
 import br.dev.erick.soldout.booking.model.TicketType;
+import br.dev.erick.soldout.booking.repository.CouponRepository;
 import br.dev.erick.soldout.booking.repository.CustomerOrderRepository;
 import br.dev.erick.soldout.booking.repository.EventSaleRepository;
 import br.dev.erick.soldout.booking.repository.EventSeatRepository;
 import br.dev.erick.soldout.booking.repository.HoldRepository;
 import br.dev.erick.soldout.booking.service.lock.SeatLockStrategy;
+import br.dev.erick.soldout.booking.service.pricing.CouponRule;
 import br.dev.erick.soldout.booking.service.pricing.HalfPriceRule;
 import br.dev.erick.soldout.booking.service.pricing.ServiceFeeRule;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -74,6 +78,8 @@ class HoldServiceTest {
     private static final String KEY = "6a7c1e52-0f0e-4a8e-9a43-1d1e8a0b2c3d";
     /** An event without a waiting room needs no pass. */
     private static final String NO_PASS = null;
+    /** The checkout before the buyer types a coupon. */
+    private static final String NO_COUPON = null;
 
     private final HoldRepository holds = mock(HoldRepository.class);
     private final EventSaleRepository sales = mock(EventSaleRepository.class);
@@ -82,6 +88,7 @@ class HoldServiceTest {
     private final SeatStatusPublisher seatStatus = mock(SeatStatusPublisher.class);
     private final CustomerOrderRepository orders = mock(CustomerOrderRepository.class);
     private final OrderService orderService = mock(OrderService.class);
+    private final CouponRepository coupons = mock(CouponRepository.class);
     private final BookingProperties properties = new BookingProperties(
             BookingProperties.SeatLock.POSTGRES,
             HOLD_DURATION,
@@ -91,7 +98,7 @@ class HoldServiceTest {
             Duration.ofSeconds(15),
             new BigDecimal("0.10"));
     private final PricingService pricing =
-            new PricingService(List.of(new HalfPriceRule(), new ServiceFeeRule(properties)));
+            new PricingService(List.of(new HalfPriceRule(), new CouponRule(), new ServiceFeeRule(properties)));
     private final QueuePassService queuePasses = new QueuePassService(WAITING_ROOM);
     private final SimpleMeterRegistry registry = new SimpleMeterRegistry();
     private final HoldService service = new HoldService(
@@ -103,6 +110,7 @@ class HoldServiceTest {
             orders,
             orderService,
             pricing,
+            new CouponService(coupons, sales, CLOCK),
             queuePasses,
             new BookingMetrics(registry),
             properties,
@@ -370,7 +378,7 @@ class HoldServiceTest {
         when(holds.findById(hold.getId())).thenReturn(Optional.of(hold));
         when(holds.findLockedById(hold.getId())).thenReturn(Optional.of(hold));
 
-        assertThatThrownBy(() -> service.get(hold.getId(), OTHER_CUSTOMER))
+        assertThatThrownBy(() -> service.get(hold.getId(), OTHER_CUSTOMER, NO_COUPON))
                 .isInstanceOf(ForbiddenException.class)
                 .hasMessage("Essa reserva é de outra pessoa.");
         assertThatThrownBy(() -> service.release(hold.getId(), OTHER_CUSTOMER)).isInstanceOf(ForbiddenException.class);
@@ -381,7 +389,7 @@ class HoldServiceTest {
     void saysWhenTheHoldDoesNotExist() {
         UUID unknown = UUID.randomUUID();
 
-        assertThatThrownBy(() -> service.get(unknown, CUSTOMER))
+        assertThatThrownBy(() -> service.get(unknown, CUSTOMER, NO_COUPON))
                 .isInstanceOf(NotFoundException.class)
                 .hasMessage("Reserva não encontrada.");
     }
@@ -393,7 +401,7 @@ class HoldServiceTest {
         when(seats.findByHoldIdOrderByPosition(hold.getId()))
                 .thenReturn(List.of(heldBy(pistaSeat(A1, 1), hold.getId())));
 
-        HoldResponse view = service.get(hold.getId(), CUSTOMER);
+        HoldResponse view = service.get(hold.getId(), CUSTOMER, NO_COUPON);
 
         assertThat(view.seats().getFirst().options())
                 .containsExactly(
@@ -410,12 +418,57 @@ class HoldServiceTest {
     }
 
     @Test
+    void pricesTheOptionsWithTheCouponTheBuyerTypedWithoutTakingAUse() {
+        Hold hold = activeHold(CUSTOMER);
+        when(holds.findById(hold.getId())).thenReturn(Optional.of(hold));
+        when(seats.findByHoldIdOrderByPosition(hold.getId()))
+                .thenReturn(List.of(heldBy(pistaSeat(A1, 1), hold.getId())));
+        when(coupons.findByEventIdAndCode(EVENT_ID, "ESGOTADO10"))
+                .thenReturn(Optional.of(new Coupon(EVENT_ID, "ESGOTADO10", 10, 50, NOW)));
+
+        HoldResponse view = service.get(hold.getId(), CUSTOMER, " esgotado10");
+
+        assertThat(view.coupon()).isEqualTo(new AppliedCoupon("ESGOTADO10", 10));
+        assertThat(view.seats().getFirst().options())
+                .containsExactly(
+                        new TicketOption(
+                                TicketType.FULL,
+                                new BigDecimal("162.00"),
+                                new BigDecimal("16.20"),
+                                new BigDecimal("178.20")),
+                        new TicketOption(
+                                TicketType.HALF,
+                                new BigDecimal("81.00"),
+                                new BigDecimal("8.10"),
+                                new BigDecimal("89.10")));
+        // The seat's own price stays the sector's
+        assertThat(view.total()).isEqualByComparingTo("180.00");
+        verify(coupons, never()).save(any());
+    }
+
+    @Test
+    void saysWhenTheCouponIsNotOfThisEventOrHasNoUsesLeft() {
+        Hold hold = activeHold(CUSTOMER);
+        when(holds.findById(hold.getId())).thenReturn(Optional.of(hold));
+        Coupon usedUp = new Coupon(EVENT_ID, "ULTIMOS", 20, 2, NOW);
+        ReflectionTestUtils.setField(usedUp, "used", 2);
+        when(coupons.findByEventIdAndCode(EVENT_ID, "ULTIMOS")).thenReturn(Optional.of(usedUp));
+
+        assertThatThrownBy(() -> service.get(hold.getId(), CUSTOMER, "outroevento"))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessage("O cupom OUTROEVENTO não vale para este evento.");
+        assertThatThrownBy(() -> service.get(hold.getId(), CUSTOMER, "ultimos"))
+                .isInstanceOf(ConflictException.class)
+                .hasMessage("O cupom ULTIMOS já foi usado todas as vezes.");
+    }
+
+    @Test
     void anEndedHoldShowsNoSeats() {
         Hold hold = activeHold(CUSTOMER);
         hold.release(NOW);
         when(holds.findById(hold.getId())).thenReturn(Optional.of(hold));
 
-        HoldResponse view = service.get(hold.getId(), CUSTOMER);
+        HoldResponse view = service.get(hold.getId(), CUSTOMER, NO_COUPON);
 
         assertThat(view.status()).isEqualTo(HoldStatus.RELEASED);
         assertThat(view.seats()).isEmpty();

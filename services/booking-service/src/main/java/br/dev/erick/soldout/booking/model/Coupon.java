@@ -38,6 +38,11 @@ public class Coupon {
         return code.strip().toUpperCase(Locale.ROOT);
     }
 
+    /** Every use taken: the next order has to go without it. */
+    public boolean isUsedUp() {
+        return used >= maxUses;
+    }
+
     public UUID getId() {
         return id;
     }

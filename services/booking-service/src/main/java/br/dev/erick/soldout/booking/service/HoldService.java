@@ -3,6 +3,7 @@ package br.dev.erick.soldout.booking.service;
 import br.dev.erick.soldout.booking.config.BookingProperties;
 import br.dev.erick.soldout.booking.dto.CreateHoldRequest;
 import br.dev.erick.soldout.booking.dto.HoldResponse;
+import br.dev.erick.soldout.booking.dto.HoldResponse.AppliedCoupon;
 import br.dev.erick.soldout.booking.dto.HoldResponse.TicketOption;
 import br.dev.erick.soldout.booking.exception.ActiveHoldException;
 import br.dev.erick.soldout.booking.exception.BusinessRuleException;
@@ -10,6 +11,7 @@ import br.dev.erick.soldout.booking.exception.ConflictException;
 import br.dev.erick.soldout.booking.exception.ForbiddenException;
 import br.dev.erick.soldout.booking.exception.NotFoundException;
 import br.dev.erick.soldout.booking.exception.SeatUnavailableException;
+import br.dev.erick.soldout.booking.model.Coupon;
 import br.dev.erick.soldout.booking.model.EventSale;
 import br.dev.erick.soldout.booking.model.EventSeat;
 import br.dev.erick.soldout.booking.model.Hold;
@@ -46,6 +48,7 @@ public class HoldService {
     private final CustomerOrderRepository orders;
     private final OrderService orderService;
     private final PricingService pricing;
+    private final CouponService coupons;
     private final QueuePassService queuePasses;
     private final BookingMetrics metrics;
     private final BookingProperties properties;
@@ -60,6 +63,7 @@ public class HoldService {
             CustomerOrderRepository orders,
             OrderService orderService,
             PricingService pricing,
+            CouponService coupons,
             QueuePassService queuePasses,
             BookingMetrics metrics,
             BookingProperties properties,
@@ -72,6 +76,7 @@ public class HoldService {
         this.orders = orders;
         this.orderService = orderService;
         this.pricing = pricing;
+        this.coupons = coupons;
         this.queuePasses = queuePasses;
         this.metrics = metrics;
         this.properties = properties;
@@ -114,11 +119,16 @@ public class HoldService {
         return view(hold);
     }
 
+    /**
+     * The hold as the checkout shows it. A coupon prices it as the order would; asking takes none of its uses.
+     *
+     * @param couponCode the code the buyer typed; null or blank for none
+     */
     @Transactional(readOnly = true)
-    public HoldResponse get(UUID holdId, UUID customerId) {
+    public HoldResponse get(UUID holdId, UUID customerId, String couponCode) {
         Hold hold = holds.findById(holdId).orElseThrow(HoldService::holdNotFound);
         requireOwner(hold, customerId);
-        return view(hold);
+        return view(hold, coupons.usable(hold.getEventId(), couponCode));
     }
 
     /** The customer lets the seats go before ordering (RF10); once the order exists, the order decides. */
@@ -200,13 +210,23 @@ public class HoldService {
     }
 
     private HoldResponse view(Hold hold) {
-        return HoldResponse.of(hold, seats.findByHoldIdOrderByPosition(hold.getId()), this::ticketOptions);
+        return view(hold, Optional.empty());
+    }
+
+    private HoldResponse view(Hold hold, Optional<Coupon> coupon) {
+        int percentOff = coupon.map(Coupon::getPercentOff).orElse(0);
+        return HoldResponse.of(
+                hold,
+                seats.findByHoldIdOrderByPosition(hold.getId()),
+                seat -> ticketOptions(seat, percentOff),
+                coupon.map(AppliedCoupon::of).orElse(null));
     }
 
     /** Every ticket type priced by the order's own rules, so a new rule changes the checkout without touching it. */
-    private List<TicketOption> ticketOptions(EventSeat seat) {
+    private List<TicketOption> ticketOptions(EventSeat seat, int couponPercentOff) {
         return Arrays.stream(TicketType.values())
-                .map(type -> TicketOption.of(type, pricing.price(new PricingContext(seat.getPrice(), type))))
+                .map(type -> TicketOption.of(
+                        type, pricing.price(new PricingContext(seat.getPrice(), type, couponPercentOff))))
                 .toList();
     }
 

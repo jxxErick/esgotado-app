@@ -72,7 +72,8 @@ class HoldControllerTest {
                                     new BigDecimal("90.00"),
                                     new BigDecimal("9.00"),
                                     new BigDecimal("99.00"))))),
-            new BigDecimal("180.00"));
+            new BigDecimal("180.00"),
+            null);
 
     @Autowired
     private MockMvc mockMvc;
@@ -171,7 +172,7 @@ class HoldControllerTest {
 
     @Test
     void showsAndReleasesTheCustomersHold() throws Exception {
-        when(holdService.get(HOLD_ID, CUSTOMER)).thenReturn(HOLD);
+        when(holdService.get(HOLD_ID, CUSTOMER, null)).thenReturn(HOLD);
 
         mockMvc.perform(get("/holds/{holdId}", HOLD_ID).with(customer(CUSTOMER)))
                 .andExpect(status().isOk())
@@ -179,6 +180,27 @@ class HoldControllerTest {
         mockMvc.perform(delete("/holds/{holdId}", HOLD_ID).with(customer(CUSTOMER)))
                 .andExpect(status().isNoContent());
         verify(holdService).release(HOLD_ID, CUSTOMER);
+    }
+
+    @Test
+    void passesTheCouponTheBuyerTypedToThePrices() throws Exception {
+        when(holdService.get(HOLD_ID, CUSTOMER, "ESGOTADO10")).thenReturn(HOLD);
+
+        mockMvc.perform(get("/holds/{holdId}", HOLD_ID)
+                        .queryParam("coupon", "ESGOTADO10")
+                        .with(customer(CUSTOMER)))
+                .andExpect(status().isOk());
+        verify(holdService).get(HOLD_ID, CUSTOMER, "ESGOTADO10");
+    }
+
+    @Test
+    void refusesACouponLongerThanAnyCode() throws Exception {
+        mockMvc.perform(get("/holds/{holdId}", HOLD_ID)
+                        .queryParam("coupon", "X".repeat(41))
+                        .with(customer(CUSTOMER)))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.fields.coupon").exists());
+        verifyNoInteractions(holdService);
     }
 
     private static MockHttpServletRequestBuilder holdRequest() {

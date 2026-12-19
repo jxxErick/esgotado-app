@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -47,9 +48,13 @@ public class HoldController {
         return ResponseEntity.created(URI.create("/holds/" + hold.holdId())).body(hold);
     }
 
+    /** With ?coupon=, each seat comes priced with the coupon the buyer typed; asking takes none of its uses. */
     @GetMapping("/{holdId}")
-    public HoldResponse get(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID holdId) {
-        return holdService.get(holdId, userId(jwt));
+    public HoldResponse get(
+            @AuthenticationPrincipal Jwt jwt,
+            @PathVariable UUID holdId,
+            @RequestParam(required = false) @Size(max = 40) String coupon) {
+        return holdService.get(holdId, userId(jwt), coupon);
     }
 
     @DeleteMapping("/{holdId}")

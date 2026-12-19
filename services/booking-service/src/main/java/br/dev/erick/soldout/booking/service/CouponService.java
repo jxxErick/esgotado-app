@@ -13,6 +13,7 @@ import br.dev.erick.soldout.booking.repository.EventSaleRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -60,6 +61,27 @@ public class CouponService {
         return coupons.findByEventIdOrderByCreatedAtAsc(eventId).stream()
                 .map(CouponResponse::of)
                 .toList();
+    }
+
+    /**
+     * The coupon a buyer typed, while it still has uses; a blank code means no coupon. Reading it takes no use: only
+     * placing the order does.
+     */
+    public Optional<Coupon> usable(UUID eventId, String code) {
+        if (code == null || code.isBlank()) {
+            return Optional.empty();
+        }
+        String typed = Coupon.normalize(code);
+        Coupon coupon = coupons.findByEventIdAndCode(eventId, typed)
+                .orElseThrow(() -> new BusinessRuleException("O cupom " + typed + " não vale para este evento."));
+        if (coupon.isUsedUp()) {
+            throw usedUp(coupon);
+        }
+        return Optional.of(coupon);
+    }
+
+    private static ConflictException usedUp(Coupon coupon) {
+        return new ConflictException("O cupom " + coupon.getCode() + " já foi usado todas as vezes.");
     }
 
     private EventSale ownSale(UUID eventId, UUID organizerId) {

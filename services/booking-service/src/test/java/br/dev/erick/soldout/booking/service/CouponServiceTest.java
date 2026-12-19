@@ -96,6 +96,13 @@ class CouponServiceTest {
     }
 
     @Test
+    void aBlankCodeMeansNoCoupon() {
+        assertThat(service.usable(EVENT_ID, null)).isEmpty();
+        assertThat(service.usable(EVENT_ID, "  ")).isEmpty();
+        verifyNoInteractions(coupons);
+    }
+
+    @Test
     void listsTheCouponsWithTheUsesTaken() {
         when(sales.findById(EVENT_ID)).thenReturn(Optional.of(sale()));
         Coupon first = new Coupon(EVENT_ID, "PRIMEIRO", 10, 100, NOW);

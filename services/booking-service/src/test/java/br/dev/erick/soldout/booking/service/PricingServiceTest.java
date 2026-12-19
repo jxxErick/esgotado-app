@@ -6,6 +6,7 @@ import br.dev.erick.soldout.booking.config.BookingProperties;
 import br.dev.erick.soldout.booking.model.PriceBreakdown;
 import br.dev.erick.soldout.booking.model.PricingContext;
 import br.dev.erick.soldout.booking.model.TicketType;
+import br.dev.erick.soldout.booking.service.pricing.CouponRule;
 import br.dev.erick.soldout.booking.service.pricing.HalfPriceRule;
 import br.dev.erick.soldout.booking.service.pricing.ServiceFeeRule;
 import java.math.BigDecimal;
@@ -24,7 +25,7 @@ class PricingServiceTest {
             Duration.ofSeconds(15),
             new BigDecimal("0.10"));
     private final PricingService pricing =
-            new PricingService(List.of(new HalfPriceRule(), new ServiceFeeRule(properties)));
+            new PricingService(List.of(new HalfPriceRule(), new CouponRule(), new ServiceFeeRule(properties)));
 
     @Test
     void anInteiraPaysThePriceAndTheFee() {
@@ -48,6 +49,28 @@ class PricingServiceTest {
 
         // 22.775 rounds up to 22.78; 10% of it is 2.278, which rounds to 2.28
         assertThat(price).isEqualTo(new PriceBreakdown(new BigDecimal("22.78"), new BigDecimal("2.28")));
+    }
+
+    @Test
+    void aCouponTakesItsShareOffTheTicketAndTheFeeIsChargedOnWhatIsLeft() {
+        PriceBreakdown price = pricing.price(new PricingContext(new BigDecimal("180.00"), TicketType.FULL, 10));
+
+        assertThat(price).isEqualTo(new PriceBreakdown(new BigDecimal("162.00"), new BigDecimal("16.20")));
+    }
+
+    @Test
+    void aCouponOnAMeiaTakesItsShareOffTheHalf() {
+        PriceBreakdown price = pricing.price(new PricingContext(new BigDecimal("180.00"), TicketType.HALF, 15));
+
+        assertThat(price).isEqualTo(new PriceBreakdown(new BigDecimal("76.50"), new BigDecimal("7.65")));
+    }
+
+    @Test
+    void roundsTheCouponToTheCentToo() {
+        PriceBreakdown price = pricing.price(new PricingContext(new BigDecimal("45.55"), TicketType.HALF, 15));
+
+        // 22.78 less 15% is 19.363, which rounds to 19.36; 10% of it is 1.936, which rounds to 1.94
+        assertThat(price).isEqualTo(new PriceBreakdown(new BigDecimal("19.36"), new BigDecimal("1.94")));
     }
 
     @Test
