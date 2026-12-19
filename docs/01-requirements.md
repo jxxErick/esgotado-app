@@ -66,6 +66,7 @@
 |---|---|---|
 | RF27 | Painel de vendas do evento ao vivo: vendidos, reservados, livres e receita | S |
 | RF28 | Modo caos do banco simulado: latência, taxa de erro, webhook duplicado, webhook atrasado, taxa de recusa de cartão | S |
+| RF30 | Cupom de desconto do evento: o organizador cria (código, porcentagem e quantos usos), o cliente aplica no checkout e cada pedido gasta um uso, que volta se o pedido não for pago. Mais uma regra na cadeia de preço do RF12 | C |
 
 ### Login
 

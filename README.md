@@ -67,15 +67,15 @@ Quem já tinha um `.env` de antes do Marco 6 precisa copiar a linha `QUEUE_PASS_
 | Vitrine com busca por texto, categoria e cidade | `/` | qualquer um |
 | Evento com o mapa de assentos ao vivo: livre, reservado, vendido e o que é seu | `/eventos/:id` | qualquer um (reservar: cliente) |
 | Sala de espera do evento com fila: a posição andando em lotes, quantos estão na frente e o tempo estimado | `/eventos/:id/fila` | cliente |
-| Pagamento: inteira ou meia em cada assento, Pix ou cartão, com o tempo da reserva correndo | `/checkout/:holdId` | cliente |
+| Pagamento: inteira ou meia em cada assento, cupom de desconto, Pix ou cartão, com o tempo da reserva correndo | `/checkout/:holdId` | cliente |
 | Pedido: QR do Pix, copia e cola e o status mudando sozinho | `/pedidos/:id` | cliente |
 | "App do banco" simulado, que paga o Pix | `/banco/:chargeId` | quem tem o Pix |
 | Meus ingressos, cada um com o QR para a portaria | `/ingressos` | cliente |
-| Organizador: locais, eventos, preços, publicar e o painel de vendas ao vivo | `/organizador` | organizador |
+| Organizador: locais, eventos, preços, publicar, o painel de vendas ao vivo e os cupons de desconto | `/organizador` | organizador |
 | Portaria: o evento e o nome do portão, a câmera (ou um leitor USB) e a resposta grande, VÁLIDO, JÁ USADO ou INVÁLIDO | `/portaria` | portaria |
 | Modo caos do banco: lentidão, falhas, webhook duplicado ou atrasado e recusa de cartão | `/admin/caos` | admin |
 
-Para comprar: entre como `cliente`, abra um evento, toque nos assentos livres e reserve; no pagamento escolha inteira ou meia e Pix, e na tela do pedido use **Pagar no app do banco (simulado)**, que abre o banco em outra aba. Pago o Pix, o pedido confirma sozinho e os ingressos aparecem em **Meus ingressos**. Em evento com o selo **Fila virtual**, o mapa pede para entrar na fila antes: a sala de espera mostra a posição andando e, na sua vez, devolve você ao mapa com o tempo do passe correndo. Para vender: entre como `organizador`, cadastre um local em **Meus locais**, crie o evento, salve os preços e publique; o painel do evento mostra cada reserva e cada venda na hora. Para conferir na entrada: entre como `portaria`, abra **Portaria**, escolha o evento e dê um nome ao portão (o aparelho lembra os dois), ligue a câmera e aponte para o QR de **Meus ingressos**.
+Para comprar: entre como `cliente`, abra um evento, toque nos assentos livres e reserve; no pagamento escolha inteira ou meia e Pix (e aplique um cupom, se tiver um), e na tela do pedido use **Pagar no app do banco (simulado)**, que abre o banco em outra aba. Pago o Pix, o pedido confirma sozinho e os ingressos aparecem em **Meus ingressos**. Em evento com o selo **Fila virtual**, o mapa pede para entrar na fila antes: a sala de espera mostra a posição andando e, na sua vez, devolve você ao mapa com o tempo do passe correndo. Para vender: entre como `organizador`, cadastre um local em **Meus locais**, crie o evento, salve os preços e publique; o painel do evento mostra cada reserva e cada venda na hora, e logo abaixo dá para criar cupons de desconto. Para conferir na entrada: entre como `portaria`, abra **Portaria**, escolha o evento e dê um nome ao portão (o aparelho lembra os dois), ligue a câmera e aponte para o QR de **Meus ingressos**.
 
 A câmera só abre com o site em https ou em `localhost`. Para usar a do celular com a stack deste PC, ligue o celular no USB com a depuração ativada e rode `adb reverse tcp:8040 tcp:8040`: o celular abre http://localhost:8040/portaria como se fosse o PC, e o login funciona porque o endereço é o mesmo.
 
@@ -105,9 +105,10 @@ docker compose exec kafka /opt/kafka/bin/kafka-console-consumer.sh --bootstrap-s
 | Mapa de assentos do evento à venda, por setor, com quantos ainda sobram | `GET /events/{id}/seats` | qualquer um |
 | Mapa ao vivo: cada assento que muda chega por SSE (evento `seats-changed`) | `GET /events/{id}/seats/stream` | qualquer um |
 | Segurar assentos por 10 minutos, tudo ou nada; o mesmo `Idempotency-Key` devolve a mesma reserva; em evento com fila, só com o passe em `X-Queue-Pass` | `POST /holds` | cliente |
-| Ver a reserva, com o preço de cada assento como inteira e como meia | `GET /holds/{id}` | cliente |
+| Ver a reserva, com o preço de cada assento como inteira e como meia; com `?coupon=`, já com o desconto do cupom | `GET /holds/{id}` | cliente |
 | Soltar os assentos | `DELETE /holds/{id}` | cliente |
 | Painel de vendas: lugares vendidos, reservados e livres, e o que os pedidos pagos renderam, por setor | `GET /events/{id}/sales` | organizador do evento |
+| Cupons do evento: criar (código, de 1% a 90% e quantos usos) e ver quantos usos cada um já teve | `POST /events/{id}/coupons`, `GET /events/{id}/coupons` | organizador do evento |
 | Entrar na fila de um evento com fila virtual; entrar de novo mantém o lugar | `POST /waiting-room/{id}/join` | cliente |
 | Posição, tempo estimado e quando perguntar de novo, ou o passe assinado | `GET /waiting-room/{id}` | cliente |
 
@@ -131,11 +132,13 @@ curl -N http://localhost:8040/api/booking/events/<id-do-evento>/seats/stream
 
 | O quê | Rota | Quem |
 |---|---|---|
-| Fechar o pedido a partir da reserva: inteira ou meia em cada assento, mais 10% de taxa | `POST /api/booking/orders` | cliente |
+| Fechar o pedido a partir da reserva: inteira ou meia em cada assento, o cupom (se houver) e mais 10% de taxa | `POST /api/booking/orders` | cliente |
 | Meus pedidos, ou um deles com o status | `GET /api/booking/orders`, `GET /api/booking/orders/{id}` | cliente |
 | Status do pagamento e o Pix copia e cola (BR Code, com CRC) | `GET /api/payments/orders/{orderId}` | cliente |
 | Ver a cobrança e "pagar no app do banco" | `GET /api/psp/charges/{id}`, `POST /api/psp/charges/{id}/pay` | qualquer um |
 | Meus ingressos, cada um com o QR assinado em Ed25519 | `GET /api/booking/tickets` | cliente |
+
+O cupom tira a sua porcentagem do preço de cada ingresso, inteira ou meia, antes da taxa. Cada pedido gasta um uso, e dois pedidos disputando o último não levam os dois: um deles ouve que o cupom acabou. O pedido que vence ou tem o cartão recusado devolve o uso ([design §7.6](docs/02-design.md#76-preço-e-cupom)).
 
 O pagamento chama o banco fora de qualquer transação, com timeout, retry e circuit breaker; a cobrança que o banco não aceitou volta a ser tentada com pausas cada vez maiores, até 60 s, enquanto o pedido não vence. O webhook do banco chega assinado com HMAC e vale uma vez só. O pedido que vence devolve os assentos e cancela a cobrança; se o dinheiro chegar mesmo assim, ele volta sozinho num estorno. O banco aprova o cartão sozinho em um segundo; com `PSP_CARD_DECLINE_RATE` no `.env`, ele passa a recusar uma parte.
 

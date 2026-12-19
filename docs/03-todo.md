@@ -111,7 +111,7 @@
 ## Backlog (C)
 
 - Pista sem assento marcado (contador por setor)
-- Cupom de desconto (mais uma `PriceRule`)
+- [x] Cupom de desconto (mais uma `PriceRule`): o organizador cria, o checkout aplica e cada pedido gasta um uso, que volta se o pedido não for pago **(RF30)**; ver o [design §7.6](02-design.md#76-preço-e-cupom)
 - E-mail com o ingresso
 - Contratos de mensagem em JSON Schema conferidos nos testes de produtor e consumidor
 - Deploy em Kubernetes com HPA no booking

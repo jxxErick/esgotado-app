@@ -66,8 +66,9 @@ A estrutura de pastas de cada serviço está em [04-code-standards.md §1](04-co
 |---|---|
 | `event_sale` | `id` (= id do evento), `organizer_id`, `title`, `venue_name`, `city`, `starts_at`, `max_seats_per_order`, `waiting_room_enabled`, `admission_batch_size`, `admission_interval_seconds` — cópia local do que o catálogo publicou |
 | `event_seat` | `id`, `event_id`, `seat_id`, `sector_id`, `sector_name`, `row_label`, `number`, `price`, `position` (ordem no mapa, como o catálogo publicou), `status` (AVAILABLE, HELD, SOLD), `hold_id`, `version`, `updated_at`; único (`event_id`, `seat_id`) |
+| `coupon` | `id`, `event_id`, `code` (em maiúsculas), `percent_off` (1 a 90), `max_uses`, `used` (o banco não deixa passar de `max_uses`), `created_at`; único (`event_id`, `code`) |
 | `hold` | `id`, `event_id`, `customer_id`, `idempotency_key`, `status` (ACTIVE, CONVERTED, RELEASED, EXPIRED), `expires_at`, `created_at`, `ended_at`, `version`; único (`customer_id`, `idempotency_key`); índice único parcial (`event_id`, `customer_id`) onde `status = 'ACTIVE'` |
-| `customer_order` | `id`, `hold_id` (único), `event_id`, `customer_id`, `status`, `payment_method`, `total_amount`, `expires_at` (o mesmo do hold: é o prazo para pagar), `created_at`, `updated_at`, `confirmed_at`, `version` |
+| `customer_order` | `id`, `hold_id` (único), `event_id`, `customer_id`, `status`, `payment_method`, `total_amount`, `coupon_code` (o cupom de que o pedido gastou um uso; chave estrangeira (`event_id`, `coupon_code`) → `coupon`), `expires_at` (o mesmo do hold: é o prazo para pagar), `created_at`, `updated_at`, `confirmed_at`, `version` |
 | `order_item` | `id`, `order_id`, `position`, `seat_id`, `sector_name`, `row_label`, `number`, `ticket_type` (FULL, HALF), `unit_price`, `service_fee`; único (`order_id`, `position`) |
 | `ticket` | `id`, `order_id`, `event_id`, `customer_id`, `seat_id`, rótulos do assento, `ticket_type`, `code`, `status` (VALID, USED), `issued_at`, `checked_in_at`, `checked_in_gate`, `version`; único (`event_id`, `seat_id`): um assento nunca tem dois ingressos |
 | `signing_key` | `id`, `algorithm`, `public_key`, `private_key`, `created_at` — o par Ed25519 dos ingressos nasce no primeiro boot |
@@ -164,7 +165,7 @@ Se o número de linhas alteradas for menor que o de assentos pedidos, a transaç
 ### 7.1 Compra (caminho feliz)
 
 1. `POST /holds` → a trava segura os assentos (§5), grava o hold (10 min) e, depois do commit, publica `SeatsChanged` (HELD).
-2. `POST /orders` → aplica as regras de preço, grava o pedido `PENDING_PAYMENT` + outbox `OrderPlaced`.
+2. `POST /orders` → aplica as regras de preço (§7.6), gasta um uso do cupom, se houver, e grava o pedido `PENDING_PAYMENT` + outbox `OrderPlaced`.
 3. payment consome `OrderPlaced` → grava `payment` `PENDING` e faz o commit → **fora da transação** chama o simulador (`POST /charges`, com circuit breaker, retry e timeout; o Pix leva o prazo do pedido) → um segundo commit curto grava `AWAITING_PAYMENT` com o Pix copia e cola. Uma conexão do banco nunca fica presa esperando o banco.
 4. A tela consulta `GET /api/payments/orders/{id}` até o Pix aparecer; o cliente "paga no app do banco" (`POST /api/psp/charges/{id}/pay`).
 5. O simulador manda o webhook `charge.paid` (HMAC) → payment confere assinatura, idempotência e estado → `APPROVED` + outbox `PaymentApproved`.
@@ -174,8 +175,9 @@ Se o número de linhas alteradas for menor que o de assentos pedidos, a transaç
 
 | Situação | O que acontece |
 |---|---|
-| Pedido vence sem pagamento | O job de vencimento libera os assentos, marca hold `EXPIRED` e pedido `EXPIRED` + outbox `OrderExpired` → payment cancela a cobrança no banco. Se o cancelamento não chegar, o Pix vence sozinho no banco, porque nasceu com o prazo do pedido |
-| Cartão recusado | Webhook `charge.declined` → `PaymentDeclined` → pedido `CANCELLED`, hold `RELEASED`, assentos livres |
+| Pedido vence sem pagamento | O job de vencimento libera os assentos, devolve o uso do cupom, marca hold `EXPIRED` e pedido `EXPIRED` + outbox `OrderExpired` → payment cancela a cobrança no banco. Se o cancelamento não chegar, o Pix vence sozinho no banco, porque nasceu com o prazo do pedido |
+| Cartão recusado | Webhook `charge.declined` → `PaymentDeclined` → pedido `CANCELLED`, hold `RELEASED`, assentos livres e o uso do cupom de volta |
+| Dois pedidos disputam o último uso do cupom | O `UPDATE` condicional (§7.6) deixa um só levar; o outro ouve 409 e nada dele é gravado |
 | Pagou depois de vencer | **O dinheiro sempre ganha:** `charge.paid` aprova o pagamento mesmo `CANCELLED` ou `EXPIRED`. `PaymentApproved` encontra o pedido `EXPIRED` → pedido `REFUND_PENDING` + outbox `RefundRequested` → payment estorna no banco (estorno que falha volta a ser tentado até o banco aceitar) → webhook `charge.refunded` → `PaymentRefunded` → pedido `REFUNDED` |
 | Banco fora do ar | O pagamento fica `PENDING`; um job refaz a cobrança com backoff exponencial (até 60 s) enquanto o pedido não vence. O circuit breaker abre depois de 50% de falhas e evita martelar o banco |
 | Webhook duplicado | `webhook_receipt` já tem o id → 200 e nada muda |
@@ -223,6 +225,14 @@ Cada passo é um script Lua só, então nada fica pela metade entre as duas inst
 4. O passe é `base64url(evento:cliente:validade)` + `.` + `base64url(HMAC-SHA256)` (§9), e qualquer instância confere sem perguntar ao Redis. Em evento com fila, `POST /holds` exige o cabeçalho `X-Queue-Pass` com um passe válido daquele cliente para aquele evento; sem passe, vencido, de outra pessoa ou de outro evento, 403 `urn:soldout:problem:queue-pass` com o título "Fila virtual". O passe só abre a reserva: a reserva feita vale os seus 10 minutos mesmo que o passe vença no meio.
 5. O passe que vence sem uso sai de `admitted` (no próximo lote, ou quando o cliente pergunta), e entrar de novo põe o cliente no fim da fila.
 
+### 7.6 Preço e cupom
+
+O preço de cada ingresso passa por uma cadeia de `PriceRule`, na ordem do `@Order`: `HalfPriceRule` (a meia é metade da inteira), `CouponRule` (tira a porcentagem do cupom) e `ServiceFeeRule` (10% sobre o que sobrou). Cada regra recebe o preço que a anterior deixou, e o resultado é arredondado em centavos (HALF_UP). Uma regra nova é mais um `@Component` na cadeia, sem mexer nas outras. Exemplo: inteira de R$ 180 com cupom de 10% → R$ 162,00 + R$ 16,20 de taxa = R$ 178,20; a meia sai por R$ 81,00 + R$ 8,10.
+
+- **Cupom.** O organizador cria o cupom do evento à venda: código de 3 a 20 letras ou números (guardado em maiúsculas; o cliente digita como quiser), de 1% a 90% de desconto e de 1 a 10.000 usos. O `GET /holds/{id}?coupon=` devolve as opções de cada assento já com o desconto, sem gastar nada; código que o evento não tem dá 422, e cupom sem uso sobrando dá 409.
+- **Um uso por pedido.** O `POST /orders` com `couponCode` gasta um uso com `UPDATE coupon SET used = used + 1 WHERE id = ? AND used < max_uses`, a última coisa antes de gravar o pedido: a linha do cupom fica travada só até o commit, e quem disputa o último uso com outro pedido ouve 409 sem que nada seja gravado. O banco também confere `used <= max_uses`.
+- **O uso volta.** O pedido que vence sem pagamento ou tem o cartão recusado devolve o uso na mesma transação que solta os assentos. O pedido confirmado fica com ele.
+
 ## 8. API
 
 Pelo gateway, tudo fica em `/api/<serviço>/…`; dentro do serviço a rota não tem prefixo. Erros em Problem Details com `title` e `detail` em pt-BR.
@@ -248,9 +258,10 @@ Pelo gateway, tudo fica em `/api/<serviço>/…`; dentro do serviço a rota não
 | GET | `/events/{eventId}/seats` | público | Mapa com status |
 | GET | `/events/{eventId}/seats/stream` | público | SSE com `SeatsChanged` |
 | GET | `/events/{eventId}/sales` | organizer dono | Painel de vendas |
+| GET / POST | `/events/{eventId}/coupons` | organizer dono | Cupons do evento com os usos / cria um (§7.6) |
 | POST | `/holds` | customer | Segura assentos (`Idempotency-Key`; `X-Queue-Pass` se houver fila) |
-| GET / DELETE | `/holds/{id}` | dono | Consulta / solta |
-| POST | `/orders` | customer | Fecha o pedido a partir do hold |
+| GET / DELETE | `/holds/{id}` | dono | Consulta (com `?coupon=`, os preços com o cupom) / solta |
+| POST | `/orders` | customer | Fecha o pedido a partir do hold (com `couponCode`, gasta um uso do cupom) |
 | GET | `/orders`, `/orders/{id}` | dono | Meus pedidos / status |
 | GET | `/tickets` | customer | Meus ingressos com QR |
 | GET | `/check-ins/events` | gate | Eventos que a portaria pode conferir |
@@ -316,13 +327,13 @@ Pagamento e banco são **lista fechada** (só o que está na tabela passa); cat�
 | `/` | Vitrine com busca (texto, categoria, cidade e página ficam no endereço) | todos |
 | `/eventos/:id` | Evento + mapa de assentos ao vivo | todos (reservar: customer) |
 | `/eventos/:id/fila` | Sala de espera do evento com fila | customer |
-| `/checkout/:holdId` | Inteira/meia, forma de pagamento, contagem regressiva | customer |
+| `/checkout/:holdId` | Inteira/meia, cupom, forma de pagamento, contagem regressiva | customer |
 | `/pedidos` | Meus pedidos | customer |
 | `/pedidos/:id` | Pix (QR + copia e cola), status ao vivo, estorno | customer |
 | `/banco/:chargeId` | "App do banco" simulado, sem a barra da loja | aberto (quem tem o Pix) |
 | `/ingressos` | Meus ingressos com QR | customer |
 | `/portaria` | Evento e portão, leitura pela câmera ou por leitor USB, resposta grande | gate |
-| `/organizador`, `/organizador/locais`, `/organizador/eventos/novo`, `/organizador/eventos/:id` | Meus eventos, locais, novo evento, preços, publicar e painel de vendas | organizer |
+| `/organizador`, `/organizador/locais`, `/organizador/eventos/novo`, `/organizador/eventos/:id` | Meus eventos, locais, novo evento, preços, publicar, painel de vendas e cupons | organizer |
 | `/admin/caos` | Modo caos do banco (Marco 8) | admin |
 | `/sem-acesso` | Conta logada sem o papel da tela | todos |
 
@@ -336,10 +347,11 @@ Estrutura: `src/app/core/` (auth, interceptors, layout e o que mais de uma tela 
 - **Reserva.** A chave de idempotência muda quando a escolha muda; a mesma escolha mandada de novo (resposta perdida) devolve a mesma reserva. O visitante que tenta reservar vai ao login com os assentos guardados na aba (`sessionStorage`) e volta com eles escolhidos.
 - **Fila virtual.** Em evento com fila e sem passe, o mapa aparece ao vivo, mas escolher assento pede para entrar na fila. A sala de espera mostra a posição (numa região `role=status`, que o leitor de tela anuncia quando muda), quantos estão na frente, o tempo estimado e quanto a fila já andou, e pergunta de novo quando a resposta manda. Resposta perdida não tira ninguém do lugar: a tela tenta de novo em 5 s, e um 404 (fora da fila) a faz entrar de novo. Na vez do cliente, o passe vai para a aba (`sessionStorage`, até vencer) e a tela volta ao mapa com o tempo do passe correndo; a reserva manda o `X-Queue-Pass`. Passe recusado ou vencido sai da aba, e a tela oferece a fila de novo.
 - **Inteira ou meia.** O `GET /holds/{id}` traz, para cada assento, o preço como inteira e como meia, calculado pelas mesmas regras que fecham o pedido; o checkout só soma o que o booking mandou.
+- **Cupom.** Aplicar pede a mesma reserva com `?coupon=`, e a tela passa a mostrar os preços que voltaram: no resumo, os ingressos sem o desconto, o desconto numa linha com o código, a taxa e o total. O motivo de um cupom recusado aparece embaixo do campo, e Enter no campo aplica o cupom em vez de fechar o pedido. O pedido leva o código, e a tela do pedido diz com qual cupom os preços foram feitos.
 - **Status do pedido.** A tela pergunta de novo a cada 2 s enquanto o pedido espera o banco (ou o estorno) e para quando ele fecha. O pagamento aparece um instante depois do pedido, porque chega pelo Kafka; até lá, "Gerando o Pix…".
 - **App do banco.** `/banco/:chargeId` faz o papel do celular de quem paga: outra cara, sem a barra da loja e sem login, como o QR de um Pix de verdade. Pagar ali faz o simulador chamar o webhook, como um Pix real.
 - **Portaria.** O aparelho guarda o evento e o nome do portão (`localStorage`, pela mesma classe que fica quieta quando o navegador bloqueia o armazenamento), e no dia seguinte a tela já abre lendo; se o evento saiu da lista, ela pede outro. A câmera traseira abre com `getUserMedia` e, a cada 150 ms, um quadro reduzido a 720 px passa pelo jsQR, no próprio thread (o leitor só carrega nesta rota, uns 32 kB comprimidos). O mesmo QR parado na frente da câmera vale uma leitura só: ele só é lido de novo depois de sumir por 3 s, e uma resposta perdida libera a leitura na hora. A resposta ocupa o topo, verde ou vermelha, com a marca e as palavras dizendo o mesmo que a cor, numa região `role=status`, e o celular vibra (curto no VÁLIDO, duas vezes no resto). Um leitor USB digita o código e aperta Enter no campo de código, que também serve quando a câmera não lê; sem câmera ou sem permissão, a tela diz o motivo e o campo continua lá. A câmera só abre em contexto seguro (https ou `localhost`), e o nginx só a libera para o próprio site (`Permissions-Policy: camera=(self)`). Para usar a câmera do celular com a stack do PC, `adb reverse tcp:8040 tcp:8040` faz o celular abrir http://localhost:8040, e o login continua valendo porque o emissor é o mesmo.
-- **Painel de vendas.** Indicadores (ingressos vendidos, receita, taxas, pedidos pagos), a ocupação do local numa barra segmentada (vendidos, reservados, livres) e uma tabela por setor que também é a versão em texto do gráfico. As cores são uma rampa azul de um tom só, conferida contra o fundo do card. O painel pergunta de novo a cada mudança de assento no stream, no máximo duas vezes por segundo; logo depois de publicar o booking ainda não conhece a venda (404), e o painel tenta de novo a cada 2 s.
+- **Painel de vendas.** Indicadores (ingressos vendidos, receita, taxas, pedidos pagos), a ocupação do local numa barra segmentada (vendidos, reservados, livres) e uma tabela por setor que também é a versão em texto do gráfico. As cores são uma rampa azul de um tom só, conferida contra o fundo do card. O painel pergunta de novo a cada mudança de assento no stream, no máximo duas vezes por segundo; logo depois de publicar o booking ainda não conhece a venda (404), e o painel tenta de novo a cada 2 s. Abaixo dele ficam os cupons do evento, com os usos, que também são pedidos de novo a cada mudança de assento, e o formulário para criar outro.
 
 ## 12. Observabilidade
 

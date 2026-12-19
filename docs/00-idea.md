@@ -63,7 +63,7 @@ pagou depois de vencer    → estorno automático
 
 - Pagamento real: o banco é um simulador. Trocar por um PSP de verdade é escrever um `PspClient` novo.
 - Pista sem assento marcado: na v1 todo setor tem fileira e número.
-- Revenda e transferência de ingresso, cupom, e-mail.
+- Revenda e transferência de ingresso, e-mail.
 - Deploy em nuvem ou Kubernetes: a v1 sobe com `docker compose`.
 
 ## 7. Nome
