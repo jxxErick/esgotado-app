@@ -9,6 +9,7 @@ import br.dev.erick.soldout.booking.exception.BusinessRuleException;
 import br.dev.erick.soldout.booking.exception.ConflictException;
 import br.dev.erick.soldout.booking.exception.ForbiddenException;
 import br.dev.erick.soldout.booking.exception.NotFoundException;
+import br.dev.erick.soldout.booking.model.Coupon;
 import br.dev.erick.soldout.booking.model.CustomerOrder;
 import br.dev.erick.soldout.booking.model.EventSale;
 import br.dev.erick.soldout.booking.model.EventSeat;
@@ -50,6 +51,7 @@ public class OrderService {
     private final EventSeatRepository seats;
     private final EventSaleRepository sales;
     private final PricingService pricing;
+    private final CouponService coupons;
     private final MessagePublisher messages;
     private final BookingMetrics metrics;
     private final Clock clock;
@@ -60,6 +62,7 @@ public class OrderService {
             EventSeatRepository seats,
             EventSaleRepository sales,
             PricingService pricing,
+            CouponService coupons,
             MessagePublisher messages,
             BookingMetrics metrics,
             Clock clock) {
@@ -68,6 +71,7 @@ public class OrderService {
         this.seats = seats;
         this.sales = sales;
         this.pricing = pricing;
+        this.coupons = coupons;
         this.messages = messages;
         this.metrics = metrics;
         this.clock = clock;
@@ -95,8 +99,17 @@ public class OrderService {
         if (hold.isExpiredAt(now)) {
             throw new ConflictException("O tempo da reserva acabou. Escolha os assentos de novo.");
         }
-        CustomerOrder order =
-                orders.save(CustomerOrder.place(hold, request.paymentMethod(), priced(hold, request.tickets()), now));
+        Optional<Coupon> coupon = coupons.usable(hold.getEventId(), request.couponCode());
+        List<PricedSeat> priced = priced(
+                hold, request.tickets(), coupon.map(Coupon::getPercentOff).orElse(0));
+        // Last before saving: taking a use locks the coupon's row until the commit, and other orders with it wait
+        coupon.ifPresent(coupons::take);
+        CustomerOrder order = orders.save(CustomerOrder.place(
+                hold,
+                request.paymentMethod(),
+                priced,
+                coupon.map(Coupon::getCode).orElse(null),
+                now));
         messages.publish(OrderPlacedMessage.TOPIC, order.getId().toString(), OrderPlacedMessage.of(order));
         metrics.orderMovedTo(order.getStatus());
         log.info(
@@ -141,6 +154,7 @@ public class OrderService {
                 .filter(CustomerOrder::isAwaitingPayment)
                 .ifPresent(order -> {
                     order.expire(now);
+                    coupons.giveBack(order.getEventId(), order.getCouponCode());
                     messages.publish(
                             OrderExpiredMessage.TOPIC,
                             order.getId().toString(),
@@ -151,7 +165,7 @@ public class OrderService {
     }
 
     /** The customer picks inteira or meia for exactly the seats the hold keeps, each one once. */
-    private List<PricedSeat> priced(Hold hold, List<TicketChoice> tickets) {
+    private List<PricedSeat> priced(Hold hold, List<TicketChoice> tickets, int couponPercentOff) {
         List<EventSeat> held = seats.findByHoldIdOrderByPosition(hold.getId());
         Map<UUID, TicketType> typeBySeat = new HashMap<>();
         tickets.forEach(ticket -> typeBySeat.merge(ticket.seatId(), ticket.type(), (first, again) -> {
@@ -164,7 +178,8 @@ public class OrderService {
         return held.stream()
                 .map(seat -> {
                     TicketType type = typeBySeat.get(seat.getSeatId());
-                    return new PricedSeat(seat, type, pricing.price(new PricingContext(seat.getPrice(), type)));
+                    return new PricedSeat(
+                            seat, type, pricing.price(new PricingContext(seat.getPrice(), type, couponPercentOff)));
                 })
                 .toList();
     }

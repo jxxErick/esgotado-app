@@ -18,6 +18,7 @@ import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /** The discount coupons of an event. Only its own organizer creates and sees them (RF06). */
@@ -78,6 +79,25 @@ public class CouponService {
             throw usedUp(coupon);
         }
         return Optional.of(coupon);
+    }
+
+    /**
+     * Takes one use for the order being placed. The coupon's row stays locked until that order commits, so two orders
+     * racing for the last use never both get it.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void take(Coupon coupon) {
+        if (coupons.takeUse(coupon.getId()) == 0) {
+            throw usedUp(coupon);
+        }
+    }
+
+    /** An order that ended without the money gives its use back; one without a coupon has nothing to give. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void giveBack(UUID eventId, String couponCode) {
+        if (couponCode != null) {
+            coupons.giveBackUse(eventId, couponCode);
+        }
     }
 
     private static ConflictException usedUp(Coupon coupon) {

@@ -11,7 +11,10 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-/** An order with the price of each seat; the payment itself is followed in the payment service. */
+/**
+ * An order with the price of each seat; the payment itself is followed in the payment service. {@code couponCode} is
+ * null without a coupon.
+ */
 public record OrderResponse(
         UUID orderId,
         UUID holdId,
@@ -21,6 +24,7 @@ public record OrderResponse(
         OrderStatus status,
         PaymentMethod paymentMethod,
         BigDecimal totalAmount,
+        String couponCode,
         Instant expiresAt,
         Instant createdAt,
         Instant confirmedAt,
@@ -36,6 +40,7 @@ public record OrderResponse(
                 order.getStatus(),
                 order.getPaymentMethod(),
                 order.getTotalAmount(),
+                order.getCouponCode(),
                 order.getExpiresAt(),
                 order.getCreatedAt(),
                 order.getConfirmedAt(),

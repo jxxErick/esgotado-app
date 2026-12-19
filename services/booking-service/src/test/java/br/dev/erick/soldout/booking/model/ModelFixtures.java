@@ -110,7 +110,7 @@ public final class ModelFixtures {
                         pistaSeat(A2, 2),
                         TicketType.HALF,
                         new PriceBreakdown(new BigDecimal("90.00"), new BigDecimal("9.00"))));
-        CustomerOrder order = CustomerOrder.place(hold, PaymentMethod.PIX, seats, NOW);
+        CustomerOrder order = CustomerOrder.place(hold, PaymentMethod.PIX, seats, null, NOW);
         ReflectionTestUtils.setField(order, "id", UUID.randomUUID());
         return order;
     }

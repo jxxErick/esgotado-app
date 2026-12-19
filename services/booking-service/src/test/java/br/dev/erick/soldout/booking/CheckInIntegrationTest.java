@@ -218,7 +218,8 @@ class CheckInIntegrationTest {
                         seatIds.stream()
                                 .map(seatId -> new CreateOrderRequest.TicketChoice(seatId, TicketType.FULL))
                                 .toList(),
-                        PaymentMethod.PIX));
+                        PaymentMethod.PIX,
+                        null));
         paymentResults.approved(
                 UUID.randomUUID(),
                 new PaymentApprovedMessage(order.orderId(), UUID.randomUUID(), order.totalAmount(), Instant.now()));

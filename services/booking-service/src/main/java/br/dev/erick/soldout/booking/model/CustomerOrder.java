@@ -39,6 +39,10 @@ public class CustomerOrder {
     private PaymentMethod paymentMethod;
 
     private BigDecimal totalAmount;
+
+    /** The coupon this order took one use of; null without one. */
+    private String couponCode;
+
     private Instant expiresAt;
     private Instant createdAt;
     private Instant updatedAt;
@@ -53,21 +57,27 @@ public class CustomerOrder {
 
     protected CustomerOrder() {}
 
-    private CustomerOrder(Hold hold, PaymentMethod paymentMethod, Instant now) {
+    private CustomerOrder(Hold hold, PaymentMethod paymentMethod, String couponCode, Instant now) {
         this.holdId = hold.getId();
         this.eventId = hold.getEventId();
         this.customerId = hold.getCustomerId();
         this.paymentMethod = paymentMethod;
         this.status = OrderStatus.PENDING_PAYMENT;
         this.totalAmount = BigDecimal.ZERO;
+        this.couponCode = couponCode;
         this.expiresAt = hold.getExpiresAt();
         this.createdAt = now;
         this.updatedAt = now;
     }
 
-    /** The order takes the hold's seats, in seat-map order, and its time: paying is part of the hold's minutes. */
-    public static CustomerOrder place(Hold hold, PaymentMethod paymentMethod, List<PricedSeat> seats, Instant now) {
-        CustomerOrder order = new CustomerOrder(hold, paymentMethod, now);
+    /**
+     * The order takes the hold's seats, in seat-map order, and its time: paying is part of the hold's minutes.
+     *
+     * @param couponCode the coupon the seats were priced with; null without one
+     */
+    public static CustomerOrder place(
+            Hold hold, PaymentMethod paymentMethod, List<PricedSeat> seats, String couponCode, Instant now) {
+        CustomerOrder order = new CustomerOrder(hold, paymentMethod, couponCode, now);
         for (PricedSeat seat : seats) {
             OrderItem item = new OrderItem(order, order.items.size(), seat);
             order.items.add(item);
@@ -115,6 +125,10 @@ public class CustomerOrder {
         }
         status = next;
         updatedAt = now;
+    }
+
+    public String getCouponCode() {
+        return couponCode;
     }
 
     public UUID getId() {

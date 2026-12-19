@@ -191,6 +191,78 @@ class OrderFlowIntegrationTest {
                 .containsOnly(SeatStatus.AVAILABLE);
     }
 
+    @Test
+    void aCouponPricesTheOrderAndItsUseComesBackWhenTheCardIsDeclined() throws Exception {
+        UUID organizer = UUID.randomUUID();
+        UUID eventId = openSale(organizer);
+        mockMvc.perform(post("/events/{eventId}/coupons", eventId)
+                        .with(organizer(organizer))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"code":"esgotado10","percentOff":10,"maxUses":1}
+                                """))
+                .andExpect(status().isCreated());
+        UUID buyer = UUID.randomUUID();
+        List<UUID> pair = seatIdsOf(eventId).subList(0, 2);
+        String holdId = hold(buyer, eventId, pair);
+
+        // The checkout's prices: the inteira of 180 less 10% is 162, plus a fee of 16.20
+        mockMvc.perform(get("/holds/{holdId}", holdId)
+                        .queryParam("coupon", "Esgotado10")
+                        .with(customer(buyer)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.coupon.code").value("ESGOTADO10"))
+                .andExpect(jsonPath("$.seats[0].options[0].total").value(178.2));
+        String body = jsonMapper.writeValueAsString(Map.of(
+                "holdId",
+                holdId,
+                "tickets",
+                List.of(Map.of("seatId", pair.get(0), "type", "FULL"), Map.of("seatId", pair.get(1), "type", "HALF")),
+                "paymentMethod",
+                "CARD",
+                "couponCode",
+                "ESGOTADO10"));
+        String order = mockMvc.perform(post("/orders")
+                        .with(customer(buyer))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.couponCode").value("ESGOTADO10"))
+                // 162 + 16.20 for the inteira, 81 + 8.10 for the meia
+                .andExpect(jsonPath("$.totalAmount").value(267.3))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        String orderId = JsonPath.read(order, "$.orderId");
+        assertThat(couponUsesTaken(organizer, eventId)).isEqualTo(1);
+
+        // The only use is taken: another buyer sees the coupon has none left
+        UUID other = UUID.randomUUID();
+        String otherHold = hold(other, eventId, seatIdsOf(eventId).subList(2, 3));
+        mockMvc.perform(get("/holds/{holdId}", otherHold)
+                        .queryParam("coupon", "ESGOTADO10")
+                        .with(customer(other)))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.detail").value("O cupom ESGOTADO10 já foi usado todas as vezes."));
+
+        publishPaymentResult(orderId, "PaymentDeclined", """
+                {"orderId":"%s","paymentId":"%s","reason":"CARD_DECLINED"}
+                """.formatted(orderId, UUID.randomUUID()));
+
+        awaitOrderStatus(buyer, orderId, "CANCELLED");
+        assertThat(couponUsesTaken(organizer, eventId)).isZero();
+    }
+
+    private int couponUsesTaken(UUID organizer, UUID eventId) throws Exception {
+        String coupons = mockMvc.perform(
+                        get("/events/{eventId}/coupons", eventId).with(organizer(organizer)))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        return JsonPath.read(coupons, "$[0].used");
+    }
+
     private UUID openSale() {
         return openSale(UUID.randomUUID());
     }

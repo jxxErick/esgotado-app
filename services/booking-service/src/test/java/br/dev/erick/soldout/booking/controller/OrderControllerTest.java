@@ -58,6 +58,7 @@ class OrderControllerTest {
             OrderStatus.PENDING_PAYMENT,
             PaymentMethod.PIX,
             new BigDecimal("99.00"),
+            null,
             NOW.plusSeconds(600),
             NOW,
             null,
@@ -95,7 +96,29 @@ class OrderControllerTest {
                 .place(
                         CUSTOMER,
                         new CreateOrderRequest(
-                                HOLD_ID, List.of(new TicketChoice(SEAT_ID, TicketType.HALF)), PaymentMethod.PIX));
+                                HOLD_ID, List.of(new TicketChoice(SEAT_ID, TicketType.HALF)), PaymentMethod.PIX, null));
+    }
+
+    @Test
+    void passesTheCouponCodeAlong() throws Exception {
+        when(orderService.place(eq(CUSTOMER), any(CreateOrderRequest.class))).thenReturn(ORDER);
+
+        mockMvc.perform(post("/orders")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"holdId":"%s","tickets":[{"seatId":"%s","type":"HALF"}],"paymentMethod":"PIX",\
+                                "couponCode":"ESGOTADO10"}
+                                """.formatted(HOLD_ID, SEAT_ID))
+                        .with(customer(CUSTOMER)))
+                .andExpect(status().isCreated());
+        verify(orderService)
+                .place(
+                        CUSTOMER,
+                        new CreateOrderRequest(
+                                HOLD_ID,
+                                List.of(new TicketChoice(SEAT_ID, TicketType.HALF)),
+                                PaymentMethod.PIX,
+                                "ESGOTADO10"));
     }
 
     @Test

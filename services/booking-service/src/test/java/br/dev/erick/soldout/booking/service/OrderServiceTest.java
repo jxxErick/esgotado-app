@@ -36,15 +36,18 @@ import br.dev.erick.soldout.booking.exception.BusinessRuleException;
 import br.dev.erick.soldout.booking.exception.ConflictException;
 import br.dev.erick.soldout.booking.exception.ForbiddenException;
 import br.dev.erick.soldout.booking.exception.NotFoundException;
+import br.dev.erick.soldout.booking.model.Coupon;
 import br.dev.erick.soldout.booking.model.CustomerOrder;
 import br.dev.erick.soldout.booking.model.Hold;
 import br.dev.erick.soldout.booking.model.OrderStatus;
 import br.dev.erick.soldout.booking.model.PaymentMethod;
 import br.dev.erick.soldout.booking.model.TicketType;
+import br.dev.erick.soldout.booking.repository.CouponRepository;
 import br.dev.erick.soldout.booking.repository.CustomerOrderRepository;
 import br.dev.erick.soldout.booking.repository.EventSaleRepository;
 import br.dev.erick.soldout.booking.repository.EventSeatRepository;
 import br.dev.erick.soldout.booking.repository.HoldRepository;
+import br.dev.erick.soldout.booking.service.pricing.CouponRule;
 import br.dev.erick.soldout.booking.service.pricing.HalfPriceRule;
 import br.dev.erick.soldout.booking.service.pricing.ServiceFeeRule;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
@@ -64,6 +67,7 @@ class OrderServiceTest {
     private final EventSeatRepository seats = mock(EventSeatRepository.class);
     private final EventSaleRepository sales = mock(EventSaleRepository.class);
     private final MessagePublisher messages = mock(MessagePublisher.class);
+    private final CouponRepository coupons = mock(CouponRepository.class);
     private final BookingProperties properties = new BookingProperties(
             BookingProperties.SeatLock.POSTGRES,
             Duration.ofMinutes(10),
@@ -73,10 +77,18 @@ class OrderServiceTest {
             Duration.ofSeconds(15),
             new BigDecimal("0.10"));
     private final PricingService pricing =
-            new PricingService(List.of(new HalfPriceRule(), new ServiceFeeRule(properties)));
+            new PricingService(List.of(new HalfPriceRule(), new CouponRule(), new ServiceFeeRule(properties)));
     private final SimpleMeterRegistry registry = new SimpleMeterRegistry();
-    private final OrderService service =
-            new OrderService(orders, holds, seats, sales, pricing, messages, new BookingMetrics(registry), CLOCK);
+    private final OrderService service = new OrderService(
+            orders,
+            holds,
+            seats,
+            sales,
+            pricing,
+            new CouponService(coupons, sales, CLOCK),
+            messages,
+            new BookingMetrics(registry),
+            CLOCK);
 
     private final Hold hold = activeHold(CUSTOMER);
 
@@ -121,6 +133,68 @@ class OrderServiceTest {
         assertThat(registry.counter("soldout.orders", "status", "pending_payment")
                         .count())
                 .isEqualTo(1);
+    }
+
+    @Test
+    void takesAUseOfTheCouponAndChargesTheDiscountedPrices() {
+        Coupon coupon = coupon("ESGOTADO10", 10, 50);
+        when(coupons.findByEventIdAndCode(EVENT_ID, "ESGOTADO10")).thenReturn(Optional.of(coupon));
+        when(coupons.takeUse(coupon.getId())).thenReturn(1);
+
+        OrderResponse order = service.place(
+                CUSTOMER,
+                withCoupon(request(hold, choice(A1, TicketType.FULL), choice(A2, TicketType.HALF)), "esgotado10"));
+
+        // 180 less 10% is 162 plus 16.20 of fee; the meia, 81 plus 8.10
+        assertThat(order.items())
+                .extracting(Item::seatId, Item::unitPrice, Item::serviceFee)
+                .containsExactly(
+                        tuple(A1, new BigDecimal("162.00"), new BigDecimal("16.20")),
+                        tuple(A2, new BigDecimal("81.00"), new BigDecimal("8.10")));
+        assertThat(order.totalAmount()).isEqualByComparingTo("267.30");
+        assertThat(order.couponCode()).isEqualTo("ESGOTADO10");
+        verify(coupons).takeUse(coupon.getId());
+        verify(messages)
+                .publish(
+                        eq("order.events"),
+                        eq(order.orderId().toString()),
+                        eq(new OrderPlacedMessage(
+                                order.orderId(),
+                                CUSTOMER,
+                                EVENT_ID,
+                                new BigDecimal("267.30"),
+                                PaymentMethod.PIX,
+                                hold.getExpiresAt())));
+    }
+
+    @Test
+    void placesNothingWhenTheLastUseWentToAnotherOrder() {
+        Coupon coupon = coupon("ULTIMO", 10, 1);
+        when(coupons.findByEventIdAndCode(EVENT_ID, "ULTIMO")).thenReturn(Optional.of(coupon));
+        when(coupons.takeUse(coupon.getId())).thenReturn(0);
+
+        assertThatThrownBy(() -> service.place(CUSTOMER, withCoupon(bothFull(hold), "ULTIMO")))
+                .isInstanceOf(ConflictException.class)
+                .hasMessage("O cupom ULTIMO já foi usado todas as vezes.");
+        verify(orders, never()).save(any());
+        verifyNoInteractions(messages);
+    }
+
+    @Test
+    void refusesACouponOfAnotherEventBeforeTakingAnything() {
+        assertThatThrownBy(() -> service.place(CUSTOMER, withCoupon(bothFull(hold), "DEOUTROSHOW")))
+                .isInstanceOf(BusinessRuleException.class)
+                .hasMessage("O cupom DEOUTROSHOW não vale para este evento.");
+        verify(coupons, never()).takeUse(any());
+        verify(orders, never()).save(any());
+    }
+
+    @Test
+    void anOrderWithoutACouponTakesNoUse() {
+        OrderResponse order = service.place(CUSTOMER, bothFull(hold));
+
+        assertThat(order.couponCode()).isNull();
+        verifyNoInteractions(coupons);
     }
 
     @Test
@@ -230,12 +304,34 @@ class OrderServiceTest {
         verifyNoInteractions(messages);
     }
 
+    @Test
+    void anExpiredOrderGivesItsCouponUseBack() {
+        CustomerOrder pending = pendingOrder(hold);
+        ReflectionTestUtils.setField(pending, "couponCode", "ESGOTADO10");
+        when(orders.findByHoldId(hold.getId())).thenReturn(Optional.of(pending));
+
+        service.expireWithHold(hold, NOW);
+
+        assertThat(pending.getStatus()).isEqualTo(OrderStatus.EXPIRED);
+        verify(coupons).giveBackUse(EVENT_ID, "ESGOTADO10");
+    }
+
+    private static Coupon coupon(String code, int percentOff, int maxUses) {
+        Coupon coupon = new Coupon(EVENT_ID, code, percentOff, maxUses, NOW);
+        ReflectionTestUtils.setField(coupon, "id", UUID.randomUUID());
+        return coupon;
+    }
+
+    private static CreateOrderRequest withCoupon(CreateOrderRequest request, String couponCode) {
+        return new CreateOrderRequest(request.holdId(), request.tickets(), request.paymentMethod(), couponCode);
+    }
+
     private static CreateOrderRequest bothFull(Hold hold) {
         return request(hold, choice(A1, TicketType.FULL), choice(A2, TicketType.FULL));
     }
 
     private static CreateOrderRequest request(Hold hold, TicketChoice... tickets) {
-        return new CreateOrderRequest(hold.getId(), List.of(tickets), PaymentMethod.PIX);
+        return new CreateOrderRequest(hold.getId(), List.of(tickets), PaymentMethod.PIX, null);
     }
 
     private static TicketChoice choice(UUID seatId, TicketType type) {

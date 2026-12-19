@@ -34,6 +34,7 @@ public class PaymentResultService {
     private final CustomerOrderRepository orders;
     private final HoldRepository holds;
     private final HoldService holdService;
+    private final CouponService coupons;
     private final TicketService tickets;
     private final ProcessedMessageRepository processedMessages;
     private final MessagePublisher messages;
@@ -44,6 +45,7 @@ public class PaymentResultService {
             CustomerOrderRepository orders,
             HoldRepository holds,
             HoldService holdService,
+            CouponService coupons,
             TicketService tickets,
             ProcessedMessageRepository processedMessages,
             MessagePublisher messages,
@@ -52,6 +54,7 @@ public class PaymentResultService {
         this.orders = orders;
         this.holds = holds;
         this.holdService = holdService;
+        this.coupons = coupons;
         this.tickets = tickets;
         this.processedMessages = processedMessages;
         this.messages = messages;
@@ -99,6 +102,7 @@ public class PaymentResultService {
             }
             Instant now = clock.instant();
             order.cancel(now);
+            coupons.giveBack(order.getEventId(), order.getCouponCode());
             holdService.endWithCancelledOrder(hold, now);
             log.info("Order {} cancelled: payment declined ({})", order.getId(), message.reason());
         });

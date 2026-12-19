@@ -2,6 +2,7 @@ package br.dev.erick.soldout.booking.service;
 
 import static br.dev.erick.soldout.booking.model.ModelFixtures.CLOCK;
 import static br.dev.erick.soldout.booking.model.ModelFixtures.CUSTOMER;
+import static br.dev.erick.soldout.booking.model.ModelFixtures.EVENT_ID;
 import static br.dev.erick.soldout.booking.model.ModelFixtures.NOW;
 import static br.dev.erick.soldout.booking.model.ModelFixtures.activeHold;
 import static br.dev.erick.soldout.booking.model.ModelFixtures.pendingOrder;
@@ -31,6 +32,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
+import org.springframework.test.util.ReflectionTestUtils;
 
 class PaymentResultServiceTest {
 
@@ -40,12 +42,21 @@ class PaymentResultServiceTest {
     private final CustomerOrderRepository orders = mock(CustomerOrderRepository.class);
     private final HoldRepository holds = mock(HoldRepository.class);
     private final HoldService holdService = mock(HoldService.class);
+    private final CouponService coupons = mock(CouponService.class);
     private final TicketService tickets = mock(TicketService.class);
     private final ProcessedMessageRepository processedMessages = mock(ProcessedMessageRepository.class);
     private final MessagePublisher messages = mock(MessagePublisher.class);
     private final SimpleMeterRegistry registry = new SimpleMeterRegistry();
     private final PaymentResultService service = new PaymentResultService(
-            orders, holds, holdService, tickets, processedMessages, messages, new BookingMetrics(registry), CLOCK);
+            orders,
+            holds,
+            holdService,
+            coupons,
+            tickets,
+            processedMessages,
+            messages,
+            new BookingMetrics(registry),
+            CLOCK);
 
     private final Hold hold = activeHold(CUSTOMER);
     private final CustomerOrder order = pendingOrder(hold);
@@ -133,13 +144,22 @@ class PaymentResultServiceTest {
     }
 
     @Test
+    void aDeclinedCardGivesTheCouponUseBack() {
+        ReflectionTestUtils.setField(order, "couponCode", "ESGOTADO10");
+
+        service.declined(MESSAGE_ID, new PaymentDeclinedMessage(order.getId(), PAYMENT_ID, "CARD_DECLINED"));
+
+        verify(coupons).giveBack(EVENT_ID, "ESGOTADO10");
+    }
+
+    @Test
     void aDeclineAfterTheOrderEndedChangesNothing() {
         order.expire(NOW);
 
         service.declined(MESSAGE_ID, new PaymentDeclinedMessage(order.getId(), PAYMENT_ID, "CARD_DECLINED"));
 
         assertThat(order.getStatus()).isEqualTo(OrderStatus.EXPIRED);
-        verifyNoInteractions(holdService);
+        verifyNoInteractions(holdService, coupons);
     }
 
     @Test
