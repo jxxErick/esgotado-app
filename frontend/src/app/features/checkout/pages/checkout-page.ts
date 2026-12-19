@@ -27,7 +27,10 @@ const ENDED_MESSAGES: Readonly<Record<string, string>> = {
   CONVERTED: 'Essa reserva já virou um pedido.',
 };
 
-/** Inteira or meia for each seat and Pix or card, while the hold's minutes run (RF12). */
+/**
+ * Inteira or meia for each seat, a coupon if the buyer has one, and Pix or card, while the hold's minutes run (RF12).
+ * The booking prices everything, the coupon included: the page only adds up what it answers.
+ */
 @Component({
   selector: 'app-checkout-page',
   imports: [CurrencyPipe, RouterLink, Countdown, ProblemAlert],
@@ -40,6 +43,7 @@ const ENDED_MESSAGES: Readonly<Record<string, string>> = {
       </section>
     } @else if (hold.hasValue()) {
       @let current = hold.value();
+      @let priced = couponHold() ?? current;
       @if (current.status !== 'ACTIVE' || timeIsUp()) {
         <section class="page">
           <header class="page-header">
@@ -70,7 +74,7 @@ const ENDED_MESSAGES: Readonly<Record<string, string>> = {
 
           <section class="card" aria-labelledby="tickets-title">
             <h2 id="tickets-title">Ingressos</h2>
-            @for (seat of current.seats; track seat.seatId) {
+            @for (seat of priced.seats; track seat.seatId) {
               <fieldset class="field">
                 <legend>
                   {{ seat.sectorName }} · fileira {{ seat.row }}, assento {{ seat.number }}
@@ -120,6 +124,54 @@ const ENDED_MESSAGES: Readonly<Record<string, string>> = {
             </p>
           </fieldset>
 
+          <section class="card" aria-labelledby="coupon-title">
+            <h2 id="coupon-title">Cupom de desconto</h2>
+            @if (priced.coupon; as coupon) {
+              <div class="applied">
+                <p>
+                  Cupom <strong>{{ coupon.code }}</strong> aplicado: {{ coupon.percentOff }}% de
+                  desconto em cada ingresso.
+                </p>
+                <button
+                  type="button"
+                  class="button button--ghost button--small"
+                  [disabled]="busy() !== null"
+                  (click)="removeCoupon()"
+                >
+                  Tirar cupom
+                </button>
+              </div>
+            } @else {
+              <div class="field">
+                <label for="coupon-code">Código do cupom</label>
+                <div class="coupon">
+                  <input
+                    id="coupon-code"
+                    type="text"
+                    autocomplete="off"
+                    autocapitalize="characters"
+                    spellcheck="false"
+                    maxlength="20"
+                    [value]="couponCode()"
+                    [attr.aria-invalid]="couponProblem() ? true : null"
+                    aria-describedby="coupon-error"
+                    (input)="couponCode.set(valueOf($event))"
+                    (keydown.enter)="$event.preventDefault(); applyCoupon(current)"
+                  />
+                  <button
+                    type="button"
+                    class="button"
+                    [disabled]="couponBusy() || busy() !== null || !couponCode().trim()"
+                    (click)="applyCoupon(current)"
+                  >
+                    {{ couponBusy() ? 'Aplicando…' : 'Aplicar' }}
+                  </button>
+                </div>
+                <p class="error" id="coupon-error">{{ couponProblem()?.detail }}</p>
+              </div>
+            }
+          </section>
+
           <section class="card summary" aria-labelledby="summary-title">
             <h2 id="summary-title">Resumo</h2>
             <dl>
@@ -127,6 +179,12 @@ const ENDED_MESSAGES: Readonly<Record<string, string>> = {
                 <dt>Ingressos</dt>
                 <dd>{{ summary().tickets | currency }}</dd>
               </div>
+              @if (priced.coupon; as coupon) {
+                <div>
+                  <dt>Cupom {{ coupon.code }}</dt>
+                  <dd>−{{ summary().discount | currency }}</dd>
+                </div>
+              }
               <div>
                 <dt>Taxa de serviço</dt>
                 <dd>{{ summary().fees | currency }}</dd>
@@ -178,6 +236,28 @@ const ENDED_MESSAGES: Readonly<Record<string, string>> = {
       font-size: 0.85rem;
     }
 
+    .coupon {
+      display: flex;
+      gap: 0.5rem;
+    }
+
+    .coupon input {
+      max-width: 14rem;
+      text-transform: uppercase;
+    }
+
+    .applied {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .applied p {
+      margin: 0;
+    }
+
     dl {
       display: grid;
       gap: 0.4rem;
@@ -215,17 +295,29 @@ export class CheckoutPage {
   protected readonly timeIsUp = signal(false);
   protected readonly busy = signal<'order' | 'release' | null>(null);
   protected readonly problem = signal<ApiProblem | null>(null);
+  protected readonly couponCode = signal('');
+  /** The hold priced with the coupon the booking accepted; null shows the prices without one. */
+  protected readonly couponHold = signal<Hold | null>(null);
+  protected readonly couponBusy = signal(false);
+  protected readonly couponProblem = signal<ApiProblem | null>(null);
 
   protected readonly methods: readonly PaymentMethod[] = ['PIX', 'CARD'];
   protected readonly paymentMethodLabels = PAYMENT_METHOD_LABELS;
   protected readonly ticketTypeLabels = TICKET_TYPE_LABELS;
 
-  /** Sums of the options chosen, as the booking priced them; the order charges exactly this. */
+  /**
+   * Sums of the options chosen, as the booking priced them; the order charges exactly this. The tickets are listed at
+   * their price without the coupon, and the discount is what the coupon took off them.
+   */
   protected readonly summary = computed(() => {
     const seats = this.hold.hasValue() ? this.hold.value().seats : [];
-    const chosen = seats.map((seat) => this.optionOf(seat));
+    const listed = seats.map((seat) => this.optionOf(seat));
+    const chosen = (this.couponHold()?.seats ?? seats).map((seat) => this.optionOf(seat));
+    const tickets = sum(listed.map((option) => option?.unitPrice ?? 0));
+    const discounted = sum(chosen.map((option) => option?.unitPrice ?? 0));
     return {
-      tickets: sum(chosen.map((option) => option?.unitPrice ?? 0)),
+      tickets,
+      discount: (Math.round(tickets * 100) - Math.round(discounted * 100)) / 100,
       fees: sum(chosen.map((option) => option?.serviceFee ?? 0)),
       total: sum(chosen.map((option) => option?.total ?? 0)),
     };
@@ -259,6 +351,7 @@ export class CheckoutPage {
           holdId: hold.holdId,
           tickets: hold.seats.map((seat) => ({ seatId: seat.seatId, type: this.typeOf(seat) })),
           paymentMethod: this.paymentMethod(),
+          couponCode: this.couponHold()?.coupon?.code,
         }),
       );
       await this.router.navigate(['/pedidos', order.orderId], { replaceUrl: true });
@@ -267,6 +360,33 @@ export class CheckoutPage {
     } finally {
       this.busy.set(null);
     }
+  }
+
+  /** Asks the booking for the hold priced with the coupon; a code it refuses says why under the field. */
+  protected async applyCoupon(hold: Hold): Promise<void> {
+    const code = this.couponCode().trim();
+    if (!code || this.couponBusy()) {
+      return;
+    }
+    this.couponBusy.set(true);
+    this.couponProblem.set(null);
+    try {
+      this.couponHold.set(await firstValueFrom(this.api.priceWithCoupon(hold.holdId, code)));
+    } catch (error) {
+      this.couponProblem.set(ApiProblem.from(error));
+    } finally {
+      this.couponBusy.set(false);
+    }
+  }
+
+  protected removeCoupon(): void {
+    this.couponHold.set(null);
+    this.couponCode.set('');
+    this.couponProblem.set(null);
+  }
+
+  protected valueOf(event: Event): string {
+    return (event.target as HTMLInputElement).value;
   }
 
   protected async release(hold: Hold): Promise<void> {

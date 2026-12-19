@@ -4,7 +4,7 @@ import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter, withComponentInputBinding } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
-import { button, click, textOf } from '../../../../testing/dom';
+import { button, click, textOf, type } from '../../../../testing/dom';
 import { PT_BR } from '../../../../testing/locale';
 import { Hold } from '../models/hold';
 import { CheckoutPage } from './checkout-page';
@@ -30,6 +30,20 @@ function holdOf(status: Hold['status'] = 'ACTIVE'): Hold {
       { seatId: 's-1', sectorName: 'Pista', row: 'A', number: 1, price: 180, options },
       { seatId: 's-2', sectorName: 'Pista', row: 'A', number: 2, price: 180, options },
     ],
+    coupon: null,
+  };
+}
+
+/** The same hold as the booking prices it with ESGOTADO10: 10% off each ticket, and the fee on what is left. */
+function withTenPercentOff(hold: Hold): Hold {
+  const options = [
+    { type: 'FULL' as const, unitPrice: 162, serviceFee: 16.2, total: 178.2 },
+    { type: 'HALF' as const, unitPrice: 81, serviceFee: 8.1, total: 89.1 },
+  ];
+  return {
+    ...hold,
+    seats: hold.seats.map((seat) => ({ ...seat, options })),
+    coupon: { code: 'ESGOTADO10', percentOff: 10 },
   };
 }
 
@@ -102,6 +116,75 @@ describe('CheckoutPage', () => {
     await harness.fixture.whenStable();
 
     expect(TestBed.inject(Router).url).toBe('/pedidos/o-1');
+  });
+
+  it('prices the order with a coupon and shows what it took off', async () => {
+    const harness = await open(holdOf());
+
+    type(harness.routeNativeElement?.querySelector('#coupon-code'), 'esgotado10');
+    await harness.fixture.whenStable();
+    button(harness.routeNativeElement, 'Aplicar').click();
+    backend
+      .expectOne('/api/booking/holds/h-1?coupon=esgotado10')
+      .flush(withTenPercentOff(holdOf()));
+    await harness.fixture.whenStable();
+
+    const text = textOf(harness.routeNativeElement);
+    expect(text).toContain('Cupom ESGOTADO10 aplicado: 10% de desconto em cada ingresso.');
+    expect(text).toMatch(/Ingressos R\$ 360,00/);
+    expect(text).toMatch(/Cupom ESGOTADO10 −R\$ 36,00/);
+    expect(text).toMatch(/Taxa de serviço R\$ 32,40/);
+    expect(text).toMatch(/Total R\$ 356,40/);
+
+    button(harness.routeNativeElement, 'Fechar pedido').click();
+    const order = backend.expectOne('/api/booking/orders');
+    expect(order.request.body.couponCode).toBe('ESGOTADO10');
+    order.flush({ orderId: 'o-1', holdId: 'h-1' });
+    await harness.fixture.whenStable();
+  });
+
+  it('says under the field why the coupon did not apply', async () => {
+    const harness = await open(holdOf());
+
+    type(harness.routeNativeElement?.querySelector('#coupon-code'), 'acabou');
+    await harness.fixture.whenStable();
+    button(harness.routeNativeElement, 'Aplicar').click();
+    backend.expectOne('/api/booking/holds/h-1?coupon=acabou').flush(
+      {
+        type: 'urn:soldout:problem:conflict',
+        title: 'Conflito',
+        status: 409,
+        detail: 'O cupom ACABOU já foi usado todas as vezes.',
+      },
+      { status: 409, statusText: 'Conflict' },
+    );
+    await harness.fixture.whenStable();
+
+    expect(textOf(harness.routeNativeElement?.querySelector('#coupon-error'))).toBe(
+      'O cupom ACABOU já foi usado todas as vezes.',
+    );
+    expect(textOf(harness.routeNativeElement)).toMatch(/Total R\$ 396,00/);
+  });
+
+  it('takes the coupon off and goes back to the full prices', async () => {
+    const harness = await open(holdOf());
+    type(harness.routeNativeElement?.querySelector('#coupon-code'), 'ESGOTADO10');
+    await harness.fixture.whenStable();
+    button(harness.routeNativeElement, 'Aplicar').click();
+    backend
+      .expectOne('/api/booking/holds/h-1?coupon=ESGOTADO10')
+      .flush(withTenPercentOff(holdOf()));
+    await harness.fixture.whenStable();
+
+    button(harness.routeNativeElement, 'Tirar cupom').click();
+    await harness.fixture.whenStable();
+
+    expect(textOf(harness.routeNativeElement)).toMatch(/Total R\$ 396,00/);
+    button(harness.routeNativeElement, 'Fechar pedido').click();
+    const order = backend.expectOne('/api/booking/orders');
+    expect(order.request.body.couponCode).toBeUndefined();
+    order.flush({ orderId: 'o-1', holdId: 'h-1' });
+    await harness.fixture.whenStable();
   });
 
   it('goes straight to the order a hold already became', async () => {

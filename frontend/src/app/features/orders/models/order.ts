@@ -24,6 +24,8 @@ export interface Order {
   readonly status: OrderStatus;
   readonly paymentMethod: PaymentMethod;
   readonly totalAmount: number;
+  /** The coupon the prices were taken with; null without one. */
+  readonly couponCode: string | null;
   readonly expiresAt: string;
   readonly createdAt: string;
   readonly confirmedAt: string | null;

@@ -20,6 +20,12 @@ export interface HeldSeat {
   readonly options: readonly TicketOption[];
 }
 
+/** The coupon the booking priced every option with. */
+export interface AppliedCoupon {
+  readonly code: string;
+  readonly percentOff: number;
+}
+
 export interface Hold {
   readonly holdId: string;
   readonly eventId: string;
@@ -27,12 +33,15 @@ export interface Hold {
   readonly expiresAt: string;
   readonly seats: readonly HeldSeat[];
   readonly total: number;
+  /** Null unless the hold was asked for with a coupon. */
+  readonly coupon: AppliedCoupon | null;
 }
 
 export interface PlaceOrderRequest {
   readonly holdId: string;
   readonly tickets: readonly { readonly seatId: string; readonly type: TicketType }[];
   readonly paymentMethod: PaymentMethod;
+  readonly couponCode?: string;
 }
 
 /** Just what the checkout needs back from an order: where to go next. */

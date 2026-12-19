@@ -163,6 +163,11 @@ const POLL_MS = 2000;
               </tfoot>
             </table>
           </div>
+          @if (current.couponCode) {
+            <p class="muted">
+              Preços com o cupom <strong>{{ current.couponCode }}</strong>.
+            </p>
+          }
         </section>
       </article>
     } @else {

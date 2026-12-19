@@ -12,7 +12,7 @@ import { OrderPage } from './order-page';
 const ORDER_URL = '/api/booking/orders/o-1';
 const PAYMENT_URL = '/api/payments/orders/o-1';
 
-function orderOf(status: OrderStatus): Order {
+function orderOf(status: OrderStatus, couponCode: string | null = null): Order {
   return {
     orderId: 'o-1',
     holdId: 'h-1',
@@ -22,6 +22,7 @@ function orderOf(status: OrderStatus): Order {
     status,
     paymentMethod: 'PIX',
     totalAmount: 297,
+    couponCode,
     expiresAt: new Date(Date.now() + 15 * 60_000).toISOString(),
     createdAt: new Date().toISOString(),
     confirmedAt: null,
@@ -130,6 +131,15 @@ describe('OrderPage', () => {
     expect(textOf(harness.routeNativeElement)).toContain('O banco recusou o pagamento');
     await waitRound();
     backend.expectNone(ORDER_URL);
+  });
+
+  it('names the coupon the prices were taken with', async () => {
+    const harness = await open();
+    backend.expectOne(ORDER_URL).flush(orderOf('CONFIRMED', 'ESGOTADO10'));
+    backend.expectOne(PAYMENT_URL).flush({ ...PAYMENT, status: 'APPROVED' });
+    await settle();
+
+    expect(textOf(harness.routeNativeElement)).toContain('Preços com o cupom ESGOTADO10');
   });
 
   it('stops at an order of someone else', async () => {
