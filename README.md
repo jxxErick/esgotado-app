@@ -138,7 +138,13 @@ curl -N http://localhost:8040/api/booking/events/<id-do-evento>/seats/stream
 | Ver a cobrança e "pagar no app do banco" | `GET /api/psp/charges/{id}`, `POST /api/psp/charges/{id}/pay` | qualquer um |
 | Meus ingressos, cada um com o QR assinado em Ed25519 | `GET /api/booking/tickets` | cliente |
 
-O cupom tira a sua porcentagem do preço de cada ingresso, inteira ou meia, antes da taxa. Cada pedido gasta um uso, e dois pedidos disputando o último não levam os dois: um deles ouve que o cupom acabou. O pedido que vence ou tem o cartão recusado devolve o uso ([design §7.6](docs/02-design.md#76-preço-e-cupom)).
+O cupom tira a sua porcentagem do preço de cada ingresso, inteira ou meia, antes da taxa. Cada pedido gasta um uso, e dois pedidos disputando o último não levam os dois: um deles ouve que o cupom acabou. O pedido que vence ou tem o cartão recusado devolve o uso ([design §7.6](docs/02-design.md#76-preço-e-cupom)). Para conferir na stack que está no ar:
+
+```bash
+node scripts/check-coupon.mjs
+```
+
+Ele publica um evento, cria como `organizador` um cupom de 10% com um uso só e confere que o cliente não cria cupom, que o código repetido e o desconto acima de 90% são recusados, que a reserva com o cupom mostra a inteira de 60 por 54,00 + 5,40 de taxa sem gastar nada e que o pedido pago leva o uso. Depois, a reserva e o pedido seguintes ouvem que o cupom acabou, e nada muda.
 
 O pagamento chama o banco fora de qualquer transação, com timeout, retry e circuit breaker; a cobrança que o banco não aceitou volta a ser tentada com pausas cada vez maiores, até 60 s, enquanto o pedido não vence. O webhook do banco chega assinado com HMAC e vale uma vez só. O pedido que vence devolve os assentos e cancela a cobrança; se o dinheiro chegar mesmo assim, ele volta sozinho num estorno. O banco aprova o cartão sozinho em um segundo; com `PSP_CARD_DECLINE_RATE` no `.env`, ele passa a recusar uma parte.
 
