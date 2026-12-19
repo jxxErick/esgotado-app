@@ -8,6 +8,7 @@ import {
   input,
   linkedSignal,
   signal,
+  viewChild,
 } from '@angular/core';
 import { Title } from '@angular/platform-browser';
 import { RouterLink } from '@angular/router';
@@ -16,6 +17,7 @@ import { ProblemAlert } from '../../../core/components/problem-alert';
 import { ApiProblem } from '../../../core/models/api-problem';
 import { categoryLabel } from '../../../core/models/event-category';
 import { LiveSeats } from '../../../core/services/live-seats';
+import { CouponPanel } from '../components/coupon-panel';
 import { PriceForm } from '../components/price-form';
 import { SalesPanel } from '../components/sales-panel';
 import { OrganizerEvent, PriceChange } from '../models/organizer';
@@ -28,7 +30,7 @@ import { OrganizerApi } from '../services/organizer-api';
  */
 @Component({
   selector: 'app-organizer-event-page',
-  imports: [CurrencyPipe, DatePipe, RouterLink, ProblemAlert, PriceForm, SalesPanel],
+  imports: [CurrencyPipe, DatePipe, RouterLink, ProblemAlert, PriceForm, SalesPanel, CouponPanel],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (events.error(); as error) {
@@ -138,6 +140,7 @@ import { OrganizerApi } from '../services/organizer-api';
                 </p>
               }
               <app-sales-panel [report]="report" />
+              <app-coupon-panel [eventId]="current.id" />
             } @else if (salesProblem(); as problem) {
               @if (problem.status === 404) {
                 <p class="card loading" role="status">
@@ -172,6 +175,7 @@ export class OrganizerEventPage {
 
   private readonly api = inject(OrganizerApi);
   private readonly liveSeats = inject(LiveSeats);
+  private readonly couponPanel = viewChild(CouponPanel);
 
   protected readonly events = this.api.events();
   protected readonly event = computed(
@@ -212,7 +216,8 @@ export class OrganizerEventPage {
         title.setTitle(`${event.title} | Organizador | Esgotado`);
       }
     });
-    // Every change of a seat may be a sale: ask again, at most twice a second
+    // Every change of a seat may be a sale, and a sale or an expired order moves the coupons' uses: ask again, at
+    // most twice a second
     effect((onCleanup) => {
       const eventId = this.onSale();
       if (!eventId) {
@@ -225,7 +230,10 @@ export class OrganizerEventPage {
           filter((event) => event.kind === 'changed' || (event.kind === 'opened' && opened++ > 0)),
           auditTime(500),
         )
-        .subscribe(() => this.sales.reload());
+        .subscribe(() => {
+          this.sales.reload();
+          this.couponPanel()?.reload();
+        });
       onCleanup(() => subscription.unsubscribe());
     });
     // Right after publishing the booking may not know the sale yet (404): it shows up in a moment

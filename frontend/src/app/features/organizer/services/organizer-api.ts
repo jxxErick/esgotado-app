@@ -1,6 +1,7 @@
 import { HttpClient, HttpResourceRef, httpResource } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
+import { Coupon, NewCoupon } from '../models/coupon';
 import { NewEvent, NewVenue, OrganizerEvent, PriceChange, Venue } from '../models/organizer';
 import { SalesReport } from '../models/sales-report';
 
@@ -38,6 +39,19 @@ export class OrganizerApi {
     return this.http.post<OrganizerEvent>(
       `/api/catalog/events/${encodeURIComponent(eventId)}/publish`,
       null,
+    );
+  }
+
+  coupons(eventId: () => string): HttpResourceRef<Coupon[] | undefined> {
+    return httpResource<Coupon[]>(
+      () => `/api/booking/events/${encodeURIComponent(eventId())}/coupons`,
+    );
+  }
+
+  createCoupon(eventId: string, coupon: NewCoupon): Observable<Coupon> {
+    return this.http.post<Coupon>(
+      `/api/booking/events/${encodeURIComponent(eventId)}/coupons`,
+      coupon,
     );
   }
 

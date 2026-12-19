@@ -7,6 +7,7 @@ import { button, textOf, type } from '../../../../testing/dom';
 import { FakeEventSource, eventSources } from '../../../../testing/fake-event-source';
 import { PT_BR } from '../../../../testing/locale';
 import { EVENT_SOURCE } from '../../../core/services/live-seats';
+import { Coupon } from '../models/coupon';
 import { OrganizerEvent } from '../models/organizer';
 import { SalesReport } from '../models/sales-report';
 import { OrganizerEventPage } from './organizer-event-page';
@@ -49,6 +50,16 @@ const REPORT: SalesReport = {
   ticketRevenue: 0,
   serviceFees: 0,
   sectors: [],
+};
+
+const COUPONS_URL = '/api/booking/events/e-1/coupons';
+
+const COUPON: Coupon = {
+  code: 'ESGOTADO10',
+  percentOff: 10,
+  maxUses: 50,
+  used: 0,
+  createdAt: '2026-12-19T15:00:00Z',
 };
 
 describe('OrganizerEventPage', () => {
@@ -109,6 +120,7 @@ describe('OrganizerEventPage', () => {
 
     const sales = await vi.waitFor(() => backend.expectOne('/api/booking/events/e-1/sales'));
     sales.flush(REPORT);
+    (await vi.waitFor(() => backend.expectOne(COUPONS_URL))).flush([]);
     await harness.fixture.whenStable();
     expect(textOf(root)).toContain('Evento publicado!');
     expect(textOf(root)).toContain('Ingressos vendidos 0 de 300 lugares');
@@ -121,6 +133,7 @@ describe('OrganizerEventPage', () => {
       publishedAt: '2026-12-13T12:00:00Z',
     });
     (await vi.waitFor(() => backend.expectOne('/api/booking/events/e-1/sales'))).flush(REPORT);
+    (await vi.waitFor(() => backend.expectOne(COUPONS_URL))).flush([COUPON]);
     await harness.fixture.whenStable();
 
     streams[0].open();
@@ -135,8 +148,12 @@ describe('OrganizerEventPage', () => {
       seats: { total: 300, available: 299, held: 0, sold: 1 },
       ticketsSold: 1,
     });
+    // The sale took a use of the coupon
+    (await vi.waitFor(() => backend.expectOne(COUPONS_URL))).flush([{ ...COUPON, used: 1 }]);
     await harness.fixture.whenStable();
-    expect(textOf(harness.routeNativeElement)).toContain('Ingressos vendidos 1 de 300 lugares');
+    const text = textOf(harness.routeNativeElement);
+    expect(text).toContain('Ingressos vendidos 1 de 300 lugares');
+    expect(text).toContain('ESGOTADO10 10% 1 de 50');
   });
 
   it('waits for the sale to open right after publishing', async () => {
