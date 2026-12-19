@@ -7,6 +7,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import br.dev.erick.soldout.booking.config.BookingProperties;
 import br.dev.erick.soldout.booking.config.SecurityConfig;
 import br.dev.erick.soldout.booking.service.CheckInService;
+import br.dev.erick.soldout.booking.service.CouponService;
 import br.dev.erick.soldout.booking.service.HoldService;
 import br.dev.erick.soldout.booking.service.OrderService;
 import br.dev.erick.soldout.booking.service.SalesReportService;
@@ -51,6 +52,7 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
 @MockitoBean(
         types = {
             CheckInService.class,
+            CouponService.class,
             HoldService.class,
             OrderService.class,
             SalesReportService.class,
@@ -76,6 +78,8 @@ class RouteSecurityTest {
             Route.only("customer", HttpMethod.POST, "/waiting-room/{eventId}/join"),
             Route.only("customer", HttpMethod.GET, "/waiting-room/{eventId}"),
             Route.only("organizer", HttpMethod.GET, "/events/{eventId}/sales"),
+            Route.only("organizer", HttpMethod.POST, "/events/{eventId}/coupons"),
+            Route.only("organizer", HttpMethod.GET, "/events/{eventId}/coupons"),
             Route.only("gate", HttpMethod.POST, "/check-ins"),
             Route.only("gate", HttpMethod.GET, "/check-ins/events"));
 

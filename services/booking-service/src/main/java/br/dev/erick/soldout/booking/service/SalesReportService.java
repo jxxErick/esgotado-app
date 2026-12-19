@@ -31,7 +31,7 @@ public class SalesReportService {
         EventSale sale =
                 sales.findById(eventId).orElseThrow(() -> new NotFoundException(EventSaleService.SALE_NOT_FOUND));
         if (!sale.isOrganizedBy(organizerId)) {
-            throw new ForbiddenException("Esse evento é de outro organizador.");
+            throw new ForbiddenException(EventSaleService.OTHER_ORGANIZER);
         }
         return SalesReportResponse.of(
                 sale,

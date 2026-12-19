@@ -23,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class EventSaleService {
 
     static final String SALE_NOT_FOUND = "Não há vendas abertas para esse evento.";
+    static final String OTHER_ORGANIZER = "Esse evento é de outro organizador.";
 
     private static final Logger log = LoggerFactory.getLogger(EventSaleService.class);
 

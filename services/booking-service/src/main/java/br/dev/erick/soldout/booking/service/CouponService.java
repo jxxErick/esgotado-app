@@ -1,0 +1,73 @@
+package br.dev.erick.soldout.booking.service;
+
+import br.dev.erick.soldout.booking.dto.CouponResponse;
+import br.dev.erick.soldout.booking.dto.CreateCouponRequest;
+import br.dev.erick.soldout.booking.exception.BusinessRuleException;
+import br.dev.erick.soldout.booking.exception.ConflictException;
+import br.dev.erick.soldout.booking.exception.ForbiddenException;
+import br.dev.erick.soldout.booking.exception.NotFoundException;
+import br.dev.erick.soldout.booking.model.Coupon;
+import br.dev.erick.soldout.booking.model.EventSale;
+import br.dev.erick.soldout.booking.repository.CouponRepository;
+import br.dev.erick.soldout.booking.repository.EventSaleRepository;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/** The discount coupons of an event. Only its own organizer creates and sees them (RF06). */
+@Service
+public class CouponService {
+
+    private static final Logger log = LoggerFactory.getLogger(CouponService.class);
+
+    private final CouponRepository coupons;
+    private final EventSaleRepository sales;
+    private final Clock clock;
+
+    public CouponService(CouponRepository coupons, EventSaleRepository sales, Clock clock) {
+        this.coupons = coupons;
+        this.sales = sales;
+        this.clock = clock;
+    }
+
+    /** One code per event; the unique key on (event, code) still stops two requests racing for the same code. */
+    @Transactional
+    public CouponResponse create(UUID eventId, UUID organizerId, CreateCouponRequest request) {
+        EventSale sale = ownSale(eventId, organizerId);
+        Instant now = clock.instant();
+        if (sale.isOverAt(now)) {
+            throw new BusinessRuleException("As vendas deste evento já terminaram.");
+        }
+        String code = Coupon.normalize(request.code());
+        if (coupons.existsByEventIdAndCode(eventId, code)) {
+            throw new ConflictException("Este evento já tem o cupom " + code + ".");
+        }
+        Coupon coupon = coupons.save(new Coupon(eventId, code, request.percentOff(), request.maxUses(), now));
+        log.info(
+                "Coupon {} created for event {}: {}% off, {} uses",
+                code, eventId, coupon.getPercentOff(), coupon.getMaxUses());
+        return CouponResponse.of(coupon);
+    }
+
+    @Transactional(readOnly = true)
+    public List<CouponResponse> list(UUID eventId, UUID organizerId) {
+        ownSale(eventId, organizerId);
+        return coupons.findByEventIdOrderByCreatedAtAsc(eventId).stream()
+                .map(CouponResponse::of)
+                .toList();
+    }
+
+    private EventSale ownSale(UUID eventId, UUID organizerId) {
+        EventSale sale =
+                sales.findById(eventId).orElseThrow(() -> new NotFoundException(EventSaleService.SALE_NOT_FOUND));
+        if (!sale.isOrganizedBy(organizerId)) {
+            throw new ForbiddenException(EventSaleService.OTHER_ORGANIZER);
+        }
+        return sale;
+    }
+}

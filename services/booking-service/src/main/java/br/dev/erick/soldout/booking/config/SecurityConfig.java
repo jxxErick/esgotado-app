@@ -52,6 +52,8 @@ public class SecurityConfig {
                         // The service also checks that the event is the organizer's own (RF06)
                         .requestMatchers(HttpMethod.GET, "/events/{eventId}/sales")
                         .hasRole(ORGANIZER)
+                        .requestMatchers("/events/{eventId}/coupons")
+                        .hasRole(ORGANIZER)
                         .requestMatchers("/check-ins", "/check-ins/**")
                         .hasRole(GATE)
                         .anyRequest()
