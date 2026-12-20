@@ -9,7 +9,8 @@ import org.springframework.stereotype.Component;
 
 /**
  * The buyer's coupon: its share off the ticket, rounded to the cent. Comes after the meia, so it is a share of what the
- * ticket costs, and before the fee, which is charged on what is left.
+ * ticket costs, and before the fee, which is charged on what is left. Without a coupon (0%) the buyer pays the whole
+ * share, and the price stays as it was.
  */
 @Component
 @Order(15)
@@ -19,9 +20,6 @@ public class CouponRule implements PriceRule {
 
     @Override
     public PriceBreakdown apply(PricingContext context, PriceBreakdown current) {
-        if (context.couponPercentOff() == 0) {
-            return current;
-        }
         BigDecimal paidShare = BigDecimal.valueOf(100L - context.couponPercentOff());
         return current.withUnitPrice(current.unitPrice().multiply(paidShare).divide(HUNDRED, 2, RoundingMode.HALF_UP));
     }
