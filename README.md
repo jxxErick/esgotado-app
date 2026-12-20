@@ -244,7 +244,10 @@ mvn verify                      # todos os módulos: testes, ArchUnit, Spotless 
 mvn spotless:apply              # formata o Java
 cd frontend && npm ci && npm start   # Angular em http://localhost:4200, com /api e /auth indo para a stack do Docker
 cd frontend && npx ng test --watch=false   # testes do site (Vitest)
+mvn -pl services/booking-service -am test-compile org.pitest:pitest-maven:mutationCoverage -Djacoco.skip=true   # testes de mutação do booking (sem Docker); payment-service para o pagamento
 ```
+
+**Testes de mutação.** O PIT muda o código das regras de preço e das máquinas de estado (pedido, reserva, cupom, pagamento e estorno), um pedacinho por vez, e confere se algum teste unitário percebe cada mudança. Os dois serviços estão em 100%: os 91 mutantes do booking e os 97 do pagamento morrem, e o workflow `mutation.yml` roda de novo quando essas classes ou os testes delas mudam. Chegar lá achou testes que faltavam (a tabela inteira de status do pedido e do pagamento, o estorno, que não tinha teste) e três trechos que não mudavam nada, que saíram do código: o atalho do cupom de 0% e duas checagens repetidas do pagamento. O relatório fica em `services/<serviço>/target/pit-reports/index.html`.
 
 ## Documentação
 

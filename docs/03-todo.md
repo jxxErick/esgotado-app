@@ -115,4 +115,4 @@
 - E-mail com o ingresso
 - Contratos de mensagem em JSON Schema conferidos nos testes de produtor e consumidor
 - Deploy em Kubernetes com HPA no booking
-- Testes de mutação (PIT) nas regras de preço e nas máquinas de estado
+- [x] Testes de mutação (PIT) nas regras de preço e nas máquinas de estado: 100% no booking e no pagamento, no CI quando essas classes mudam ([padrões §8](04-code-standards.md#8-testes))
