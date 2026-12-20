@@ -135,6 +135,8 @@
                         <param>br.dev.erick.soldout.payment.model.Refund</param>
                         <param>br.dev.erick.soldout.payment.model.ChargeEvent</param>
                     </targetClasses>
+                    <!-- Every mutant has to die: a survivor is a missing test, or code that changes nothing -->
+                    <mutationThreshold>100</mutationThreshold>
                     <targetTests>
                         <param>br.dev.erick.soldout.payment.model.*Test</param>
                     </targetTests>

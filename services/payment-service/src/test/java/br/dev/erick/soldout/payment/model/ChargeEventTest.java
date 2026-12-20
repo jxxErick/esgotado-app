@@ -14,4 +14,12 @@ class ChargeEventTest {
         assertThat(ChargeEvent.of("charge.canceled")).isEmpty();
         assertThat(ChargeEvent.of("CHARGE.PAID")).isEmpty();
     }
+
+    @Test
+    void everyEventReadsBackFromItsOwnCode() {
+        for (ChargeEvent event : ChargeEvent.values()) {
+            assertThat(ChargeEvent.of(event.code())).contains(event);
+        }
+        assertThat(ChargeEvent.DECLINED.code()).isEqualTo("charge.declined");
+    }
 }

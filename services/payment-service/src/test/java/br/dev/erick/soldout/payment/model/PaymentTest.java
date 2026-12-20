@@ -5,6 +5,7 @@ import static br.dev.erick.soldout.payment.model.PaymentFixtures.CHARGE_ID;
 import static br.dev.erick.soldout.payment.model.PaymentFixtures.CUSTOMER_ID;
 import static br.dev.erick.soldout.payment.model.PaymentFixtures.EXPIRES_AT;
 import static br.dev.erick.soldout.payment.model.PaymentFixtures.NOW;
+import static br.dev.erick.soldout.payment.model.PaymentFixtures.ORDER_ID;
 import static br.dev.erick.soldout.payment.model.PaymentFixtures.PIX_CODE;
 import static br.dev.erick.soldout.payment.model.PaymentFixtures.approvedPix;
 import static br.dev.erick.soldout.payment.model.PaymentFixtures.awaitingPix;
@@ -22,12 +23,27 @@ class PaymentTest {
 
         assertThat(payment.getId()).isNotNull();
         assertThat(payment.getStatus()).isEqualTo(PaymentStatus.PENDING);
+        assertThat(payment.getOrderId()).isEqualTo(ORDER_ID);
+        assertThat(payment.getCustomerId()).isEqualTo(CUSTOMER_ID);
+        assertThat(payment.getMethod()).isEqualTo(PaymentMethod.PIX);
+        assertThat(payment.getCreatedAt()).isEqualTo(NOW);
+        assertThat(payment.getUpdatedAt()).isEqualTo(NOW);
         assertThat(payment.getAmount()).isEqualByComparingTo(AMOUNT);
         assertThat(payment.getExpiresAt()).isEqualTo(EXPIRES_AT);
         assertThat(payment.getNextAttemptAt()).isEqualTo(NOW.plusSeconds(30));
         assertThat(payment.awaitsCharge()).isTrue();
+        assertThat(payment.isApproved()).isFalse();
         assertThat(payment.isOwnedBy(CUSTOMER_ID)).isTrue();
         assertThat(payment.isOwnedBy(UUID.randomUUID())).isFalse();
+    }
+
+    @Test
+    void keepsTheTraceOfTheOrderThatAskedForIt() {
+        Payment payment = pendingPayment(PaymentMethod.PIX);
+
+        payment.keepTrace("00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01");
+
+        assertThat(payment.getTraceparent()).isEqualTo("00-0af7651916cd43dd8448eb211c80319c-b7ad6b7169203331-01");
     }
 
     @Test
@@ -41,25 +57,43 @@ class PaymentTest {
         assertThat(payment.getPspChargeId()).isEqualTo(CHARGE_ID);
         assertThat(payment.getPixCopyPaste()).isEqualTo(PIX_CODE);
         assertThat(payment.getNextAttemptAt()).isNull();
+        assertThat(payment.getUpdatedAt()).isEqualTo(NOW.plusSeconds(1));
         assertThat(payment.awaitsCharge()).isFalse();
     }
 
     @Test
-    void aChargeThatArrivesAfterTheOrderEndedIsNotWanted() {
-        Payment payment = pendingPayment(PaymentMethod.PIX);
-        payment.expire(NOW.plusSeconds(1));
+    void theFirstChargeRecordedStays() {
+        Payment payment = awaitingPix();
 
-        boolean wanted = payment.recordCharge(new CreatedCharge(CHARGE_ID, PIX_CODE), NOW.plusSeconds(2));
+        payment.recordCharge(new CreatedCharge("ch_second", "another code"), NOW.plusSeconds(5));
 
-        assertThat(wanted).isFalse();
-        assertThat(payment.getStatus()).isEqualTo(PaymentStatus.EXPIRED);
         assertThat(payment.getPspChargeId()).isEqualTo(CHARGE_ID);
+        assertThat(payment.getPixCopyPaste()).isEqualTo(PIX_CODE);
+        assertThat(payment.getStatus()).isEqualTo(PaymentStatus.AWAITING_PAYMENT);
+    }
+
+    @Test
+    void aChargeThatArrivesAfterTheOrderEndedIsNotWanted() {
+        Payment expired = pendingPayment(PaymentMethod.PIX);
+        expired.expire(NOW.plusSeconds(1));
+        Payment cancelled = pendingPayment(PaymentMethod.PIX);
+        cancelled.cancel(NOW.plusSeconds(1));
+
+        assertThat(expired.recordCharge(new CreatedCharge(CHARGE_ID, PIX_CODE), NOW.plusSeconds(2)))
+                .isFalse();
+        assertThat(cancelled.recordCharge(new CreatedCharge(CHARGE_ID, PIX_CODE), NOW.plusSeconds(2)))
+                .isFalse();
+        assertThat(expired.getStatus()).isEqualTo(PaymentStatus.EXPIRED);
+        assertThat(cancelled.getStatus()).isEqualTo(PaymentStatus.CANCELLED);
+        assertThat(expired.getPspChargeId()).isEqualTo(CHARGE_ID);
     }
 
     @Test
     void aWebhookThatBeatTheChargeRecordingStays() {
         Payment payment = pendingPayment(PaymentMethod.CARD);
         payment.approve(CHARGE_ID, NOW.plusSeconds(1));
+        assertThat(payment.getPspChargeId()).isEqualTo(CHARGE_ID);
+        assertThat(payment.isApproved()).isTrue();
 
         boolean wanted = payment.recordCharge(new CreatedCharge(CHARGE_ID, null), NOW.plusSeconds(2));
 
@@ -69,12 +103,22 @@ class PaymentTest {
     }
 
     @Test
+    void anApprovalKeepsTheChargeItAlreadyKnows() {
+        Payment payment = awaitingPix();
+
+        assertThat(payment.approve("ch_other", NOW.plusSeconds(30))).isTrue();
+
+        assertThat(payment.getPspChargeId()).isEqualTo(CHARGE_ID);
+        assertThat(payment.getApprovedAt()).isEqualTo(NOW.plusSeconds(30));
+    }
+
+    @Test
     void theMoneyAlwaysWinsEvenAfterTheOrderEnded() {
         Payment cancelled = awaitingPix();
-        cancelled.cancel(NOW.plusSeconds(600));
         Payment expired = awaitingPix();
-        expired.expire(NOW.plusSeconds(600));
 
+        assertThat(cancelled.cancel(NOW.plusSeconds(600))).isTrue();
+        assertThat(expired.expire(NOW.plusSeconds(600))).isTrue();
         assertThat(cancelled.approve(CHARGE_ID, NOW.plusSeconds(601))).isTrue();
         assertThat(expired.approve(CHARGE_ID, NOW.plusSeconds(601))).isTrue();
         assertThat(cancelled.getStatus()).isEqualTo(PaymentStatus.APPROVED);
