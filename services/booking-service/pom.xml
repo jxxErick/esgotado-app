@@ -115,6 +115,37 @@
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
             </plugin>
+            <!--
+                The price rules and the order and hold state machines, against their own unit tests:
+                ./mvnw -pl services/booking-service -am test-compile org.pitest:pitest-maven:mutationCoverage -Djacoco.skip=true
+            -->
+            <plugin>
+                <groupId>org.pitest</groupId>
+                <artifactId>pitest-maven</artifactId>
+                <configuration>
+                    <skip>false</skip>
+                    <targetClasses>
+                        <param>br.dev.erick.soldout.booking.service.pricing.*</param>
+                        <param>br.dev.erick.soldout.booking.service.PricingService</param>
+                        <param>br.dev.erick.soldout.booking.model.PriceBreakdown</param>
+                        <param>br.dev.erick.soldout.booking.model.PricingContext</param>
+                        <param>br.dev.erick.soldout.booking.model.OrderStatus</param>
+                        <param>br.dev.erick.soldout.booking.model.CustomerOrder</param>
+                        <param>br.dev.erick.soldout.booking.model.OrderItem</param>
+                        <param>br.dev.erick.soldout.booking.model.Hold</param>
+                        <param>br.dev.erick.soldout.booking.model.Coupon</param>
+                    </targetClasses>
+                    <!-- The ids come from JPA when a row is saved: the repository tests cover them -->
+                    <excludedMethods>
+                        <param>getId</param>
+                    </excludedMethods>
+                    <targetTests>
+                        <param>br.dev.erick.soldout.booking.service.pricing.*Test</param>
+                        <param>br.dev.erick.soldout.booking.service.PricingServiceTest</param>
+                        <param>br.dev.erick.soldout.booking.model.*Test</param>
+                    </targetTests>
+                </configuration>
+            </plugin>
         </plugins>
     </build>
 </project>

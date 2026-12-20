@@ -36,6 +36,8 @@
         <spotless.version>3.12.0</spotless.version>
         <palantir-java-format.version>2.103.0</palantir-java-format.version>
         <jacoco.version>0.8.16</jacoco.version>
+        <pitest.version>1.31.0</pitest.version>
+        <pitest-junit5.version>1.2.3</pitest-junit5.version>
         <!-- filled by JaCoCo; empty when it is skipped -->
         <argLine/>
     </properties>
@@ -87,6 +89,38 @@
                     <groupId>org.jacoco</groupId>
                     <artifactId>jacoco-maven-plugin</artifactId>
                     <version>${jacoco.version}</version>
+                </plugin>
+                <!--
+                    Mutation tests, on demand and per service: a service turns them on by naming its target classes
+                    and the unit tests that have to catch the mutants (docs/04-code-standards.md §8); the other modules
+                    skip. Run with -Djacoco.skip=true: the JaCoCo agent in PIT's test JVMs gets in the way.
+                -->
+                <plugin>
+                    <groupId>org.pitest</groupId>
+                    <artifactId>pitest-maven</artifactId>
+                    <version>${pitest.version}</version>
+                    <dependencies>
+                        <dependency>
+                            <groupId>org.pitest</groupId>
+                            <artifactId>pitest-junit5-plugin</artifactId>
+                            <version>${pitest-junit5.version}</version>
+                        </dependency>
+                    </dependencies>
+                    <configuration>
+                        <skip>true</skip>
+                        <mutators>
+                            <mutator>STRONGER</mutator>
+                        </mutators>
+                        <threads>2</threads>
+                        <timestampedReports>false</timestampedReports>
+                        <outputFormats>
+                            <param>HTML</param>
+                            <param>XML</param>
+                        </outputFormats>
+                        <jvmArgs>
+                            <jvmArg>-XX:+EnableDynamicAgentLoading</jvmArg>
+                        </jvmArgs>
+                    </configuration>
                 </plugin>
             </plugins>
         </pluginManagement>
