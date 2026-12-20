@@ -10,8 +10,10 @@ import static br.dev.erick.soldout.booking.model.ModelFixtures.activeHold;
 import static br.dev.erick.soldout.booking.model.ModelFixtures.pendingOrder;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.tuple;
 
 import br.dev.erick.soldout.booking.exception.ConflictException;
+import java.math.BigDecimal;
 import org.junit.jupiter.api.Test;
 
 class CustomerOrderTest {
@@ -23,15 +25,38 @@ class CustomerOrderTest {
         CustomerOrder order = pendingOrder(hold);
 
         assertThat(order.getStatus()).isEqualTo(OrderStatus.PENDING_PAYMENT);
-        assertThat(order.getHoldId()).isEqualTo(hold.getId());
+        assertThat(order.isAwaitingPayment()).isTrue();
+        assertThat(order.getHoldId()).isNotNull().isEqualTo(hold.getId());
         assertThat(order.getEventId()).isEqualTo(EVENT_ID);
+        assertThat(order.getCustomerId()).isEqualTo(CUSTOMER);
+        assertThat(order.getPaymentMethod()).isEqualTo(PaymentMethod.PIX);
+        assertThat(order.getCouponCode()).isNull();
+        assertThat(order.getCreatedAt()).isEqualTo(NOW);
         assertThat(order.getExpiresAt()).isEqualTo(hold.getExpiresAt());
         assertThat(order.getTotalAmount()).isEqualByComparingTo("297.00");
         assertThat(order.getItems()).extracting(OrderItem::getSeatId).containsExactly(A1, A2);
         assertThat(order.getItems()).extracting(OrderItem::getPosition).containsExactly(0, 1);
         assertThat(order.getItems().get(1).total()).isEqualByComparingTo("99.00");
+        assertThat(order.getItems())
+                .extracting(
+                        OrderItem::getSectorName,
+                        OrderItem::getRowLabel,
+                        OrderItem::getNumber,
+                        OrderItem::getTicketType,
+                        OrderItem::getUnitPrice,
+                        OrderItem::getServiceFee)
+                .containsExactly(
+                        tuple("Pista", "A", 1, TicketType.FULL, new BigDecimal("180.00"), new BigDecimal("18.00")),
+                        tuple("Pista", "A", 2, TicketType.HALF, new BigDecimal("90.00"), new BigDecimal("9.00")));
         assertThat(order.isOwnedBy(CUSTOMER)).isTrue();
         assertThat(order.isOwnedBy(OTHER_CUSTOMER)).isFalse();
+    }
+
+    @Test
+    void keepsTheCouponItWasPlacedWith() {
+        CustomerOrder order = pendingOrder(hold, "NATAL25");
+
+        assertThat(order.getCouponCode()).isEqualTo("NATAL25");
     }
 
     @Test

@@ -1,6 +1,7 @@
 package br.dev.erick.soldout.booking.model;
 
 import static br.dev.erick.soldout.booking.model.ModelFixtures.CUSTOMER;
+import static br.dev.erick.soldout.booking.model.ModelFixtures.EVENT_ID;
 import static br.dev.erick.soldout.booking.model.ModelFixtures.HOLD_DURATION;
 import static br.dev.erick.soldout.booking.model.ModelFixtures.NOW;
 import static br.dev.erick.soldout.booking.model.ModelFixtures.OTHER_CUSTOMER;
@@ -19,8 +20,13 @@ class HoldTest {
         Hold hold = activeHold(CUSTOMER);
 
         assertThat(hold.isActive()).isTrue();
+        assertThat(hold.getStatus()).isEqualTo(HoldStatus.ACTIVE);
+        assertThat(hold.getEventId()).isEqualTo(EVENT_ID);
+        assertThat(hold.getCustomerId()).isEqualTo(CUSTOMER);
+        assertThat(hold.getIdempotencyKey()).isEqualTo("key-1");
         assertThat(hold.getExpiresAt()).isEqualTo(NOW.plus(HOLD_DURATION));
         assertThat(hold.getCreatedAt()).isEqualTo(NOW);
+        assertThat(hold.getEndedAt()).isNull();
     }
 
     @Test

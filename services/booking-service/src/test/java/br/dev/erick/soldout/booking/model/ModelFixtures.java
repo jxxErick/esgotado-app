@@ -101,6 +101,11 @@ public final class ModelFixtures {
 
     /** A1 as inteira (180 + 18 fee) and A2 as meia (90 + 9 fee), paid by Pix: R$ 297 in all. */
     public static CustomerOrder pendingOrder(Hold hold) {
+        return pendingOrder(hold, null);
+    }
+
+    /** The same order, placed with a coupon; the prices stay the fixture's. */
+    public static CustomerOrder pendingOrder(Hold hold, String couponCode) {
         List<PricedSeat> seats = List.of(
                 new PricedSeat(
                         pistaSeat(A1, 1),
@@ -110,7 +115,7 @@ public final class ModelFixtures {
                         pistaSeat(A2, 2),
                         TicketType.HALF,
                         new PriceBreakdown(new BigDecimal("90.00"), new BigDecimal("9.00"))));
-        CustomerOrder order = CustomerOrder.place(hold, PaymentMethod.PIX, seats, null, NOW);
+        CustomerOrder order = CustomerOrder.place(hold, PaymentMethod.PIX, seats, couponCode, NOW);
         ReflectionTestUtils.setField(order, "id", UUID.randomUUID());
         return order;
     }

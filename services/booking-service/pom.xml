@@ -139,6 +139,8 @@
                     <excludedMethods>
                         <param>getId</param>
                     </excludedMethods>
+                    <!-- Every mutant has to die: a survivor is a missing test, or code that changes nothing -->
+                    <mutationThreshold>100</mutationThreshold>
                     <targetTests>
                         <param>br.dev.erick.soldout.booking.service.pricing.*Test</param>
                         <param>br.dev.erick.soldout.booking.service.PricingServiceTest</param>
