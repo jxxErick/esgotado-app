@@ -120,6 +120,26 @@
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
             </plugin>
+            <!--
+                The payment and refund state machines and the webhook types that drive them, against their own unit
+                tests: ./mvnw -pl services/payment-service -am test-compile org.pitest:pitest-maven:mutationCoverage -Djacoco.skip=true
+            -->
+            <plugin>
+                <groupId>org.pitest</groupId>
+                <artifactId>pitest-maven</artifactId>
+                <configuration>
+                    <skip>false</skip>
+                    <targetClasses>
+                        <param>br.dev.erick.soldout.payment.model.PaymentStatus</param>
+                        <param>br.dev.erick.soldout.payment.model.Payment</param>
+                        <param>br.dev.erick.soldout.payment.model.Refund</param>
+                        <param>br.dev.erick.soldout.payment.model.ChargeEvent</param>
+                    </targetClasses>
+                    <targetTests>
+                        <param>br.dev.erick.soldout.payment.model.*Test</param>
+                    </targetTests>
+                </configuration>
+            </plugin>
         </plugins>
     </build>
 </project>
