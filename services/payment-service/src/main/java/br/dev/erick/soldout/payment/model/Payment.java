@@ -101,9 +101,8 @@ public class Payment {
             pixCopyPaste = charge.pixCopyPaste();
         }
         nextAttemptAt = null;
-        if (status == PaymentStatus.PENDING) {
-            moveTo(PaymentStatus.AWAITING_PAYMENT, now);
-        }
+        // Only a PENDING payment moves on: one a webhook already moved stays where it is
+        moveTo(PaymentStatus.AWAITING_PAYMENT, now);
         return status != PaymentStatus.CANCELLED && status != PaymentStatus.EXPIRED;
     }
 
@@ -146,9 +145,9 @@ public class Payment {
         return moveTo(PaymentStatus.REFUNDED, now);
     }
 
-    /** Still without a charge at the bank: what the retry job works on. */
+    /** Still without a charge at the bank: what the retry job works on. Recording a charge takes it out of PENDING. */
     public boolean awaitsCharge() {
-        return status == PaymentStatus.PENDING && pspChargeId == null;
+        return status == PaymentStatus.PENDING;
     }
 
     public boolean isApproved() {
