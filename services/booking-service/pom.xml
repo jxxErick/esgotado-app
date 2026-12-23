@@ -107,6 +107,11 @@
             <artifactId>architecture-rules</artifactId>
             <scope>test</scope>
         </dependency>
+        <dependency>
+            <groupId>br.dev.erick.soldout</groupId>
+            <artifactId>message-contracts</artifactId>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>

@@ -1,4 +1,4 @@
-# Build context: the repository root (the parent pom and the architecture rules come along)
+# Build context: the repository root (the parent pom, the architecture rules and the message contracts come along)
 FROM maven:3.9-eclipse-temurin-25 AS build
 WORKDIR /src
 # Every module pom, so the reactor resolves; only this app's sources
@@ -11,6 +11,7 @@ COPY services/payment-service/pom.xml services/payment-service/
 COPY psp-simulator/pom.xml psp-simulator/
 COPY gateway/pom.xml gateway/
 COPY architecture-rules/src architecture-rules/src
+COPY message-contracts/src message-contracts/src
 COPY services/booking-service/src services/booking-service/src
 RUN --mount=type=cache,target=/root/.m2 \
     mvn -B -q -pl services/booking-service -am package \
