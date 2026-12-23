@@ -21,6 +21,7 @@ catalog_db · booking_db · payment_db (um banco e um usuário por serviço) ─
 ```
 
 - **Três microsserviços de domínio**, cada um com o seu banco, a sua imagem e os seus testes. Eles nunca leem a tabela um do outro: conversam por Kafka, com outbox e inbox. Por que três, e por que estes: [ADR 0001](docs/adr/0001-three-microservices.md).
+- **As mensagens têm contrato:** o módulo `message-contracts` guarda um JSON Schema com exemplo para cada uma das 8, e só entra nos testes. Quem publica confere o JSON que sai do service; quem lê recebe o exemplo pelo listener e confere que nenhum campo se perdeu. Renomear um campo de um lado só quebra o build, e não a compra ([ADR 0005](docs/adr/0005-message-contracts.md)).
 - O **booking roda com duas instâncias** de propósito: toda trava precisa funcionar entre processos.
 - O **gateway** é a única porta da API: confere o token (e cada serviço confere de novo), limita as reservas e a fila por usuário e reparte o booking entre as duas instâncias. O webhook do banco, a criação de cobrança, o cancelamento e o estorno só existem na rede interna.
 

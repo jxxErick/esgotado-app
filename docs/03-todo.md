@@ -113,6 +113,6 @@
 - Pista sem assento marcado (contador por setor)
 - [x] Cupom de desconto (mais uma `PriceRule`): o organizador cria, o checkout aplica e cada pedido gasta um uso, que volta se o pedido não for pago **(RF30)**; ver o [design §7.6](02-design.md#76-preço-e-cupom)
 - E-mail com o ingresso
-- Contratos de mensagem em JSON Schema conferidos nos testes de produtor e consumidor
+- [x] Contratos de mensagem em JSON Schema conferidos nos testes de produtor e consumidor: módulo `message-contracts`, com as 8 mensagens conferidas dos dois lados ([ADR 0005](adr/0005-message-contracts.md), [design §4](02-design.md#4-mensagens))
 - Deploy em Kubernetes com HPA no booking
 - [x] Testes de mutação (PIT) nas regras de preço e nas máquinas de estado: 100% no booking e no pagamento, no CI quando essas classes mudam ([padrões §8](04-code-standards.md#8-testes))

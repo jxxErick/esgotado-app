@@ -87,7 +87,7 @@ Redis (booking): `seat-lock:{eventId}:{seatId}` (trava rápida, §5) e a fila de
 
 ## 4. Mensagens
 
-**Formato.** Chave = id do agregado (garante a ordem por pedido ou por evento). Valor = JSON do `record` da mensagem. Cabeçalhos: `message-id` (UUID), `message-type`, `occurred-at` (ISO-8601) e o `traceparent` do tracing. Nenhum serviço compartilha classe com outro: cada um tem o seu `record` em `dto/`, e os exemplos abaixo são o contrato.
+**Formato.** Chave = id do agregado (garante a ordem por pedido ou por evento). Valor = JSON do `record` da mensagem. Cabeçalhos: `message-id` (UUID), `message-type`, `occurred-at` (ISO-8601) e o `traceparent` do tracing. Nenhum serviço compartilha classe com outro: cada um tem o seu `record` em `dto/`. O contrato de cada mensagem é um JSON Schema em [`message-contracts`](../message-contracts/src/main/resources/contracts), conferido nos testes de quem publica e de quem lê; os exemplos abaixo só mostram a forma.
 
 | Tópico | Chave | Produtor | Consumidores | Tipos |
 |---|---|---|---|---|
@@ -123,6 +123,12 @@ Redis (booking): `seat-lock:{eventId}:{seatId}` (trava rápida, §5) e a fila de
 ```
 
 **Um listener por tópico.** Cada serviço lê um tópico com um único `@KafkaListener` que despacha pelo `message-type` (`OrderEventsListener` no payment, `PaymentResultListener` no booking). As mensagens de um pedido têm a mesma chave e caem na mesma partição, então chegam na ordem em que saíram: um `OrderExpired` nunca passa na frente do `OrderPlaced`. Dois listeners no mesmo grupo dividiriam as partições entre si; em grupos diferentes, perderiam essa ordem.
+
+**Mudar uma mensagem** começa pelo contrato, e o build mostra quem falta acompanhar:
+
+- **Campo novo:** entra no JSON Schema, no exemplo e em quem publica. O teste de quem lê pede a decisão: usar o campo ou escrever que o ignora. Quem publica sobe primeiro; quem ainda não conhece o campo o ignora.
+- **Valor novo** (uma forma de pagamento, por exemplo): quem lê sobe primeiro. Ele não consegue ler um valor que não conhece, e a mensagem iria para o `.DLT`.
+- **Renomear ou tirar um campo** é em duas etapas, porque os serviços sobem um de cada vez e ainda há mensagens antigas no tópico: publicar o novo junto com o antigo, trocar quem lê e só depois tirar o antigo.
 
 Por que Kafka e como nada se perde nem duplica: [ADR 0003](adr/0003-kafka-outbox-inbox.md) e §6. Por que os contratos são JSON Schema: [ADR 0005](adr/0005-message-contracts.md).
 
@@ -368,7 +374,7 @@ Estrutura: `src/app/core/` (auth, interceptors, layout e o que mais de uma tela 
 - `docker compose up -d --build` sobe Postgres 17 (um banco e um usuário por serviço + Keycloak), Redis, Kafka (KRaft, um broker), Keycloak, os serviços (booking ×2), o gateway e o front na porta 8040.
 - Memória: cada JVM com metade do limite do container para o heap (`-XX:MaxRAMPercentage=50`), `MALLOC_ARENA_MAX=2` e `-XX:TrimNativeHeapInterval=5000`; 512 MB por serviço e 768 MB para o gateway e cada booking (§14). Kafka com heap de 512 MB; Keycloak com heap de 512 MB num limite de 1 GB.
 - Os tópicos são criados pelos próprios serviços (`NewTopic`, 3 partições), com `auto.create.topics.enable=false`.
-- Cada serviço tem o próprio `Dockerfile`; o contexto de build é a raiz (o `pom.xml` pai e o `architecture-rules` entram no build), com cache do Maven entre os builds.
+- Cada serviço tem o próprio `Dockerfile`; o contexto de build é a raiz (o `pom.xml` pai, o `architecture-rules` e, nos três serviços, o `message-contracts` entram no build), com cache do Maven entre os builds.
 
 ## 14. Prova de carga
 
