@@ -252,4 +252,4 @@ mvn -pl services/booking-service -am test-compile org.pitest:pitest-maven:mutati
 ## Documentação
 
 - [Ideia](docs/00-idea.md) · [Requisitos](docs/01-requirements.md) · [Design](docs/02-design.md) · [Plano](docs/03-todo.md) · [Padrões de código](docs/04-code-standards.md)
-- Decisões: [três microsserviços](docs/adr/0001-three-microservices.md) · [camadas na raiz do serviço](docs/adr/0002-layers-at-service-root.md) · [Kafka com outbox e inbox](docs/adr/0003-kafka-outbox-inbox.md) · [duas travas de assento](docs/adr/0004-two-seat-locks.md)
+- Decisões: [três microsserviços](docs/adr/0001-three-microservices.md) · [camadas na raiz do serviço](docs/adr/0002-layers-at-service-root.md) · [Kafka com outbox e inbox](docs/adr/0003-kafka-outbox-inbox.md) · [duas travas de assento](docs/adr/0004-two-seat-locks.md) · [contratos das mensagens](docs/adr/0005-message-contracts.md)

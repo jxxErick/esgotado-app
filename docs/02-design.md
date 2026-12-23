@@ -124,7 +124,7 @@ Redis (booking): `seat-lock:{eventId}:{seatId}` (trava rápida, §5) e a fila de
 
 **Um listener por tópico.** Cada serviço lê um tópico com um único `@KafkaListener` que despacha pelo `message-type` (`OrderEventsListener` no payment, `PaymentResultListener` no booking). As mensagens de um pedido têm a mesma chave e caem na mesma partição, então chegam na ordem em que saíram: um `OrderExpired` nunca passa na frente do `OrderPlaced`. Dois listeners no mesmo grupo dividiriam as partições entre si; em grupos diferentes, perderiam essa ordem.
 
-Por que Kafka e como nada se perde nem duplica: [ADR 0003](adr/0003-kafka-outbox-inbox.md) e §6.
+Por que Kafka e como nada se perde nem duplica: [ADR 0003](adr/0003-kafka-outbox-inbox.md) e §6. Por que os contratos são JSON Schema: [ADR 0005](adr/0005-message-contracts.md).
 
 ## 5. Concorrência de assentos
 
