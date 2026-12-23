@@ -10,6 +10,8 @@ export const env = { ...readDotEnv(`${ROOT}.env`), ...process.env };
 export const BASE = env.BASE_URL ?? `http://localhost:${env.PORT ?? 8040}`;
 /** Mailpit, the inbox where the stack's e-mails land. */
 export const INBOX = env.INBOX_URL ?? `http://localhost:${env.MAILPIT_PORT ?? 8041}`;
+/** The .env names a mail server of its own: the e-mails leave this PC instead of landing in the inbox. */
+export const REAL_MAIL = Boolean(env.MAIL_HOST) && env.MAIL_HOST !== "mailpit";
 
 if (!env.DEMO_PASSWORD) {
   fail("DEMO_PASSWORD não está no .env nem no ambiente.");

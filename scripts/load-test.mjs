@@ -17,7 +17,7 @@
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
-import { BASE, ROOT, env, expect, health, login, publishEvent, sleep } from "./lib/stack.mjs";
+import { BASE, REAL_MAIL, ROOT, env, expect, health, login, publishEvent, sleep } from "./lib/stack.mjs";
 
 const SEATS_PER_ROW = 25;
 const IMPORT_CHUNK = 250;
@@ -38,6 +38,9 @@ expect(Number.isInteger(buyers) && buyers >= 1 && buyers <= 9999, "BUYERS vai de
 expect(seats % SEATS_PER_ROW === 0 && seats >= SEATS_PER_ROW && seats <= 100 * SEATS_PER_ROW,
   `SEATS em fileiras de ${SEATS_PER_ROW}, até ${100 * SEATS_PER_ROW}`);
 expect(Boolean(env.KEYCLOAK_ADMIN_PASSWORD), "KEYCLOAK_ADMIN_PASSWORD não está no .env nem no ambiente.");
+// Every buyer who gets seats also gets the tickets by e-mail (docs/02-design.md §7.7), and their addresses are made up
+expect(!REAL_MAIL, "o MAIL_HOST do .env é um servidor de verdade, e cada compra mandaria um e-mail para um endereço" +
+  " inventado. Tire o MAIL_HOST, recrie o booking (docker compose up -d) e rode de novo.");
 const scenario = `${lock}${withWaitingRoom ? "-fila" : ""}`;
 const startedAt = new Date();
 

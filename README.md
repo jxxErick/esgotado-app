@@ -223,7 +223,7 @@ node scripts/load-test.mjs redis --fila      # trava no Redis, com a fila virtua
 
 Na primeira vez, o script cria as 5 mil contas no Keycloak. Cada rodada leva uns 7 minutos, devolve o booking à trava de antes e guarda o relatório em `load-tests/results/`.
 
-Resultado de 18/12/2026, com tudo num PC só (Ryzen 7 5700X, 16 GB): a stack inteira e o k6 com os 5 mil usuários virtuais dividiam 16 CPUs e 7,7 GB do Docker.
+Resultado de 18/12/2026, antes do e-mail com os ingressos, com tudo num PC só (Ryzen 7 5700X, 16 GB): a stack inteira e o k6 com os 5 mil usuários virtuais dividiam 16 CPUs e 7,7 GB do Docker.
 
 | Cenário | Reserva: mediana / p95 | Assento já tomado (409) | "Muita gente" (503) | Respostas inesperadas | Assentos pagos | Assentos em dobro |
 |---|---|---|---|---|---|---|

@@ -9,12 +9,12 @@
 // It reads DEMO_PASSWORD (and PORT) from .env, or from the environment, and never prints passwords or tokens.
 
 import {
+  REAL_MAIL,
   awaitOrder,
   awaitPayment,
   awaitTicketEmail,
   call,
   compose,
-  env,
   expect,
   expectSeats,
   freeSeats,
@@ -78,7 +78,7 @@ async function pixPaidInTime() {
 
 /** The tickets also go to the address of the login, one QR code each (docs/02-design.md §7.7). */
 async function ticketsByEmail(order) {
-  if (env.MAIL_HOST) {
+  if (REAL_MAIL) {
     console.log("--  e-mail pulado: o .env manda por um servidor de verdade, fora do alcance deste teste.");
     return;
   }
