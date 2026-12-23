@@ -12,6 +12,11 @@ spring:
   threads:
     virtual:
       enabled: true
+  task:
+    scheduling:
+      pool:
+        # One thread per job, so a slow one never holds the others (docs/02-design.md §6)
+        size: 5
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/booking_db}
     username: ${DB_USER:booking}
