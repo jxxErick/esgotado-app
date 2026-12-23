@@ -56,6 +56,20 @@ spring:
       port: 6379
       password: ${REDIS_PASSWORD:}
       timeout: 2s
+  mail:
+    # Mailpit, the inbox of the local stack, unless the .env names a real server (docs/02-design.md §7.7)
+    host: ${MAIL_HOST:localhost}
+    port: ${MAIL_PORT:1025}
+    username: ${MAIL_USERNAME:}
+    password: ${MAIL_PASSWORD:}
+    properties:
+      # JavaMail waits forever by default, and a server that went silent would hold the job with it
+      "[mail.smtp.connectiontimeout]": 5000
+      "[mail.smtp.timeout]": 5000
+      "[mail.smtp.writetimeout]": 5000
+      # On with a real server, where the password and the tickets must never go in the clear; Mailpit has no TLS
+      "[mail.smtp.starttls.enable]": ${MAIL_TLS:false}
+      "[mail.smtp.starttls.required]": ${MAIL_TLS:false}
   security:
     oauth2:
       resourceserver:
@@ -86,6 +100,7 @@ soldout:
     max-waiting: ${MAX_WAITING_REQUESTS:1000}
     max-wait: 30s
   ticket-email:
+    from: ${MAIL_FROM:Esgotado <ingressos@esgotado.test>}
     # The site's address, for the link to "Meus ingressos"
     site-url: ${SITE_URL:http://localhost:8040}
     # The show's time is written in this time zone
@@ -116,6 +131,10 @@ management:
     health:
       probes:
         enabled: true
+  health:
+    mail:
+      # Without e-mail the service still sells: a mail server that is down must not take booking out of the gateway
+      enabled: false
   tracing:
     sampling:
       # Every request becomes a trace: the demo follows a single click (docs/02-design.md §12)

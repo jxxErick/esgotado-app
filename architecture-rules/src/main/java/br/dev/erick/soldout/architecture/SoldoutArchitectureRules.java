@@ -46,7 +46,9 @@ public final class SoldoutArchitectureRules {
         "org.springframework.web..",
         "org.springframework.http..",
         "jakarta.servlet..",
-        "java.net.http.."
+        "java.net.http..",
+        "org.springframework.mail..",
+        "jakarta.mail.."
     };
 
     private SoldoutArchitectureRules() {}
@@ -230,7 +232,8 @@ public final class SoldoutArchitectureRules {
             .dependOnClassesThat()
             .resideInAnyPackage(INFRASTRUCTURE)
             .allowEmptyShould(true)
-            .as("R8: service/ knows no Kafka, Redis, JDBC, HTTP or servlet; that lives in repository/ and client/");
+            .as(
+                    "R8: service/ knows no Kafka, Redis, JDBC, HTTP, SMTP or servlet; that lives in repository/ and client/");
 
     @ArchTest
     public static final ArchRule R9_CONTROLLERS_NEVER_EXPOSE_ENTITIES = methods()

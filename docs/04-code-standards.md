@@ -55,7 +55,7 @@ booking-service/src/main/java/br/dev/erick/soldout/booking/
 | `listener/` | Entrada do Kafka: lê a mensagem, chama um service. É o "controller" das mensagens | `*Listener` |
 | `service/` | Regra de negócio, orquestração e as interfaces das estratégias | `@Service` termina em `Service`; estratégia diz o que é (`PostgresSeatLockStrategy`) |
 | `repository/` | Acesso a dados: Spring Data JPA, SQL nativo, Redis | `*Repository` |
-| `client/` | Saída para outro sistema: HTTP (banco), Kafka | `*Client` |
+| `client/` | Saída para outro sistema: HTTP (banco), Kafka, e-mail | `*Client` |
 | `model/` | Entidades JPA, enums e value objects | Substantivo do negócio (`Hold`, `SeatStatus`) |
 | `dto/` | Requests, responses e mensagens do Kafka. Sempre `record` | `*Request`, `*Response`, `*Message` |
 | `config/` | `@Configuration` e `@ConfigurationProperties` | `*Config`, `*Properties` |
@@ -78,7 +78,7 @@ As regras moram em `architecture-rules/` (ArchUnit) e todo serviço tem um `Arch
 | R5 | Sufixos da tabela do §1.2 em cada pasta |
 | R6 | Anotação no lugar certo: `@RestController` só em `controller`, `@KafkaListener` só em `listener`, `@Entity` só em `model`, `@Configuration` e `@ConfigurationProperties` só em `config`, `@RestControllerAdvice` só em `exception` |
 | R7 | `dto` só tem `record` |
-| R8 | `service` não conhece infraestrutura: nada de Kafka, Redis, JDBC, HTTP, servlet ou `ResponseEntity`. Isso fica em `repository/` e `client/`, atrás de uma interface |
+| R8 | `service` não conhece infraestrutura: nada de Kafka, Redis, JDBC, HTTP, SMTP, servlet ou `ResponseEntity`. Isso fica em `repository/` e `client/`, atrás de uma interface |
 | R9 | Controller nunca recebe nem devolve entidade |
 | R10 | Injeção só por construtor; sem `System.out`, `printStackTrace` ou `java.util.logging`; sem lançar `RuntimeException`/`Exception` genérica |
 

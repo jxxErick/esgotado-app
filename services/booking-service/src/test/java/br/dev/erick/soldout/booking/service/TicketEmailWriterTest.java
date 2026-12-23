@@ -28,7 +28,10 @@ class TicketEmailWriterTest {
     private final TicketEmailWriter writer = new TicketEmailWriter(
             new AnnotationConfigApplicationContext(EmailTemplateConfig.class).getBean(ITemplateEngine.class),
             new QrCodeRenderer(),
-            new TicketEmailProperties(URI.create("https://esgotado.example"), ZoneId.of("America/Sao_Paulo")));
+            new TicketEmailProperties(
+                    "ingressos@esgotado.example",
+                    URI.create("https://esgotado.example"),
+                    ZoneId.of("America/Sao_Paulo")));
 
     private final CustomerOrder order = pendingOrder(activeHold(CUSTOMER));
     private final EventSale sale = sale();

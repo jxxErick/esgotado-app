@@ -34,6 +34,7 @@
         <!-- The OpenTelemetry instrumentation release built on Boot's OpenTelemetry 1.68 -->
         <opentelemetry-instrumentation.version>2.34.0-alpha</opentelemetry-instrumentation.version>
         <zxing.version>3.6.0</zxing.version>
+        <greenmail.version>2.1.18</greenmail.version>
         <archunit.version>1.5.1</archunit.version>
         <json-schema-validator.version>3.0.9</json-schema-validator.version>
         <spotless.version>3.12.0</spotless.version>
@@ -73,6 +74,23 @@
                 <groupId>com.google.zxing</groupId>
                 <artifactId>core</artifactId>
                 <version>${zxing.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.icegreen</groupId>
+                <artifactId>greenmail</artifactId>
+                <version>${greenmail.version}</version>
+                <exclusions>
+                    <!-- Only its rule for old tests needs JUnit 4; the tests here are JUnit 6 -->
+                    <exclusion>
+                        <groupId>junit</groupId>
+                        <artifactId>junit</artifactId>
+                    </exclusion>
+                    <!-- The same classes as Spring Boot's angus-mail and jakarta.mail-api, in one jar -->
+                    <exclusion>
+                        <groupId>org.eclipse.angus</groupId>
+                        <artifactId>jakarta.mail</artifactId>
+                    </exclusion>
+                </exclusions>
             </dependency>
             <dependency>
                 <groupId>com.tngtech.archunit</groupId>
