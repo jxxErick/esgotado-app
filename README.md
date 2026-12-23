@@ -57,6 +57,8 @@ Abra http://localhost:8040. O Keycloak fica em http://localhost:8040/auth e já 
 
 Quem cria a conta pela tela de login já entra como `customer`.
 
+Os e-mails com os ingressos caem no [Mailpit](https://github.com/axllent/mailpit), uma caixa de entrada que vem na stack e não entrega nada para fora: http://localhost:8041, só neste PC. Só recebe quem tem o endereço confirmado no Keycloak, como os usuários de demonstração; a conta criada pela tela de login não tem, e encontra os ingressos só no site. Para mandar de verdade, aponte as `MAIL_*` do `.env` para o seu servidor.
+
 Quem já tinha um `.env` de antes do Marco 6 precisa copiar a linha `QUEUE_PASS_SECRET` do `.env.example`: sem ela o compose não sobe.
 
 ## O que já funciona
@@ -155,7 +157,7 @@ Para comprar de ponta a ponta na stack que está no ar:
 node scripts/smoke-purchase.mjs
 ```
 
-Ele cria um evento, compra no Pix e no cartão e confere os ingressos. Com `HOLD_DURATION=30s` no `.env` (e o booking recriado com `docker compose up -d`), também vê um pedido vencer e um pagamento atrasado virar estorno; essa parte para e sobe o `payment-service`.
+Ele cria um evento, compra no Pix e no cartão e confere os ingressos, também os do e-mail que chega no Mailpit. Com `HOLD_DURATION=30s` no `.env` (e o booking recriado com `docker compose up -d`), também vê um pedido vencer e um pagamento atrasado virar estorno; essa parte para e sobe o `payment-service`.
 
 **Portaria** (`/api/booking`):
 

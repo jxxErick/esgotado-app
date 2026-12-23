@@ -8,6 +8,8 @@ import { fileURLToPath } from "node:url";
 export const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 export const env = { ...readDotEnv(`${ROOT}.env`), ...process.env };
 export const BASE = env.BASE_URL ?? `http://localhost:${env.PORT ?? 8040}`;
+/** Mailpit, the inbox where the stack's e-mails land. */
+export const INBOX = env.INBOX_URL ?? `http://localhost:${env.MAILPIT_PORT ?? 8041}`;
 
 if (!env.DEMO_PASSWORD) {
   fail("DEMO_PASSWORD não está no .env nem no ambiente.");
@@ -172,6 +174,29 @@ export async function awaitPayment(customer, orderId, statuses, timeout) {
     },
     timeout,
   );
+}
+
+/** Waits for the e-mail with the order's tickets to land in the inbox and returns it, as Mailpit describes it. */
+export async function awaitTicketEmail(orderId, timeout) {
+  return waitFor(
+    `o e-mail com os ingressos chegar em ${INBOX}`,
+    async () => {
+      const inbox = await fromInbox("/api/v1/messages");
+      const found = inbox?.messages.find((one) => one.MessageID.startsWith(`${orderId}@`));
+      return found ? fromInbox(`/api/v1/message/${found.ID}`) : null;
+    },
+    timeout,
+  );
+}
+
+/** Null while Mailpit does not answer. */
+async function fromInbox(path) {
+  try {
+    const response = await fetch(`${INBOX}${path}`);
+    return response.ok ? await response.json() : null;
+  } catch {
+    return null;
+  }
 }
 
 export async function expectSeats(event, seatIds, status) {

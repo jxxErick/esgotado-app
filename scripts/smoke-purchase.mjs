@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Smoke test of a whole purchase on the compose stack (T3.8): node scripts/smoke-purchase.mjs
 //
-// Always: a Pix paid in time gives signed tickets, and a card gets its answer from the bank by itself.
+// Always: a Pix paid in time gives signed tickets, also by e-mail, and a card gets its answer from the bank by itself.
 // With booking started with HOLD_DURATION=30s it also checks that an unpaid order expires and gives its seat back,
 // and that a payment the bank took while payment-service was down comes back as a refund. That last part stops
 // and starts the payment-service container.
@@ -11,8 +11,10 @@
 import {
   awaitOrder,
   awaitPayment,
+  awaitTicketEmail,
   call,
   compose,
+  env,
   expect,
   expectSeats,
   freeSeats,
@@ -70,7 +72,20 @@ async function pixPaidInTime() {
   }
   await expectSeats(event, [full, half], "SOLD");
   console.log(`ok  Pix pago a tempo: pedido CONFIRMED, 2 ingressos com QR assinado, assentos SOLD`);
+  await ticketsByEmail(order);
   return Date.parse(order.expiresAt) - Date.parse(order.createdAt);
+}
+
+/** The tickets also go to the address of the login, one QR code each (docs/02-design.md §7.7). */
+async function ticketsByEmail(order) {
+  if (env.MAIL_HOST) {
+    console.log("--  e-mail pulado: o .env manda por um servidor de verdade, fora do alcance deste teste.");
+    return;
+  }
+  const email = await awaitTicketEmail(order.orderId);
+  expect(email.To[0].Address === order.ticketEmail, `e-mail para ${order.ticketEmail}, foi para ${email.To[0].Address}`);
+  expect(email.Inline.length === 2, `2 QR codes no e-mail, vieram ${email.Inline.length}`);
+  console.log(`ok  ingressos por e-mail: "${email.Subject}", com os 2 QR codes`);
 }
 
 /** The bank answers a card alone in about a second: approved gives tickets, declined gives the seat back. */

@@ -45,6 +45,16 @@ x-booking: &booking
     HOLD_DURATION: ${HOLD_DURATION:-10m}
     # Signs the waiting room pass: both instances share it, so either one checks a pass the other issued
     QUEUE_PASS_SECRET: ${QUEUE_PASS_SECRET:?copy .env.example to .env}
+    # The ticket e-mails go to the inbox below unless the .env names a real server. Booking does not wait for it: what
+    # a server that is down did not take goes later (docs/02-design.md §7.7)
+    MAIL_HOST: ${MAIL_HOST:-mailpit}
+    MAIL_PORT: ${MAIL_PORT:-1025}
+    MAIL_USERNAME: ${MAIL_USERNAME:-}
+    MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+    MAIL_TLS: ${MAIL_TLS:-false}
+    MAIL_FROM: ${MAIL_FROM:-Esgotado <ingressos@esgotado.test>}
+    # For the link to "Meus ingressos" in the e-mail
+    SITE_URL: http://localhost:${PORT:-8040}
     TZ: America/Sao_Paulo
 
 services:
@@ -258,6 +268,18 @@ services:
 
   # Grafana with Tempo, Prometheus and Loki in one container: the traces, metrics and logs of every service
   # (docs/02-design.md §12). Anyone who reaches the port is an admin there, so it only listens on this PC.
+  # The inbox of the local stack: it takes every ticket e-mail and delivers none. The screen has no login, so it stays
+  # on this PC; the messages live in memory and go away with the container
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    restart: unless-stopped
+    mem_limit: 128m
+    environment:
+      MP_MAX_MESSAGES: 500
+      TZ: America/Sao_Paulo
+    ports:
+      - "127.0.0.1:${MAILPIT_PORT:-8041}:8025"
+
   otel-lgtm:
     image: grafana/otel-lgtm:0.43.0
     profiles: [observability]
