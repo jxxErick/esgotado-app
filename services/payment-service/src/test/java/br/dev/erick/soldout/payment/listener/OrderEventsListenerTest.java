@@ -1,62 +1,76 @@
 package br.dev.erick.soldout.payment.listener;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
+import br.dev.erick.soldout.contract.MessageContract;
 import br.dev.erick.soldout.payment.dto.OrderExpiredMessage;
 import br.dev.erick.soldout.payment.dto.OrderPlacedMessage;
 import br.dev.erick.soldout.payment.dto.RefundRequestedMessage;
 import br.dev.erick.soldout.payment.exception.InvalidMessageException;
-import br.dev.erick.soldout.payment.model.PaymentMethod;
 import br.dev.erick.soldout.payment.service.PaymentService;
 import br.dev.erick.soldout.payment.service.RefundService;
-import java.time.Instant;
 import java.util.UUID;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.json.JSONException;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.skyscreamer.jsonassert.JSONAssert;
+import org.skyscreamer.jsonassert.JSONCompareMode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 class OrderEventsListenerTest {
 
     private static final UUID MESSAGE_ID = UUID.randomUUID();
-    private static final UUID ORDER_ID = UUID.randomUUID();
 
+    private final JsonMapper jsonMapper = JsonMapper.builder().build();
     private final PaymentService payments = mock(PaymentService.class);
     private final RefundService refunds = mock(RefundService.class);
-    private final OrderEventsListener listener =
-            new OrderEventsListener(payments, refunds, JsonMapper.builder().build());
+    private final OrderEventsListener listener = new OrderEventsListener(payments, refunds, jsonMapper);
 
     @Test
-    void aPlacedOrderGoesToThePayments() {
-        UUID customerId = UUID.randomUUID();
-        listener.onOrderEvent(record("OrderPlaced", """
-                {"orderId":"%s","customerId":"%s","eventId":"%s","amount":396.00,"paymentMethod":"PIX",\
-                "expiresAt":"2026-12-12T15:10:00Z"}""".formatted(ORDER_ID, customerId, UUID.randomUUID())));
+    void aPlacedOrderGoesToThePayments() throws JSONException {
+        listener.onOrderEvent(exampleOf("OrderPlaced"));
 
-        ArgumentCaptor<OrderPlacedMessage> message = ArgumentCaptor.forClass(OrderPlacedMessage.class);
+        ArgumentCaptor<OrderPlacedMessage> message = ArgumentCaptor.captor();
         verify(payments).orderPlaced(eq(MESSAGE_ID), message.capture());
-        assertThat(message.getValue().orderId()).isEqualTo(ORDER_ID);
-        assertThat(message.getValue().customerId()).isEqualTo(customerId);
-        assertThat(message.getValue().amount()).isEqualByComparingTo("396.00");
-        assertThat(message.getValue().paymentMethod()).isEqualTo(PaymentMethod.PIX);
-        assertThat(message.getValue().expiresAt()).isEqualTo(Instant.parse("2026-12-12T15:10:00Z"));
+        assertReadInFull("OrderPlaced", message.getValue());
     }
 
     @Test
-    void anExpiredOrderAndARefundRequestGoWhereTheyBelong() {
-        listener.onOrderEvent(record("OrderExpired", """
-                {"orderId":"%s"}""".formatted(ORDER_ID)));
-        listener.onOrderEvent(record("RefundRequested", """
-                {"orderId":"%s","reason":"ORDER_EXPIRED"}""".formatted(ORDER_ID)));
+    void anExpiredOrderGoesToThePayments() throws JSONException {
+        listener.onOrderEvent(exampleOf("OrderExpired"));
 
-        verify(payments).orderExpired(MESSAGE_ID, new OrderExpiredMessage(ORDER_ID));
-        verify(refunds).refundRequested(MESSAGE_ID, new RefundRequestedMessage(ORDER_ID, "ORDER_EXPIRED"));
+        ArgumentCaptor<OrderExpiredMessage> message = ArgumentCaptor.captor();
+        verify(payments).orderExpired(eq(MESSAGE_ID), message.capture());
+        assertReadInFull("OrderExpired", message.getValue());
+    }
+
+    @Test
+    void aRefundRequestGoesToTheRefunds() throws JSONException {
+        listener.onOrderEvent(exampleOf("RefundRequested"));
+
+        ArgumentCaptor<RefundRequestedMessage> message = ArgumentCaptor.captor();
+        verify(refunds).refundRequested(eq(MESSAGE_ID), message.capture());
+        assertReadInFull("RefundRequested", message.getValue());
+    }
+
+    /** The services are deployed one at a time: booking may already send a field payment has not heard of. */
+    @Test
+    void ignoresAFieldItDoesNotKnow() {
+        ObjectNode order = (ObjectNode)
+                jsonMapper.readTree(MessageContract.of("OrderPlaced").example());
+        order.put("couponCode", "ESGOTADO10");
+
+        listener.onOrderEvent(record("OrderPlaced", order.toString()));
+
+        verify(payments).orderPlaced(eq(MESSAGE_ID), any(OrderPlacedMessage.class));
     }
 
     @Test
@@ -83,8 +97,18 @@ class OrderEventsListenerTest {
         verifyNoInteractions(payments, refunds);
     }
 
+    private static ConsumerRecord<String, String> exampleOf(String type) {
+        return record(type, MessageContract.of(type).example());
+    }
+
+    /** Written back as JSON, what payment read is the contract's example: no field lost, renamed or made up. */
+    private void assertReadInFull(String type, Record message) throws JSONException {
+        JSONAssert.assertEquals(
+                MessageContract.of(type).example(), jsonMapper.writeValueAsString(message), JSONCompareMode.STRICT);
+    }
+
     private static ConsumerRecord<String, String> record(String type, String body) {
-        ConsumerRecord<String, String> record = new ConsumerRecord<>("order.events", 0, 0, ORDER_ID.toString(), body);
+        ConsumerRecord<String, String> record = new ConsumerRecord<>("order.events", 0, 0, "order-id", body);
         record.headers()
                 .add("message-id", MESSAGE_ID.toString().getBytes(UTF_8))
                 .add("message-type", type.getBytes(UTF_8));
