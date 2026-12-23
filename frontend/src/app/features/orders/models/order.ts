@@ -26,6 +26,8 @@ export interface Order {
   readonly totalAmount: number;
   /** The coupon the prices were taken with; null without one. */
   readonly couponCode: string | null;
+  /** Where the tickets also go by e-mail; null when the login has no confirmed address. */
+  readonly ticketEmail: string | null;
   readonly expiresAt: string;
   readonly createdAt: string;
   readonly confirmedAt: string | null;

@@ -12,7 +12,7 @@ import { OrderPage } from './order-page';
 const ORDER_URL = '/api/booking/orders/o-1';
 const PAYMENT_URL = '/api/payments/orders/o-1';
 
-function orderOf(status: OrderStatus, couponCode: string | null = null): Order {
+function orderOf(status: OrderStatus, changes: Partial<Order> = {}): Order {
   return {
     orderId: 'o-1',
     holdId: 'h-1',
@@ -22,7 +22,8 @@ function orderOf(status: OrderStatus, couponCode: string | null = null): Order {
     status,
     paymentMethod: 'PIX',
     totalAmount: 297,
-    couponCode,
+    couponCode: null,
+    ticketEmail: null,
     expiresAt: new Date(Date.now() + 15 * 60_000).toISOString(),
     createdAt: new Date().toISOString(),
     confirmedAt: null,
@@ -48,6 +49,7 @@ function orderOf(status: OrderStatus, couponCode: string | null = null): Order {
         total: 99,
       },
     ],
+    ...changes,
   };
 }
 
@@ -135,11 +137,46 @@ describe('OrderPage', () => {
 
   it('names the coupon the prices were taken with', async () => {
     const harness = await open();
-    backend.expectOne(ORDER_URL).flush(orderOf('CONFIRMED', 'ESGOTADO10'));
+    backend.expectOne(ORDER_URL).flush(orderOf('CONFIRMED', { couponCode: 'ESGOTADO10' }));
     backend.expectOne(PAYMENT_URL).flush({ ...PAYMENT, status: 'APPROVED' });
     await settle();
 
     expect(textOf(harness.routeNativeElement)).toContain('Preços com o cupom ESGOTADO10');
+  });
+
+  it('says where the tickets also go once the order is paid', async () => {
+    const harness = await open();
+    backend
+      .expectOne(ORDER_URL)
+      .flush(orderOf('CONFIRMED', { ticketEmail: 'cliente@example.com' }));
+    backend.expectOne(PAYMENT_URL).flush({ ...PAYMENT, status: 'APPROVED' });
+    await settle();
+
+    expect(textOf(harness.routeNativeElement)).toContain(
+      'Eles também vão por e-mail para cliente@example.com',
+    );
+  });
+
+  it('promises no e-mail to a login without a confirmed address', async () => {
+    const harness = await open();
+    backend.expectOne(ORDER_URL).flush(orderOf('CONFIRMED'));
+    backend.expectOne(PAYMENT_URL).flush({ ...PAYMENT, status: 'APPROVED' });
+    await settle();
+
+    const text = textOf(harness.routeNativeElement);
+    expect(text).toContain('Seus ingressos já estão em Meus ingressos');
+    expect(text).not.toContain('e-mail');
+  });
+
+  it('promises no e-mail before the payment', async () => {
+    const harness = await open();
+    backend
+      .expectOne(ORDER_URL)
+      .flush(orderOf('PENDING_PAYMENT', { ticketEmail: 'cliente@example.com' }));
+    backend.expectOne(PAYMENT_URL).flush(PAYMENT);
+    await settle();
+
+    expect(textOf(harness.routeNativeElement)).not.toContain('cliente@example.com');
   });
 
   it('stops at an order of someone else', async () => {

@@ -93,6 +93,11 @@ const POLL_MS = 2000;
                 Seus ingressos já estão em <a routerLink="/ingressos">Meus ingressos</a>, com o QR
                 para a entrada.
               </p>
+              @if (current.ticketEmail; as address) {
+                <p>
+                  Eles também vão por e-mail para <strong class="address">{{ address }}</strong>.
+                </p>
+              }
             </div>
           }
           @case ('CANCELLED') {
@@ -181,6 +186,10 @@ const POLL_MS = 2000;
 
     .pix .field {
       justify-self: stretch;
+    }
+
+    .address {
+      overflow-wrap: anywhere;
     }
 
     textarea {
