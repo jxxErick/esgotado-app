@@ -165,6 +165,7 @@ Se o número de linhas alteradas for menor que o de assentos pedidos, a transaç
 - **Inbox:** o consumidor grava o `message-id` em `processed_message` na mesma transação do efeito. Mensagem repetida encontra o id e é ignorada: efeito exatamente uma vez.
 - **Erro no consumidor:** 3 tentativas com backoff; depois vai para `<tópico>.DLT`.
 - **Exceção consciente:** `SeatsChanged` só serve para a tela. Ela sai **depois do commit**, sem outbox; perder uma é inofensivo, porque o cliente recarrega o mapa ao reconectar.
+- **Uma thread por job:** com as threads virtuais ligadas, o agendador do Spring Boot roda todos os jobs de `fixedDelay` numa thread só, e o mais lento segura os outros. No payment, o banco lento segurava o relay e o aviso dos pagamentos já aprovados; no booking, o Kafka fora do ar segurava a fila virtual e o vencimento das reservas. Os dois declaram um `ThreadPoolTaskScheduler` com uma thread por job, e um teste compara o tamanho do pool com o número de jobs do serviço.
 
 ## 7. Fluxos
 

@@ -184,6 +184,7 @@ Trocar o banco falso por um PSP de verdade é escrever um `PspClient` novo.
 - Código em **Java 21** (o JDK local é o 23), rodando no **JRE 25** da imagem Docker.
 - `record` para DTO, mensagem, value object e configuração; `sealed` + `switch` sem `default` para hierarquias fechadas; `var` só quando o tipo é óbvio; nada em *preview*.
 - Threads virtuais ligadas (`spring.threads.virtual.enabled=true`).
+- Job novo (`@Scheduled`) ganha a sua thread em `spring.task.scheduling.pool.size`: sem isso, um job lento segura os outros ([design §6](02-design.md#6-outbox-e-inbox)).
 - Injeção só por construtor; controller magro (`@Valid` no `record`, um service, devolve DTO).
 - Número de request é `Integer` com `@NotNull`, não `int`: o Jackson 3 recusa primitivo ausente antes da validação, e o cliente receberia "corpo ilegível" em vez do campo que faltou.
 - Constraint direto num parâmetro do controller (`@RequestHeader @NotBlank`) liga a validação de método, e aí o erro do corpo chega como `HandlerMethodValidationException`, não `MethodArgumentNotValidException`. O `ApiExceptionHandler` trata os dois e devolve `fields` do mesmo jeito.
