@@ -83,6 +83,11 @@
                         <groupId>me.fabriciorby</groupId>
                         <artifactId>maven-surefire-junit5-tree-reporter</artifactId>
                     </exclusion>
+                    <!-- Spring would answer in YAML too, only in the tests: the contracts are JSON -->
+                    <exclusion>
+                        <groupId>tools.jackson.dataformat</groupId>
+                        <artifactId>jackson-dataformat-yaml</artifactId>
+                    </exclusion>
                 </exclusions>
             </dependency>
         </dependencies>
