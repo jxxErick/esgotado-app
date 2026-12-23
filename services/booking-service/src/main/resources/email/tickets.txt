@@ -1,0 +1,14 @@
+[(${title})]
+[(${showTime})]
+[(${place})]
+
+Pagamento aprovado. [(${tickets.size() == 1 ? 'Este é o seu ingresso' : 'Estes são os seus ingressos'})]:
+
+[# th:each="ticket : ${tickets}"]- [(${ticket.sectorName})], fileira [(${ticket.rowLabel})], assento [(${ticket.number})] ([(${ticket.ticketType.name() == 'HALF' ? 'meia: leve o documento' : 'inteira'})])
+[/]
+O QR para a entrada está na versão com imagens desta mensagem e em Meus ingressos:
+[(${ticketsUrl})]
+
+Cada QR vale uma entrada, para quem mostrar primeiro. Não encaminhe esta mensagem.
+
+Pedido [(${orderId})]

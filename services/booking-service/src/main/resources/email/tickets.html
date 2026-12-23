@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="pt-BR" xmlns:th="http://www.thymeleaf.org">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light only" />
+    <title th:text="${subject}">Seus ingressos</title>
+    <!--/* Readers that drop this block keep the stub on the right, which still fits */-->
+    <style>
+      @media (max-width: 480px) {
+        .seat, .stub { display: block !important; width: auto !important; }
+        .stub { border-top: 2px dashed #151515 !important; border-left: 0 !important; }
+      }
+    </style>
+  </head>
+  <body style="margin: 0; padding: 0; background: #f3f2ed; color: #151515; font-family: Arial, Helvetica, sans-serif">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background: #f3f2ed">
+      <tr>
+        <td align="center" style="padding: 28px 12px">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width: 600px; text-align: left">
+            <tr>
+              <td style="padding-bottom: 20px; border-bottom: 3px solid #151515; font-size: 20px; font-weight: 900; text-transform: uppercase">Esgotado</td>
+            </tr>
+            <tr>
+              <td style="padding: 24px 0 20px">
+                <h1 style="margin: 0; font-family: 'Arial Narrow', Arial, sans-serif; font-size: 36px; font-weight: 900; line-height: 1.05; text-transform: uppercase" th:text="${title}">Banda X</h1>
+                <p style="margin: 12px 0 0; font-size: 17px; font-weight: 700; line-height: 1.4">
+                  <span th:text="${showTime}">sábado, 20 de março de 2027 às 21:00</span><br />
+                  <span th:text="${place}">Arena Centro, São Paulo</span>
+                </p>
+                <p style="margin: 16px 0 0; font-size: 16px; line-height: 1.5">
+                  Pagamento aprovado. Mostre o QR na entrada, impresso ou na tela do celular.
+                </p>
+              </td>
+            </tr>
+            <tr th:each="ticket, place : ${tickets}">
+              <td style="padding-bottom: 16px">
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border: 2px solid #151515; border-radius: 3px; background: #ffffff">
+                  <tr>
+                    <td class="seat" style="padding: 20px; vertical-align: middle">
+                      <p style="margin: 0; font-family: 'Arial Narrow', Arial, sans-serif; font-size: 30px; font-weight: 900; line-height: 1; text-transform: uppercase" th:text="${ticket.sectorName}">Pista</p>
+                      <p style="margin: 8px 0 0; font-size: 18px; font-weight: 700; line-height: 1.3" th:text="|Fileira ${ticket.rowLabel} · Assento ${ticket.number}|">Fileira A · Assento 1</p>
+                      <p style="margin: 8px 0 0; color: #55534c; font-size: 14px; line-height: 1.4" th:text="${ticket.ticketType.name() == 'HALF' ? 'Meia: leve o documento da meia-entrada, a portaria confere.' : 'Inteira'}">Inteira</p>
+                    </td>
+                    <td class="stub" align="center" style="width: 196px; padding: 14px; border-left: 2px dashed #151515; background: #d4311a">
+                      <img width="168" height="168" style="display: block; background: #ffffff" th:src="|cid:ticket-${place.index}|" th:alt="|QR do ingresso: ${ticket.sectorName}, fileira ${ticket.rowLabel}, assento ${ticket.number}|" />
+                    </td>
+                  </tr>
+                </table>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding: 8px 0 24px; font-size: 16px; line-height: 1.5">
+                <p style="margin: 0 0 16px">Cada QR vale uma entrada, para quem mostrar primeiro. Não encaminhe esta mensagem.</p>
+                <a style="display: inline-block; padding: 12px 18px; border-radius: 3px; background: #151515; color: #ffffff; font-weight: 700; text-decoration: none" th:href="${ticketsUrl}">Ver em Meus ingressos</a>
+              </td>
+            </tr>
+            <tr>
+              <td style="padding-top: 16px; border-top: 1px solid #d3d1c8; color: #55534c; font-size: 13px; line-height: 1.5" th:text="|Pedido ${orderId}|">Pedido</td>
+            </tr>
+          </table>
+        </td>
+      </tr>
+    </table>
+  </body>
+</html>

@@ -85,6 +85,11 @@ soldout:
     # Each one waiting holds about 65 KB of the 384 MB heap: with 1,000 in line, the next one gets a 503 at once
     max-waiting: ${MAX_WAITING_REQUESTS:1000}
     max-wait: 30s
+  ticket-email:
+    # The site's address, for the link to "Meus ingressos"
+    site-url: ${SITE_URL:http://localhost:8040}
+    # The show's time is written in this time zone
+    zone: America/Sao_Paulo
   waiting-room:
     # The HMAC key of the queue pass, the same on every instance (docs/02-design.md §9)
     pass-secret: ${QUEUE_PASS_SECRET:}

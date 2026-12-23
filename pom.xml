@@ -33,6 +33,7 @@
         <spring-cloud.version>2026.0.0</spring-cloud.version>
         <!-- The OpenTelemetry instrumentation release built on Boot's OpenTelemetry 1.68 -->
         <opentelemetry-instrumentation.version>2.34.0-alpha</opentelemetry-instrumentation.version>
+        <zxing.version>3.6.0</zxing.version>
         <archunit.version>1.5.1</archunit.version>
         <json-schema-validator.version>3.0.9</json-schema-validator.version>
         <spotless.version>3.12.0</spotless.version>
@@ -67,6 +68,11 @@
                 <groupId>io.opentelemetry.instrumentation</groupId>
                 <artifactId>opentelemetry-logback-appender-1.0</artifactId>
                 <version>${opentelemetry-instrumentation.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.google.zxing</groupId>
+                <artifactId>core</artifactId>
+                <version>${zxing.version}</version>
             </dependency>
             <dependency>
                 <groupId>com.tngtech.archunit</groupId>
