@@ -21,6 +21,8 @@ import br.dev.erick.soldout.booking.repository.EventSeatRepository;
 import br.dev.erick.soldout.booking.repository.HoldRepository;
 import br.dev.erick.soldout.booking.service.EventSaleService;
 import br.dev.erick.soldout.booking.service.HoldExpirationService;
+import br.dev.erick.soldout.booking.service.QrImages;
+import br.dev.erick.soldout.booking.service.TicketEmailService;
 import br.dev.erick.soldout.booking.service.TicketVerifier;
 import com.jayway.jsonpath.JsonPath;
 import java.math.BigDecimal;
@@ -38,12 +40,15 @@ import org.apache.kafka.common.TopicPartition;
 import org.apache.kafka.common.header.Header;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.kafka.core.ConsumerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.web.client.RestClient;
+import org.testcontainers.containers.GenericContainer;
 import tools.jackson.databind.json.JsonMapper;
 
 /** The order's side of the saga, with the payment service played by hand on Kafka (T3.2, T3.5, T3.6). */
@@ -78,6 +83,13 @@ class OrderFlowIntegrationTest {
 
     @Autowired
     private TicketVerifier ticketVerifier;
+
+    @Autowired
+    private TicketEmailService ticketEmails;
+
+    @Autowired
+    @Qualifier("mailpitContainer")
+    private GenericContainer<?> mailpit;
 
     @Autowired
     private JdbcTemplate jdbc;
@@ -128,6 +140,55 @@ class OrderFlowIntegrationTest {
         String ticketId = JsonPath.read(tickets, "$[0].ticketId");
         String code = JsonPath.read(tickets, "$[0].code");
         assertThat(ticketVerifier.verify(code)).contains(new TicketClaims(UUID.fromString(ticketId), eventId));
+    }
+
+    /** From the payment to the mailbox, and from the mailbox to the gate: the QR in the e-mail is the ticket's own. */
+    @Test
+    void thePaidOrdersTicketsArriveByEmailOnce() throws Exception {
+        UUID eventId = openSale();
+        UUID buyer = UUID.randomUUID();
+        String address = "cliente-" + buyer + "@example.com";
+        List<UUID> pair = seatIdsOf(eventId).subList(0, 2);
+        String holdId = hold(buyer, eventId, pair);
+        String order = mockMvc.perform(orderRequest(buyer, holdId, pair, "PIX").with(customer(buyer, address, true)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.ticketEmail").value(address))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        String orderId = JsonPath.read(order, "$.orderId");
+        ticketEmails.sendDue();
+        assertThat(emailIdsTo(address)).as("before the payment").isEmpty();
+
+        publishPaymentResult(orderId, "PaymentApproved", """
+                {"orderId":"%s","paymentId":"%s","amount":297.00,"approvedAt":"%s"}
+                """.formatted(orderId, UUID.randomUUID(), Instant.now()));
+        awaitOrderStatus(buyer, orderId, "CONFIRMED");
+        ticketEmails.sendDue();
+        ticketEmails.sendDue();
+
+        List<String> emailIds = emailIdsTo(address);
+        assertThat(emailIds).hasSize(1);
+        String email = inbox().get()
+                .uri("/api/v1/message/{id}", emailIds.getFirst())
+                .retrieve()
+                .body(String.class);
+        assertThat(JsonPath.<String>read(email, "$.Subject")).isEqualTo("Seus ingressos: Banda X — Turnê 2027");
+        assertThat(JsonPath.<String>read(email, "$.Text")).contains("Pista, fileira A, assento 1 (inteira)");
+        assertThat(JsonPath.<List<String>>read(email, "$.Inline[*].ContentID")).containsExactly("ticket-0", "ticket-1");
+        byte[] qrCode = inbox().get()
+                .uri(
+                        "/api/v1/message/{id}/part/{part}",
+                        emailIds.getFirst(),
+                        JsonPath.<String>read(email, "$.Inline[0].PartID"))
+                .retrieve()
+                .body(byte[].class);
+        assertThat(ticketVerifier.verify(QrImages.read(qrCode)))
+                .get()
+                .extracting(TicketClaims::eventId)
+                .isEqualTo(eventId);
+        mockMvc.perform(get("/tickets").with(customer(buyer)))
+                .andExpect(jsonPath("$[0].code").value(QrImages.read(qrCode)));
     }
 
     @Test
@@ -381,6 +442,15 @@ class OrderFlowIntegrationTest {
                 .with(customer(buyer))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(body);
+    }
+
+    private RestClient inbox() {
+        return RestClient.create("http://" + mailpit.getHost() + ":" + mailpit.getMappedPort(8025));
+    }
+
+    private List<String> emailIdsTo(String address) {
+        String messages = inbox().get().uri("/api/v1/messages").retrieve().body(String.class);
+        return JsonPath.read(messages, "$.messages[?(@.To[0].Address == '" + address + "')].ID");
     }
 
     private void awaitOrderStatus(UUID buyer, String orderId, String expected) {
