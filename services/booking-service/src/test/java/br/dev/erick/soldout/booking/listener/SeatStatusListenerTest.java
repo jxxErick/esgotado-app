@@ -6,28 +6,30 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 import br.dev.erick.soldout.booking.dto.SeatsChangedMessage;
-import br.dev.erick.soldout.booking.model.SeatStatus;
 import br.dev.erick.soldout.booking.service.SeatMapStreamService;
-import java.util.List;
-import java.util.UUID;
+import br.dev.erick.soldout.contract.MessageContract;
+import org.json.JSONException;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.skyscreamer.jsonassert.JSONAssert;
+import org.skyscreamer.jsonassert.JSONCompareMode;
 import tools.jackson.databind.json.JsonMapper;
 
 class SeatStatusListenerTest {
 
+    private final JsonMapper jsonMapper = JsonMapper.builder().build();
     private final SeatMapStreamService seatMapStream = mock(SeatMapStreamService.class);
-    private final SeatStatusListener listener =
-            new SeatStatusListener(seatMapStream, JsonMapper.builder().build());
+    private final SeatStatusListener listener = new SeatStatusListener(seatMapStream, jsonMapper);
 
     @Test
-    void passesTheChangeToTheLiveMaps() {
-        UUID eventId = UUID.randomUUID();
-        UUID seatId = UUID.randomUUID();
+    void passesTheWholeChangeToTheLiveMaps() throws JSONException {
+        String example = MessageContract.of("SeatsChanged").example();
 
-        listener.onSeatsChanged("""
-                {"eventId":"%s","seats":[{"seatId":"%s","status":"SOLD"}]}""".formatted(eventId, seatId));
+        listener.onSeatsChanged(example);
 
-        verify(seatMapStream).broadcast(SeatsChangedMessage.of(eventId, List.of(seatId), SeatStatus.SOLD));
+        ArgumentCaptor<SeatsChangedMessage> change = ArgumentCaptor.captor();
+        verify(seatMapStream).broadcast(change.capture());
+        JSONAssert.assertEquals(example, jsonMapper.writeValueAsString(change.getValue()), JSONCompareMode.STRICT);
     }
 
     @Test

@@ -1,7 +1,6 @@
 package br.dev.erick.soldout.booking.listener;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -14,47 +13,62 @@ import br.dev.erick.soldout.booking.dto.PaymentDeclinedMessage;
 import br.dev.erick.soldout.booking.dto.PaymentRefundedMessage;
 import br.dev.erick.soldout.booking.exception.InvalidMessageException;
 import br.dev.erick.soldout.booking.service.PaymentResultService;
-import java.time.Instant;
+import br.dev.erick.soldout.contract.MessageContract;
 import java.util.UUID;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.json.JSONException;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.skyscreamer.jsonassert.JSONAssert;
+import org.skyscreamer.jsonassert.JSONCompareMode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 class PaymentResultListenerTest {
 
     private static final UUID MESSAGE_ID = UUID.randomUUID();
-    private static final UUID ORDER_ID = UUID.randomUUID();
-    private static final UUID PAYMENT_ID = UUID.randomUUID();
 
+    private final JsonMapper jsonMapper = JsonMapper.builder().build();
     private final PaymentResultService results = mock(PaymentResultService.class);
-    private final PaymentResultListener listener =
-            new PaymentResultListener(results, JsonMapper.builder().build());
+    private final PaymentResultListener listener = new PaymentResultListener(results, jsonMapper);
 
     @Test
-    void handsAnApprovalToTheSaga() {
-        listener.onPaymentResult(record("PaymentApproved", """
-                {"orderId":"%s","paymentId":"%s","amount":396.00,"approvedAt":"2026-12-12T15:01:00Z"}
-                """.formatted(ORDER_ID, PAYMENT_ID)));
+    void handsAnApprovalToTheSaga() throws JSONException {
+        listener.onPaymentResult(exampleOf("PaymentApproved"));
 
-        ArgumentCaptor<PaymentApprovedMessage> message = ArgumentCaptor.forClass(PaymentApprovedMessage.class);
+        ArgumentCaptor<PaymentApprovedMessage> message = ArgumentCaptor.captor();
         verify(results).approved(eq(MESSAGE_ID), message.capture());
-        assertThat(message.getValue().orderId()).isEqualTo(ORDER_ID);
-        assertThat(message.getValue().amount()).isEqualByComparingTo("396.00");
-        assertThat(message.getValue().approvedAt()).isEqualTo(Instant.parse("2026-12-12T15:01:00Z"));
+        assertReadInFull("PaymentApproved", message.getValue());
     }
 
     @Test
-    void handsDeclinesAndRefundsToTheSaga() {
-        listener.onPaymentResult(record("PaymentDeclined", """
-                {"orderId":"%s","paymentId":"%s","reason":"CARD_DECLINED"}
-                """.formatted(ORDER_ID, PAYMENT_ID)));
-        listener.onPaymentResult(record("PaymentRefunded", """
-                {"orderId":"%s","paymentId":"%s","amount":396.00,"refundedAt":"2026-12-12T15:20:00Z"}
-                """.formatted(ORDER_ID, PAYMENT_ID)));
+    void handsADeclineToTheSaga() throws JSONException {
+        listener.onPaymentResult(exampleOf("PaymentDeclined"));
 
-        verify(results).declined(MESSAGE_ID, new PaymentDeclinedMessage(ORDER_ID, PAYMENT_ID, "CARD_DECLINED"));
-        verify(results).refunded(eq(MESSAGE_ID), any(PaymentRefundedMessage.class));
+        ArgumentCaptor<PaymentDeclinedMessage> message = ArgumentCaptor.captor();
+        verify(results).declined(eq(MESSAGE_ID), message.capture());
+        assertReadInFull("PaymentDeclined", message.getValue());
+    }
+
+    @Test
+    void handsARefundToTheSaga() throws JSONException {
+        listener.onPaymentResult(exampleOf("PaymentRefunded"));
+
+        ArgumentCaptor<PaymentRefundedMessage> message = ArgumentCaptor.captor();
+        verify(results).refunded(eq(MESSAGE_ID), message.capture());
+        assertReadInFull("PaymentRefunded", message.getValue());
+    }
+
+    /** The services are deployed one at a time: payment may already send a field booking has not heard of. */
+    @Test
+    void ignoresAFieldItDoesNotKnow() {
+        ObjectNode approval = (ObjectNode)
+                jsonMapper.readTree(MessageContract.of("PaymentApproved").example());
+        approval.put("installments", 3);
+
+        listener.onPaymentResult(record("PaymentApproved", approval.toString()));
+
+        verify(results).approved(eq(MESSAGE_ID), any(PaymentApprovedMessage.class));
     }
 
     @Test
@@ -76,8 +90,18 @@ class PaymentResultListenerTest {
         verifyNoInteractions(results);
     }
 
+    private static ConsumerRecord<String, String> exampleOf(String type) {
+        return record(type, MessageContract.of(type).example());
+    }
+
+    /** Written back as JSON, what booking read is the contract's example: no field lost, renamed or made up. */
+    private void assertReadInFull(String type, Record message) throws JSONException {
+        JSONAssert.assertEquals(
+                MessageContract.of(type).example(), jsonMapper.writeValueAsString(message), JSONCompareMode.STRICT);
+    }
+
     private static ConsumerRecord<String, String> record(String type, String body) {
-        ConsumerRecord<String, String> record = new ConsumerRecord<>("payment.events", 0, 0, ORDER_ID.toString(), body);
+        ConsumerRecord<String, String> record = new ConsumerRecord<>("payment.events", 0, 0, "order-id", body);
         record.headers()
                 .add("message-id", MESSAGE_ID.toString().getBytes(UTF_8))
                 .add("message-type", type.getBytes(UTF_8));

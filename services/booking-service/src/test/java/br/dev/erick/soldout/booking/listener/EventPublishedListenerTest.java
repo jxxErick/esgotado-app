@@ -13,43 +13,40 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import br.dev.erick.soldout.booking.dto.EventPublishedMessage;
 import br.dev.erick.soldout.booking.exception.InvalidMessageException;
 import br.dev.erick.soldout.booking.service.EventSaleService;
-import java.math.BigDecimal;
-import java.time.Instant;
+import br.dev.erick.soldout.contract.MessageContract;
 import java.util.UUID;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
+import org.json.JSONException;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.skyscreamer.jsonassert.JSONAssert;
+import org.skyscreamer.jsonassert.JSONCompareMode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 class EventPublishedListenerTest {
 
     private static final UUID MESSAGE_ID = UUID.randomUUID();
     private static final UUID EVENT_ID = UUID.randomUUID();
 
-    /** The catalog's message, with fields booking does not read (category). */
-    private static final String BODY = """
-            {"eventId":"%s","organizerId":"%s","title":"Banda X","category":"SHOW",
-             "venueName":"Arena Centro","city":"São Paulo","startsAt":"2027-03-20T23:00:00Z","maxSeatsPerOrder":4,
-             "waitingRoom":{"enabled":true,"batchSize":50,"intervalSeconds":10},
-             "sectors":[{"sectorId":"%s","name":"Pista","price":180.00,
-                         "seats":[{"seatId":"%s","row":"A","number":1}]}]}
-            """.formatted(EVENT_ID, UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID());
+    private static final String BODY = MessageContract.of("EventPublished").example();
 
+    private final JsonMapper jsonMapper = JsonMapper.builder().build();
     private final EventSaleService eventSales = mock(EventSaleService.class);
-    private final EventPublishedListener listener =
-            new EventPublishedListener(eventSales, JsonMapper.builder().build());
+    private final EventPublishedListener listener = new EventPublishedListener(eventSales, jsonMapper);
 
     @Test
-    void opensTheSalesWithTheMessageIdAndBody() {
+    void opensTheSalesWithEveryFieldOfTheContractButTheCategory() throws JSONException {
         listener.onEventPublished(record("EventPublished", MESSAGE_ID.toString(), BODY));
 
-        ArgumentCaptor<EventPublishedMessage> message = ArgumentCaptor.forClass(EventPublishedMessage.class);
+        ArgumentCaptor<EventPublishedMessage> message = ArgumentCaptor.captor();
         verify(eventSales).openSale(eq(MESSAGE_ID), message.capture());
-        assertThat(message.getValue().eventId()).isEqualTo(EVENT_ID);
-        assertThat(message.getValue().startsAt()).isEqualTo(Instant.parse("2027-03-20T23:00:00Z"));
-        assertThat(message.getValue().waitingRoom().batchSize()).isEqualTo(50);
-        assertThat(message.getValue().sectors().getFirst().price()).isEqualByComparingTo(new BigDecimal("180"));
-        assertThat(message.getValue().seatCount()).isEqualTo(1);
+        ObjectNode expected = (ObjectNode) jsonMapper.readTree(BODY);
+        // Booking sells the event whatever its category is
+        expected.remove("category");
+        JSONAssert.assertEquals(
+                expected.toString(), jsonMapper.writeValueAsString(message.getValue()), JSONCompareMode.STRICT);
+        assertThat(message.getValue().seatCount()).isEqualTo(2);
     }
 
     @Test
