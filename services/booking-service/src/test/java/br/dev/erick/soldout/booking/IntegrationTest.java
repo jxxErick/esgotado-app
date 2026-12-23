@@ -11,8 +11,8 @@ import org.springframework.context.annotation.Import;
 
 /**
  * The service on a real port with Postgres, Kafka and Redis in containers. Every integration test shares this one
- * context, so the containers start once. The expiration and admission jobs wait an hour here: the tests that need
- * them run them themselves, so seats are never freed nor customers let in behind another test's back.
+ * context, so the containers start once. The expiration, admission and e-mail jobs wait an hour here: the tests that
+ * need them run them themselves, so nothing happens behind another test's back.
  */
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
@@ -22,6 +22,7 @@ import org.springframework.context.annotation.Import;
         properties = {
             "soldout.booking.expiration-interval=1h",
             "soldout.waiting-room.admission-tick=1h",
+            "soldout.ticket-email.send-interval=1h",
             "soldout.waiting-room.pass-secret=test-queue-pass-secret-at-least-32-chars"
         })
 @AutoConfigureMockMvc

@@ -158,6 +158,7 @@ class PublishedMessagesContractTest {
                         mock(HoldService.class),
                         coupons,
                         mock(TicketService.class),
+                        mock(TicketEmailService.class),
                         processedMessages,
                         messages,
                         metrics,

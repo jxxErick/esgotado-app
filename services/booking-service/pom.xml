@@ -159,6 +159,7 @@
                         <param>br.dev.erick.soldout.booking.model.OrderItem</param>
                         <param>br.dev.erick.soldout.booking.model.Hold</param>
                         <param>br.dev.erick.soldout.booking.model.Coupon</param>
+                        <param>br.dev.erick.soldout.booking.model.TicketEmail</param>
                     </targetClasses>
                     <!-- The ids come from JPA when a row is saved: the repository tests cover them -->
                     <excludedMethods>

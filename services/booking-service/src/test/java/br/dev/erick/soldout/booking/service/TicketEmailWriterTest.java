@@ -1,6 +1,7 @@
 package br.dev.erick.soldout.booking.service;
 
 import static br.dev.erick.soldout.booking.model.ModelFixtures.CUSTOMER;
+import static br.dev.erick.soldout.booking.model.ModelFixtures.TICKET_EMAIL;
 import static br.dev.erick.soldout.booking.model.ModelFixtures.activeHold;
 import static br.dev.erick.soldout.booking.model.ModelFixtures.pendingOrder;
 import static br.dev.erick.soldout.booking.model.ModelFixtures.sale;
@@ -8,14 +9,11 @@ import static br.dev.erick.soldout.booking.model.ModelFixtures.ticket;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import br.dev.erick.soldout.booking.config.EmailTemplateConfig;
-import br.dev.erick.soldout.booking.config.TicketEmailProperties;
 import br.dev.erick.soldout.booking.model.CustomerOrder;
 import br.dev.erick.soldout.booking.model.Email;
 import br.dev.erick.soldout.booking.model.Email.InlineImage;
 import br.dev.erick.soldout.booking.model.EventSale;
 import br.dev.erick.soldout.booking.model.Ticket;
-import java.net.URI;
-import java.time.ZoneId;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -28,10 +26,7 @@ class TicketEmailWriterTest {
     private final TicketEmailWriter writer = new TicketEmailWriter(
             new AnnotationConfigApplicationContext(EmailTemplateConfig.class).getBean(ITemplateEngine.class),
             new QrCodeRenderer(),
-            new TicketEmailProperties(
-                    "ingressos@esgotado.example",
-                    URI.create("https://esgotado.example"),
-                    ZoneId.of("America/Sao_Paulo")));
+            TICKET_EMAIL);
 
     private final CustomerOrder order = pendingOrder(activeHold(CUSTOMER));
     private final EventSale sale = sale();

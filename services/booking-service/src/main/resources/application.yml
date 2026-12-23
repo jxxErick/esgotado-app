@@ -16,7 +16,7 @@ spring:
     scheduling:
       pool:
         # One thread per job, so a slow one never holds the others (docs/02-design.md §6)
-        size: 5
+        size: 6
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/booking_db}
     username: ${DB_USER:booking}
@@ -105,6 +105,14 @@ soldout:
     site-url: ${SITE_URL:http://localhost:8040}
     # The show's time is written in this time zone
     zone: America/Sao_Paulo
+    send-interval: 2s
+    batch-size: 20
+    # Longer than a round of 20 against a server that never answers, at 5 s each
+    claim-duration: 5m
+    # 30 s, 1 min, 2 min... up to 1 h: it gives up after about 5 hours, and the tickets are in "Meus ingressos" anyway
+    first-retry: 30s
+    max-retry: 1h
+    max-attempts: 12
   waiting-room:
     # The HMAC key of the queue pass, the same on every instance (docs/02-design.md §9)
     pass-secret: ${QUEUE_PASS_SECRET:}

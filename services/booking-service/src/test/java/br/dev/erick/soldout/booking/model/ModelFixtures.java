@@ -1,10 +1,13 @@
 package br.dev.erick.soldout.booking.model;
 
+import br.dev.erick.soldout.booking.config.TicketEmailProperties;
 import br.dev.erick.soldout.booking.config.WaitingRoomProperties;
 import java.math.BigDecimal;
+import java.net.URI;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.UUID;
@@ -20,6 +23,18 @@ public final class ModelFixtures {
     /** The waiting room of the tests: 15-minute passes signed with a test key. */
     public static final WaitingRoomProperties WAITING_ROOM = new WaitingRoomProperties(
             "test-queue-pass-secret-at-least-32-chars", Duration.ofMinutes(15), Duration.ofSeconds(1));
+
+    /** The ticket e-mails of the tests: tried again after 30 s, 1 min, 2 min... up to 1 h, 12 times in all. */
+    public static final TicketEmailProperties TICKET_EMAIL = new TicketEmailProperties(
+            "Esgotado <ingressos@esgotado.example>",
+            URI.create("https://esgotado.example"),
+            ZoneId.of("America/Sao_Paulo"),
+            Duration.ofSeconds(2),
+            20,
+            Duration.ofMinutes(5),
+            Duration.ofSeconds(30),
+            Duration.ofHours(1),
+            12);
 
     public static final UUID EVENT_ID = UUID.fromString("e0000000-0000-4000-8000-000000000001");
     public static final UUID ORGANIZER = UUID.fromString("6b1f3c2a-0000-4000-8000-000000000001");

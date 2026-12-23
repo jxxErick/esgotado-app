@@ -6,7 +6,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 
-/** The hold expiration job, the waiting room admissions and the live map keep-alive. */
+/** The hold expiration, the waiting room admissions, the live map keep-alive, the outbox and the ticket e-mails. */
 @Configuration
 @EnableScheduling
 public class SchedulingConfig {

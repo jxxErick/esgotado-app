@@ -44,6 +44,7 @@ class PaymentResultServiceTest {
     private final HoldService holdService = mock(HoldService.class);
     private final CouponService coupons = mock(CouponService.class);
     private final TicketService tickets = mock(TicketService.class);
+    private final TicketEmailService ticketEmails = mock(TicketEmailService.class);
     private final ProcessedMessageRepository processedMessages = mock(ProcessedMessageRepository.class);
     private final MessagePublisher messages = mock(MessagePublisher.class);
     private final SimpleMeterRegistry registry = new SimpleMeterRegistry();
@@ -53,6 +54,7 @@ class PaymentResultServiceTest {
             holdService,
             coupons,
             tickets,
+            ticketEmails,
             processedMessages,
             messages,
             new BookingMetrics(registry),
@@ -76,6 +78,7 @@ class PaymentResultServiceTest {
         assertThat(order.getConfirmedAt()).isEqualTo(NOW);
         verify(holdService).convert(hold, NOW);
         verify(tickets).issue(order, NOW);
+        verify(ticketEmails).queue(order, NOW);
         verifyNoInteractions(messages);
         assertThat(registry.counter("soldout.orders", "status", "confirmed").count())
                 .isEqualTo(1);
@@ -103,7 +106,7 @@ class PaymentResultServiceTest {
                         eq("order.events"),
                         eq(order.getId().toString()),
                         eq(new RefundRequestedMessage(order.getId(), "ORDER_EXPIRED")));
-        verifyNoInteractions(holdService, tickets);
+        verifyNoInteractions(holdService, tickets, ticketEmails);
     }
 
     @Test

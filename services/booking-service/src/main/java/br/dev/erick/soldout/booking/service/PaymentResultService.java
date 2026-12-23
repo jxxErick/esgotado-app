@@ -36,6 +36,7 @@ public class PaymentResultService {
     private final HoldService holdService;
     private final CouponService coupons;
     private final TicketService tickets;
+    private final TicketEmailService ticketEmails;
     private final ProcessedMessageRepository processedMessages;
     private final MessagePublisher messages;
     private final BookingMetrics metrics;
@@ -47,6 +48,7 @@ public class PaymentResultService {
             HoldService holdService,
             CouponService coupons,
             TicketService tickets,
+            TicketEmailService ticketEmails,
             ProcessedMessageRepository processedMessages,
             MessagePublisher messages,
             BookingMetrics metrics,
@@ -56,6 +58,7 @@ public class PaymentResultService {
         this.holdService = holdService;
         this.coupons = coupons;
         this.tickets = tickets;
+        this.ticketEmails = ticketEmails;
         this.processedMessages = processedMessages;
         this.messages = messages;
         this.metrics = metrics;
@@ -63,7 +66,7 @@ public class PaymentResultService {
     }
 
     /**
-     * Paid in time: the order is confirmed, the seats sold and the tickets issued (RF15). Paid after the order ended:
+     * Paid in time: the order is confirmed, the seats sold and the tickets issued and put in line to be e-mailed (RF15). Paid after the order ended:
      * the money goes back (RF18). A payment that beats the expiration job still confirms, since nobody else could take
      * those seats while the hold kept them.
      */
@@ -76,6 +79,7 @@ public class PaymentResultService {
                     order.confirm(now);
                     holdService.convert(hold, now);
                     List<Ticket> issued = tickets.issue(order, now);
+                    ticketEmails.queue(order, now);
                     log.info("Order {} confirmed with {} tickets", order.getId(), issued.size());
                 }
                 case EXPIRED, CANCELLED -> {
