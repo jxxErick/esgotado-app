@@ -51,6 +51,7 @@
 | RF21 | "Meus ingressos": evento, setor, fileira, assento, inteira/meia e QR com assinatura Ed25519 | M |
 | RF22 | A portaria lê o QR pela câmera do celular. Resposta: **VÁLIDO** (setor, assento e, se for meia, "conferir documento"), **JÁ USADO** (quando e em qual portão) ou **INVÁLIDO** | M |
 | RF23 | Check-in único: dois portões lendo o mesmo ingresso no mesmo instante dão um VÁLIDO e um JÁ USADO | M |
+| RF31 | O pedido pago também manda os ingressos por e-mail, cada um com o seu QR, para o endereço confirmado do login. Servidor de e-mail fora do ar não segura a compra: o envio é tentado de novo | C |
 
 ### Fila virtual (`booking-service`)
 

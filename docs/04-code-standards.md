@@ -213,13 +213,13 @@ Trocar o banco falso por um PSP de verdade é escrever um `PspClient` novo.
 
 ## 8. Testes
 
-- **Pirâmide:** muitos unitários (services com Mockito, regras de preço, máquinas de estado), alguns de fatia (`@WebMvcTest` com JWT falso, `@DataJpaTest`), alguns de integração (`@SpringBootTest` + Testcontainers com Postgres, Kafka e Redis de verdade).
+- **Pirâmide:** muitos unitários (services com Mockito, regras de preço, máquinas de estado), alguns de fatia (`@WebMvcTest` com JWT falso, `@DataJpaTest`), alguns de integração (`@SpringBootTest` + Testcontainers com Postgres, Kafka, Redis e Mailpit de verdade).
 - **Especiais deste projeto:** contrato das travas (500 threads), dois portões no check-in, saga com mensagens reais, ArchUnit.
 - Nome conta o comportamento: `rejectsHoldWhenAnySeatIsTaken()`. Arrange / Act / Assert, AssertJ, um comportamento por teste.
 - Mock só em borda; banco de verdade, nunca H2.
 - Cobertura (JaCoCo) é piso, não meta.
 - **Contrato das mensagens:** o `PublishedMessagesContractTest` de cada serviço leva cada mensagem do service até a outbox e confere o JSON contra o contrato; os testes dos listeners recebem o exemplo do contrato e conferem que nenhum campo se perdeu. Mensagem nova começa pelo arquivo em `message-contracts/` ([ADR 0005](adr/0005-message-contracts.md)).
-- **Mutação (PIT):** as regras de preço e as máquinas de estado (pedido, reserva, cupom, pagamento e estorno) passam pelo PIT com os mutadores `STRONGER`, contra os próprios testes unitários, e todo mutante tem que morrer (`mutationThreshold` 100). Mutante vivo é teste faltando ou código que não muda nada; os dois casos já apareceram, e o código que não mudava nada saiu. Os getters de id gerado pelo JPA ficam de fora. Classe nova dessas famílias entra na lista `targetClasses` do `pom.xml` do serviço, e o teste dela em `targetTests`.
+- **Mutação (PIT):** as regras de preço e as máquinas de estado (pedido, reserva, cupom, e-mail dos ingressos, pagamento e estorno) passam pelo PIT com os mutadores `STRONGER`, contra os próprios testes unitários, e todo mutante tem que morrer (`mutationThreshold` 100). Mutante vivo é teste faltando ou código que não muda nada; os dois casos já apareceram, e o código que não mudava nada saiu. Os getters de id gerado pelo JPA ficam de fora. Classe nova dessas famílias entra na lista `targetClasses` do `pom.xml` do serviço, e o teste dela em `targetTests`.
 
 ## 9. Git
 
@@ -243,7 +243,8 @@ Trocar o banco falso por um PSP de verdade é escrever um `PspClient` novo.
 | ArchUnit 1.5 (`architecture-rules`) | Pastas, camadas, sufixos e dependências | `mvn verify` |
 | Spotless (palantir-java-format) | Formatação | `mvn verify` (`mvn spotless:apply` corrige) |
 | JaCoCo | Cobertura mínima | `mvn verify` |
-| Testcontainers 2 | Postgres, Kafka e Redis de verdade nos testes | `mvn verify` |
+| Testcontainers 2 | Postgres, Kafka, Redis e Mailpit de verdade nos testes | `mvn verify` |
+| GreenMail 2 | Um servidor SMTP dentro do teste: o que o cliente de e-mail manda, e o que ele faz quando o servidor recusa ou não responde | `mvn verify` |
 | json-schema-validator 3 (`message-contracts`) | As mensagens entre os serviços seguem o contrato | `mvn verify` |
 | PIT 1.31 (mutadores `STRONGER`) | Testes que percebem cada mudança nas regras de preço e nas máquinas de estado | Sob demanda e no CI (`mutation.yml`), quando essas classes mudam |
 | k6 | Carga e prova de consistência | Sob demanda (Marco 9) |

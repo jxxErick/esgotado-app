@@ -112,7 +112,8 @@
 
 - Pista sem assento marcado (contador por setor)
 - [x] Cupom de desconto (mais uma `PriceRule`): o organizador cria, o checkout aplica e cada pedido gasta um uso, que volta se o pedido não for pago **(RF30)**; ver o [design §7.6](02-design.md#76-preço-e-cupom)
-- E-mail com o ingresso
+- [x] E-mail com os ingressos: um QR para cada um, para o endereço confirmado do login, mandado por um job fora da compra e tentado de novo se o servidor falhar; na stack ele cai no Mailpit **(RF31)**; ver o [design §7.7](02-design.md#77-e-mail-com-os-ingressos)
+- Confirmar o e-mail de quem cria a conta, pelo Keycloak com o Mailpit: hoje essa conta não recebe os ingressos por e-mail, só vê no site
 - [x] Contratos de mensagem em JSON Schema conferidos nos testes de produtor e consumidor: módulo `message-contracts`, com as 8 mensagens conferidas dos dois lados ([ADR 0005](adr/0005-message-contracts.md), [design §4](02-design.md#4-mensagens))
 - Deploy em Kubernetes com HPA no booking
 - [x] Testes de mutação (PIT) nas regras de preço e nas máquinas de estado: 100% no booking e no pagamento, no CI quando essas classes mudam ([padrões §8](04-code-standards.md#8-testes))

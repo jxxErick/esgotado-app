@@ -44,6 +44,7 @@
 | `psp-simulator` | 8084 | memória | webhooks HTTP | — |
 | `frontend` (nginx) | 80 → **8040** no host | — | — | — |
 | `keycloak` | 8080 (em `/auth`) | `keycloak` | — | — |
+| `mailpit` (a caixa de entrada local) | 1025 (SMTP) e 8025 → **8041** só neste PC | arquivo temporário | — | — |
 
 A estrutura de pastas de cada serviço está em [04-code-standards.md §1](04-code-standards.md#1-estrutura-de-pastas).
 
@@ -68,9 +69,10 @@ A estrutura de pastas de cada serviço está em [04-code-standards.md §1](04-co
 | `event_seat` | `id`, `event_id`, `seat_id`, `sector_id`, `sector_name`, `row_label`, `number`, `price`, `position` (ordem no mapa, como o catálogo publicou), `status` (AVAILABLE, HELD, SOLD), `hold_id`, `version`, `updated_at`; único (`event_id`, `seat_id`) |
 | `coupon` | `id`, `event_id`, `code` (em maiúsculas), `percent_off` (1 a 90), `max_uses`, `used` (o banco não deixa passar de `max_uses`), `created_at`; único (`event_id`, `code`) |
 | `hold` | `id`, `event_id`, `customer_id`, `idempotency_key`, `status` (ACTIVE, CONVERTED, RELEASED, EXPIRED), `expires_at`, `created_at`, `ended_at`, `version`; único (`customer_id`, `idempotency_key`); índice único parcial (`event_id`, `customer_id`) onde `status = 'ACTIVE'` |
-| `customer_order` | `id`, `hold_id` (único), `event_id`, `customer_id`, `status`, `payment_method`, `total_amount`, `coupon_code` (o cupom de que o pedido gastou um uso; chave estrangeira (`event_id`, `coupon_code`) → `coupon`), `expires_at` (o mesmo do hold: é o prazo para pagar), `created_at`, `updated_at`, `confirmed_at`, `version` |
+| `customer_order` | `id`, `hold_id` (único), `event_id`, `customer_id`, `status`, `payment_method`, `total_amount`, `coupon_code` (o cupom de que o pedido gastou um uso; chave estrangeira (`event_id`, `coupon_code`) → `coupon`), `ticket_email` (para onde os ingressos também vão: o e-mail confirmado do login, ou vazio), `expires_at` (o mesmo do hold: é o prazo para pagar), `created_at`, `updated_at`, `confirmed_at`, `version` |
 | `order_item` | `id`, `order_id`, `position`, `seat_id`, `sector_name`, `row_label`, `number`, `ticket_type` (FULL, HALF), `unit_price`, `service_fee`; único (`order_id`, `position`) |
 | `ticket` | `id`, `order_id`, `event_id`, `customer_id`, `seat_id`, rótulos do assento, `ticket_type`, `code`, `status` (VALID, USED), `issued_at`, `checked_in_at`, `checked_in_gate`, `version`; único (`event_id`, `seat_id`): um assento nunca tem dois ingressos |
+| `ticket_email` | `order_id` (PK → `customer_order`), `status` (QUEUED, SENT, GAVE_UP), `attempts`, `next_attempt_at`, `traceparent`, `created_at`, `sent_at`, `version`; índice parcial em `next_attempt_at` onde `status = 'QUEUED'` — a fila do §7.7 |
 | `signing_key` | `id`, `algorithm`, `public_key`, `private_key`, `created_at` — o par Ed25519 dos ingressos nasce no primeiro boot |
 | `outbox_message`, `processed_message` | ver §6 |
 
@@ -176,7 +178,7 @@ Se o número de linhas alteradas for menor que o de assentos pedidos, a transaç
 3. payment consome `OrderPlaced` → grava `payment` `PENDING` e faz o commit → **fora da transação** chama o simulador (`POST /charges`, com circuit breaker, retry e timeout; o Pix leva o prazo do pedido) → um segundo commit curto grava `AWAITING_PAYMENT` com o Pix copia e cola. Uma conexão do banco nunca fica presa esperando o banco.
 4. A tela consulta `GET /api/payments/orders/{id}` até o Pix aparecer; o cliente "paga no app do banco" (`POST /api/psp/charges/{id}/pay`).
 5. O simulador manda o webhook `charge.paid` (HMAC) → payment confere assinatura, idempotência e estado → `APPROVED` + outbox `PaymentApproved`.
-6. booking consome `PaymentApproved` → pedido `CONFIRMED`, assentos `SOLD`, hold `CONVERTED`, ingressos emitidos com QR assinado → `SeatsChanged` (SOLD).
+6. booking consome `PaymentApproved` → pedido `CONFIRMED`, assentos `SOLD`, hold `CONVERTED`, ingressos emitidos com QR assinado e o e-mail deles na fila (§7.7) → `SeatsChanged` (SOLD).
 
 ### 7.2 Desvios
 
@@ -192,6 +194,7 @@ Se o número de linhas alteradas for menor que o de assentos pedidos, a transaç
 | Pagamento aprovado e vencimento no mesmo instante | Os dois travam a linha do hold antes de mexer no pedido, e quem trava primeiro decide. Se o pagamento chega antes do job de vencimento, o pedido confirma, mesmo com o prazo recém-passado; se o job chega antes, o pagamento vira estorno |
 | Webhook chega antes da resposta do `POST /charges` | `PENDING` também aceita `APPROVED`; a resposta que chega depois só guarda o id da cobrança e não desfaz nada |
 | Pagamento cancelado enquanto a cobrança estava sendo criada | A resposta do banco encontra o pagamento encerrado, e o payment cancela essa cobrança na hora |
+| Servidor de e-mail fora do ar | A compra confirma igual, e os ingressos já estão no site. O e-mail espera na fila e é tentado de novo, com pausas cada vez maiores (§7.7) |
 
 ### 7.3 Estados
 
@@ -240,6 +243,21 @@ O preço de cada ingresso passa por uma cadeia de `PriceRule`, na ordem do `@Ord
 - **Um uso por pedido.** O `POST /orders` com `couponCode` gasta um uso com `UPDATE coupon SET used = used + 1 WHERE id = ? AND used < max_uses`, a última coisa antes de gravar o pedido: a linha do cupom fica travada só até o commit, e quem disputa o último uso com outro pedido ouve 409 sem que nada seja gravado. O banco também confere `used <= max_uses`.
 - **O uso volta.** O pedido que vence sem pagamento ou tem o cartão recusado devolve o uso na mesma transação que solta os assentos. O pedido confirmado fica com ele.
 
+### 7.7 E-mail com os ingressos
+
+Quem paga também recebe os ingressos por e-mail: o show, o local, cada assento com o seu QR e o link para **Meus ingressos**. O servidor de e-mail é de fora, então nada da compra espera por ele:
+
+1. **O endereço vem do login.** O `POST /orders` guarda no pedido o e-mail do token, e só quando o Keycloak diz que ele foi confirmado (`email_verified`): quem tem o QR entra no show, e um endereço digitado errado no cadastro mandaria o ingresso para um estranho. O corpo do pedido não aceita endereço. Sem um confirmado não há e-mail, e a tela do pedido não promete nenhum.
+2. **A confirmação só põe na fila.** Na transação que confirma o pedido entra uma linha em `ticket_email`, com o id do pedido como chave: o pedido que não confirmou não tem e-mail, e o confirmado tem um só.
+3. **Um job manda.** A cada 2 s, o `TicketEmailService` pega até 20 e-mails que já podem sair (`SKIP LOCKED`: cada instância pega os seus) e os reserva por 5 min num commit curto. Só depois escreve e envia um por um, sem transação aberta. Se o servidor for tão lento que a rodada passe dos 5 min, ela para ali, porque o resto já pode estar com a outra instância.
+4. **O que não saiu volta** depois de 30 s, 1 min, 2 min… até 1 h. Na 12ª falha, umas 5 horas depois, o e-mail fica `GAVE_UP`, e os ingressos continuam em Meus ingressos. Um e-mail com problema não segura os outros da rodada.
+
+- **Em dobro, só numa queda.** Se a instância cair entre o envio e o registro, o e-mail sai de novo 5 min depois, com o mesmo `Message-ID` (o id do pedido), para a caixa de entrada poder reconhecer a repetição.
+- **Conteúdo.** Modelos do Thymeleaf em `resources/email`, em HTML e em texto puro. Os QR vão dentro da mensagem, em PNG (`cid:`), desenhados do mesmo código que o site mostra: aparecem sem baixar nada, e nenhum ingresso fica num endereço público.
+- **Servidor.** SMTP com 5 s de limite para conectar, ler e escrever, porque o JavaMail espera para sempre por padrão. `MAIL_TLS=true` exige TLS. O servidor fora do ar não aparece no health do booking: se aparecesse, o gateway tiraria as instâncias do ar por causa de um e-mail.
+- **Privacidade.** O log diz o pedido e o tipo do erro, nunca o endereço nem a resposta do servidor, que costuma repetir o endereço.
+- **Por que no booking.** O código do QR é o ingresso. Um serviço só de e-mails teria que receber esse código pelo Kafka e guardar uma cópia no banco dele; aqui ele não sai de quem o emitiu.
+
 ## 8. API
 
 Pelo gateway, tudo fica em `/api/<serviço>/…`; dentro do serviço a rota não tem prefixo. Erros em Problem Details com `title` e `detail` em pt-BR.
@@ -269,7 +287,7 @@ Pelo gateway, tudo fica em `/api/<serviço>/…`; dentro do serviço a rota não
 | POST | `/holds` | customer | Segura assentos (`Idempotency-Key`; `X-Queue-Pass` se houver fila) |
 | GET / DELETE | `/holds/{id}` | dono | Consulta (com `?coupon=`, os preços com o cupom) / solta |
 | POST | `/orders` | customer | Fecha o pedido a partir do hold (com `couponCode`, gasta um uso do cupom) |
-| GET | `/orders`, `/orders/{id}` | dono | Meus pedidos / status |
+| GET | `/orders`, `/orders/{id}` | dono | Meus pedidos / status; `ticketEmail` diz para onde os ingressos também vão (§7.7) |
 | GET | `/tickets` | customer | Meus ingressos com QR |
 | GET | `/check-ins/events` | gate | Eventos que a portaria pode conferir |
 | POST | `/check-ins` | gate | Lê o QR: VÁLIDO, JÁ USADO ou INVÁLIDO (sempre 200) |
@@ -300,7 +318,7 @@ Pelo gateway, tudo fica em `/api/<serviço>/…`; dentro do serviço a rota não
 - **Emissor único:** o Keycloak emite tudo com `iss = http://localhost:8040/auth/realms/soldout` (`KC_HOSTNAME`); os serviços baixam as chaves pela rede interna (`jwk-set-uri`) e conferem o emissor.
 - **Defesa em profundidade:** o gateway valida o JWT e **cada serviço valida de novo**; papel por rota; dono conferido no service (`customerId = sub`). Cada serviço tem uma tabela com todas as rotas e os papéis que podem chamá-las, conferida contra todos os papéis e sem token (`RouteSecurityTest`); rota nova sem linha na tabela quebra o build.
 - **Webhook:** `X-Psp-Signature: sha256=hex(HMAC(segredo, timestamp + "." + corpo))`, `X-Psp-Timestamp` (recusa diferença > 5 min), comparação em tempo constante. A idempotência usa o `eventId` de dentro do corpo assinado; o `X-Psp-Event-Id` não é assinado e por isso precisa bater com ele.
-- **Ingresso:** Ed25519; o par nasce no primeiro boot e fica em `signing_key` (ou vem do ambiente).
+- **Ingresso:** Ed25519; o par nasce no primeiro boot e fica em `signing_key` (ou vem do ambiente). Por e-mail, só vai para endereço que o Keycloak confirmou (§7.7).
 - **Passe da fila:** HMAC-SHA256 com segredo compartilhado pelas duas instâncias do booking (`QUEUE_PASS_SECRET`, com 32 caracteres ou mais; sem ele o booking não sobe), conferido em tempo constante.
 - **Segredos:** só no ambiente (`.env`, fora do git). O `.env.example` traz valores de demonstração para rodar local.
 
@@ -355,7 +373,7 @@ Estrutura: `src/app/core/` (auth, interceptors, layout e o que mais de uma tela 
 - **Fila virtual.** Em evento com fila e sem passe, o mapa aparece ao vivo, mas escolher assento pede para entrar na fila. A sala de espera mostra a posição (numa região `role=status`, que o leitor de tela anuncia quando muda), quantos estão na frente, o tempo estimado e quanto a fila já andou, e pergunta de novo quando a resposta manda. Resposta perdida não tira ninguém do lugar: a tela tenta de novo em 5 s, e um 404 (fora da fila) a faz entrar de novo. Na vez do cliente, o passe vai para a aba (`sessionStorage`, até vencer) e a tela volta ao mapa com o tempo do passe correndo; a reserva manda o `X-Queue-Pass`. Passe recusado ou vencido sai da aba, e a tela oferece a fila de novo.
 - **Inteira ou meia.** O `GET /holds/{id}` traz, para cada assento, o preço como inteira e como meia, calculado pelas mesmas regras que fecham o pedido; o checkout só soma o que o booking mandou.
 - **Cupom.** Aplicar pede a mesma reserva com `?coupon=`, e a tela passa a mostrar os preços que voltaram: no resumo, os ingressos sem o desconto, o desconto numa linha com o código, a taxa e o total. O motivo de um cupom recusado aparece embaixo do campo, e Enter no campo aplica o cupom em vez de fechar o pedido. O pedido leva o código, e a tela do pedido diz com qual cupom os preços foram feitos.
-- **Status do pedido.** A tela pergunta de novo a cada 2 s enquanto o pedido espera o banco (ou o estorno) e para quando ele fecha. O pagamento aparece um instante depois do pedido, porque chega pelo Kafka; até lá, "Gerando o Pix…".
+- **Status do pedido.** A tela pergunta de novo a cada 2 s enquanto o pedido espera o banco (ou o estorno) e para quando ele fecha. O pagamento aparece um instante depois do pedido, porque chega pelo Kafka; até lá, "Gerando o Pix…". Pago o pedido, a tela diz também para qual e-mail os ingressos vão, se o login tem um confirmado.
 - **App do banco.** `/banco/:chargeId` faz o papel do celular de quem paga: outra cara, sem a barra da loja e sem login, como o QR de um Pix de verdade. Pagar ali faz o simulador chamar o webhook, como um Pix real.
 - **Portaria.** O aparelho guarda o evento e o nome do portão (`localStorage`, pela mesma classe que fica quieta quando o navegador bloqueia o armazenamento), e no dia seguinte a tela já abre lendo; se o evento saiu da lista, ela pede outro. A câmera traseira abre com `getUserMedia` e, a cada 150 ms, um quadro reduzido a 720 px passa pelo jsQR, no próprio thread (o leitor só carrega nesta rota, uns 32 kB comprimidos). O mesmo QR parado na frente da câmera vale uma leitura só: ele só é lido de novo depois de sumir por 3 s, e uma resposta perdida libera a leitura na hora. A resposta ocupa o topo, verde ou vermelha, com a marca e as palavras dizendo o mesmo que a cor, numa região `role=status`, e o celular vibra (curto no VÁLIDO, duas vezes no resto). Um leitor USB digita o código e aperta Enter no campo de código, que também serve quando a câmera não lê; sem câmera ou sem permissão, a tela diz o motivo e o campo continua lá. A câmera só abre em contexto seguro (https ou `localhost`), e o nginx só a libera para o próprio site (`Permissions-Policy: camera=(self)`). Para usar a câmera do celular com a stack do PC, `adb reverse tcp:8040 tcp:8040` faz o celular abrir http://localhost:8040, e o login continua valendo porque o emissor é o mesmo.
 - **Painel de vendas.** Indicadores (ingressos vendidos, receita, taxas, pedidos pagos), a ocupação do local numa barra segmentada (vendidos, reservados, livres) e uma tabela por setor que também é a versão em texto do gráfico. As cores são uma rampa azul de um tom só, conferida contra o fundo do card. O painel pergunta de novo a cada mudança de assento no stream, no máximo duas vezes por segundo; logo depois de publicar o booking ainda não conhece a venda (404), e o painel tenta de novo a cada 2 s. Abaixo dele ficam os cupons do evento, com os usos, que também são pedidos de novo a cada mudança de assento, e o formulário para criar outro.
@@ -364,7 +382,7 @@ Estrutura: `src/app/core/` (auth, interceptors, layout e o que mais de uma tela 
 
 - Micrometer Tracing com a ponte para o OpenTelemetry (`spring-boot-starter-opentelemetry`) e OTLP para o `grafana/otel-lgtm` (Grafana, Tempo, Prometheus e Loki num container só). Tudo vem junto no perfil `observability`: `COMPOSE_PROFILES=observability` sobe o container e, pelo `SPRING_PROFILES_ACTIVE` que o compose passa a cada serviço, liga o envio de traces, métricas e logs. Sem o perfil nada sai do serviço.
 - Amostragem de 100%: a demonstração segue um clique só. Ficam de fora as rodadas dos jobs, os filtros de segurança, os comandos do Redis (a fila chama o Redis a cada segundo), o actuator e os health checks que o gateway faz no booking.
-- **Um clique, um trace.** O gateway passa o trace ao serviço no cabeçalho `traceparent`. A outbox guarda o `traceparent` de quem escreveu a mensagem, e o relay, que roda num job, faz o envio dentro dele: a observação do `KafkaTemplate` põe o cabeçalho e a dos listeners continua o trace do outro lado. O pagamento guarda o trace no pagamento, para a nova tentativa do job de cobrança entrar nele; o banco guarda o trace na cobrança e na entrega do webhook, para o webhook ir no trace da compra mesmo quando é o job do cartão que aprova ou quando sai atrasado ou repetido.
+- **Um clique, um trace.** O gateway passa o trace ao serviço no cabeçalho `traceparent`. A outbox guarda o `traceparent` de quem escreveu a mensagem, e o relay, que roda num job, faz o envio dentro dele: a observação do `KafkaTemplate` põe o cabeçalho e a dos listeners continua o trace do outro lado. O pagamento guarda o trace no pagamento, para a nova tentativa do job de cobrança entrar nele; o banco guarda o trace na cobrança e na entrega do webhook, para o webhook ir no trace da compra mesmo quando é o job do cartão que aprova ou quando sai atrasado ou repetido. O e-mail dos ingressos guarda o trace de quem confirmou o pedido, e as linhas de log do envio saem nele; o que o servidor recusou aparece no painel, em "Avisos e erros".
 - Métricas de negócio no booking: `soldout.holds` (`result`: created, refused), `soldout.orders` (`status`: cada status a que o pedido chega), `soldout.waiting_room.size` (as duas instâncias medem a mesma fila; o painel usa o máximo) e `soldout.checkins` (`result`: valid, already_used, invalid). Os contadores nascem zerados, para o primeiro evento já aparecer no painel. No pagamento, `soldout.bank.circuit` (`state`); no banco, `soldout.bank.chaos`. E `http.server.requests` e `http.client.requests` com histograma, para os percentis.
 - O `service.instance.id` é o `hostname` do container: as duas instâncias do booking mandam séries separadas.
 - O painel **Esgotado** (`infra/grafana/dashboards/esgotado.json`) é provisionado e é a página inicial do Grafana, em `localhost:3040`, que escuta só neste PC porque o acesso anônimo do otel-lgtm é de admin. O tema é o claro.
@@ -374,6 +392,7 @@ Estrutura: `src/app/core/` (auth, interceptors, layout e o que mais de uma tela 
 
 - `docker compose up -d --build` sobe Postgres 17 (um banco e um usuário por serviço + Keycloak), Redis, Kafka (KRaft, um broker), Keycloak, os serviços (booking ×2), o gateway e o front na porta 8040.
 - Memória: cada JVM com metade do limite do container para o heap (`-XX:MaxRAMPercentage=50`), `MALLOC_ARENA_MAX=2` e `-XX:TrimNativeHeapInterval=5000`; 512 MB por serviço e 768 MB para o gateway e cada booking (§14). Kafka com heap de 512 MB; Keycloak com heap de 512 MB num limite de 1 GB.
+- **Mailpit** é a caixa de entrada da stack: recebe os e-mails dos ingressos e não entrega nenhum, então os usuários de demonstração podem ter endereço inventado. A tela, em `localhost:8041`, não tem login e por isso escuta só neste PC; ela guarda as últimas 500 mensagens, e só até parar. As `MAIL_*` do `.env` trocam por um servidor de verdade.
 - Os tópicos são criados pelos próprios serviços (`NewTopic`, 3 partições), com `auto.create.topics.enable=false`.
 - Cada serviço tem o próprio `Dockerfile`; o contexto de build é a raiz (o `pom.xml` pai, o `architecture-rules` e, nos três serviços, o `message-contracts` entram no build), com cache do Maven entre os builds.
 
