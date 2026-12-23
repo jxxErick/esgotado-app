@@ -105,6 +105,12 @@ class MessageContractTest {
     }
 
     @Test
+    void namesTheProblemInEnglishOnEveryMachine() {
+        assertThat(MessageContract.of("OrderExpired").violations("{}"))
+                .containsExactly(": required property 'orderId' not found");
+    }
+
+    @Test
     void theExampleKeepsTheCentsAsWritten() {
         assertThat(MessageContract.of("OrderPlaced").example()).contains("\"amount\":396.00,");
     }

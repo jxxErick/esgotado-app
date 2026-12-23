@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.util.List;
+import java.util.Locale;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -21,11 +22,16 @@ import tools.jackson.databind.json.JsonMapper;
  */
 public final class MessageContract {
 
-    /** By default a format such as uuid is only a note about the field; here a wrong one breaks the contract. */
+    /**
+     * By default a format such as uuid is only a note about the field; here a wrong one breaks the contract. The
+     * problems are named in English, whatever the machine's language.
+     */
     private static final SchemaRegistry SCHEMAS = SchemaRegistry.withDefaultDialect(
             SpecificationVersion.DRAFT_2020_12,
-            registry -> registry.schemaRegistryConfig(
-                    SchemaRegistryConfig.builder().formatAssertionsEnabled(true).build()));
+            registry -> registry.schemaRegistryConfig(SchemaRegistryConfig.builder()
+                    .formatAssertionsEnabled(true)
+                    .locale(Locale.ENGLISH)
+                    .build()));
 
     /** Keeps an amount as it is written: 396.00, not 396.0. */
     private static final JsonMapper JSON = JsonMapper.builder()
