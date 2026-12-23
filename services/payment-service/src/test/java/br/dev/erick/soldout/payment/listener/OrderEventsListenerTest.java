@@ -1,6 +1,7 @@
 package br.dev.erick.soldout.payment.listener;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -15,10 +16,13 @@ import br.dev.erick.soldout.payment.dto.RefundRequestedMessage;
 import br.dev.erick.soldout.payment.exception.InvalidMessageException;
 import br.dev.erick.soldout.payment.service.PaymentService;
 import br.dev.erick.soldout.payment.service.RefundService;
+import java.util.List;
 import java.util.UUID;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.json.JSONException;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
 import org.skyscreamer.jsonassert.JSONAssert;
 import org.skyscreamer.jsonassert.JSONCompareMode;
@@ -41,6 +45,25 @@ class OrderEventsListenerTest {
         ArgumentCaptor<OrderPlacedMessage> message = ArgumentCaptor.captor();
         verify(payments).orderPlaced(eq(MESSAGE_ID), message.capture());
         assertReadInFull("OrderPlaced", message.getValue());
+    }
+
+    static List<String> paymentMethods() {
+        return MessageContract.of("OrderPlaced").valuesOf("paymentMethod");
+    }
+
+    /** One that payment does not know would send the order to the dead letters. */
+    @ParameterizedTest
+    @MethodSource("paymentMethods")
+    void readsEveryPaymentMethodBookingMaySend(String method) {
+        ObjectNode order = (ObjectNode)
+                jsonMapper.readTree(MessageContract.of("OrderPlaced").example());
+        order.put("paymentMethod", method);
+
+        listener.onOrderEvent(record("OrderPlaced", order.toString()));
+
+        ArgumentCaptor<OrderPlacedMessage> message = ArgumentCaptor.captor();
+        verify(payments).orderPlaced(eq(MESSAGE_ID), message.capture());
+        assertThat(message.getValue().paymentMethod()).hasToString(method);
     }
 
     @Test

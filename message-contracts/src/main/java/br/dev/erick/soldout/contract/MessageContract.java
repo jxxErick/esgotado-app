@@ -38,12 +38,12 @@ public final class MessageContract {
             .enable(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS)
             .build();
 
+    private final JsonNode contract;
     private final Schema schema;
-    private final String example;
 
     private MessageContract(JsonNode contract) {
+        this.contract = contract;
         this.schema = SCHEMAS.getSchema(contract);
-        this.example = contract.at("/examples/0").toString();
     }
 
     /** The contract of a message-type, such as OrderPlaced. */
@@ -61,7 +61,15 @@ public final class MessageContract {
 
     /** A message that follows the contract, as it travels. */
     public String example() {
-        return example;
+        return contract.at("/examples/0").toString();
+    }
+
+    /** The values the contract allows in a field, such as the paymentMethod of OrderPlaced. */
+    public List<String> valuesOf(String field) {
+        return contract.at("/properties/" + field + "/enum")
+                .valueStream()
+                .map(JsonNode::asString)
+                .toList();
     }
 
     /** What breaks the contract in this message, one line each; empty when nothing does. */

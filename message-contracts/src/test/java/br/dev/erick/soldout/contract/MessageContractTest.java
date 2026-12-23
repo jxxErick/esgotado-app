@@ -84,7 +84,7 @@ class MessageContractTest {
                 broken("nothing to pay", order -> order.put("amount", 0), "/amount"),
                 broken("an id that is not a UUID", order -> order.put("orderId", "42"), "/orderId"),
                 broken("a date in another format", order -> order.put("expiresAt", "22/12/2026"), "/expiresAt"),
-                broken("an unknown payment method", order -> order.put("paymentMethod", "BOLETO"), "/paymentMethod"));
+                broken("an unknown payment method", order -> order.put("paymentMethod", "BARTER"), "/paymentMethod"));
     }
 
     private static Arguments broken(String problem, Consumer<ObjectNode> change, String field) {
@@ -113,6 +113,12 @@ class MessageContractTest {
     @Test
     void theExampleKeepsTheCentsAsWritten() {
         assertThat(MessageContract.of("OrderPlaced").example()).contains("\"amount\":396.00,");
+    }
+
+    @Test
+    void listsTheValuesAFieldMayHave() {
+        assertThat(MessageContract.of("OrderPlaced").valuesOf("paymentMethod")).contains("PIX", "CARD");
+        assertThat(MessageContract.of("OrderPlaced").valuesOf("amount")).isEmpty();
     }
 
     @Test
