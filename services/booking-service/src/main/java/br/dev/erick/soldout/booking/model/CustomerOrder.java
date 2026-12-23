@@ -43,6 +43,9 @@ public class CustomerOrder {
     /** The coupon this order took one use of; null without one. */
     private String couponCode;
 
+    /** Where the tickets go once it is paid; null when the buyer has no confirmed address. */
+    private String ticketEmail;
+
     private Instant expiresAt;
     private Instant createdAt;
     private Instant updatedAt;
@@ -57,7 +60,7 @@ public class CustomerOrder {
 
     protected CustomerOrder() {}
 
-    private CustomerOrder(Hold hold, PaymentMethod paymentMethod, String couponCode, Instant now) {
+    private CustomerOrder(Hold hold, PaymentMethod paymentMethod, String couponCode, String ticketEmail, Instant now) {
         this.holdId = hold.getId();
         this.eventId = hold.getEventId();
         this.customerId = hold.getCustomerId();
@@ -65,6 +68,7 @@ public class CustomerOrder {
         this.status = OrderStatus.PENDING_PAYMENT;
         this.totalAmount = BigDecimal.ZERO;
         this.couponCode = couponCode;
+        this.ticketEmail = ticketEmail;
         this.expiresAt = hold.getExpiresAt();
         this.createdAt = now;
         this.updatedAt = now;
@@ -74,10 +78,16 @@ public class CustomerOrder {
      * The order takes the hold's seats, in seat-map order, and its time: paying is part of the hold's minutes.
      *
      * @param couponCode the coupon the seats were priced with; null without one
+     * @param ticketEmail where the tickets go once it is paid; null without an address
      */
     public static CustomerOrder place(
-            Hold hold, PaymentMethod paymentMethod, List<PricedSeat> seats, String couponCode, Instant now) {
-        CustomerOrder order = new CustomerOrder(hold, paymentMethod, couponCode, now);
+            Hold hold,
+            PaymentMethod paymentMethod,
+            List<PricedSeat> seats,
+            String couponCode,
+            String ticketEmail,
+            Instant now) {
+        CustomerOrder order = new CustomerOrder(hold, paymentMethod, couponCode, ticketEmail, now);
         for (PricedSeat seat : seats) {
             OrderItem item = new OrderItem(order, order.items.size(), seat);
             order.items.add(item);
@@ -129,6 +139,10 @@ public class CustomerOrder {
 
     public String getCouponCode() {
         return couponCode;
+    }
+
+    public String getTicketEmail() {
+        return ticketEmail;
     }
 
     public UUID getId() {

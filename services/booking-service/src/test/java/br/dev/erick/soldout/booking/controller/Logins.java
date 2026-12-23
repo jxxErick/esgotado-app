@@ -15,6 +15,13 @@ public final class Logins {
         return user(userId, "customer");
     }
 
+    /** A customer whose token carries an address, which Keycloak says the customer has confirmed or not. */
+    public static RequestPostProcessor customer(UUID userId, String email, boolean confirmed) {
+        return jwt().jwt(token ->
+                        token.subject(userId.toString()).claim("email", email).claim("email_verified", confirmed))
+                .authorities(new SimpleGrantedAuthority("ROLE_customer"));
+    }
+
     public static RequestPostProcessor organizer() {
         return organizer(UUID.randomUUID());
     }

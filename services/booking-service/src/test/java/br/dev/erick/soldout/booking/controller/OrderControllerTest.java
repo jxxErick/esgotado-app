@@ -19,6 +19,7 @@ import br.dev.erick.soldout.booking.dto.CreateOrderRequest.TicketChoice;
 import br.dev.erick.soldout.booking.dto.OrderResponse;
 import br.dev.erick.soldout.booking.dto.TicketResponse;
 import br.dev.erick.soldout.booking.exception.BusinessRuleException;
+import br.dev.erick.soldout.booking.model.Buyer;
 import br.dev.erick.soldout.booking.model.OrderStatus;
 import br.dev.erick.soldout.booking.model.PaymentMethod;
 import br.dev.erick.soldout.booking.model.TicketStatus;
@@ -43,6 +44,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 class OrderControllerTest {
 
     private static final UUID CUSTOMER = UUID.randomUUID();
+    private static final Buyer WITHOUT_EMAIL = new Buyer(CUSTOMER, null);
     private static final UUID HOLD_ID = UUID.randomUUID();
     private static final UUID ORDER_ID = UUID.randomUUID();
     private static final UUID EVENT_ID = UUID.randomUUID();
@@ -58,6 +60,7 @@ class OrderControllerTest {
             OrderStatus.PENDING_PAYMENT,
             PaymentMethod.PIX,
             new BigDecimal("99.00"),
+            null,
             null,
             NOW.plusSeconds(600),
             NOW,
@@ -83,7 +86,8 @@ class OrderControllerTest {
 
     @Test
     void placesTheOrderOfTheCustomerInTheToken() throws Exception {
-        when(orderService.place(eq(CUSTOMER), any(CreateOrderRequest.class))).thenReturn(ORDER);
+        when(orderService.place(eq(WITHOUT_EMAIL), any(CreateOrderRequest.class)))
+                .thenReturn(ORDER);
 
         mockMvc.perform(orderRequest().with(customer(CUSTOMER)))
                 .andExpect(status().isCreated())
@@ -94,14 +98,38 @@ class OrderControllerTest {
                 .andExpect(jsonPath("$.items[0].serviceFee").value(9.00));
         verify(orderService)
                 .place(
-                        CUSTOMER,
+                        WITHOUT_EMAIL,
                         new CreateOrderRequest(
                                 HOLD_ID, List.of(new TicketChoice(SEAT_ID, TicketType.HALF)), PaymentMethod.PIX, null));
     }
 
     @Test
+    void sendsTheTicketsToTheAddressTheCustomerConfirmed() throws Exception {
+        Buyer buyer = new Buyer(CUSTOMER, "cliente@example.com");
+        when(orderService.place(eq(buyer), any(CreateOrderRequest.class))).thenReturn(ORDER);
+
+        mockMvc.perform(orderRequest().with(customer(CUSTOMER, "cliente@example.com", true)))
+                .andExpect(status().isCreated());
+
+        verify(orderService).place(eq(buyer), any(CreateOrderRequest.class));
+    }
+
+    /** It may be someone else's, and whoever has a ticket's QR gets in with it. */
+    @Test
+    void sendsNoTicketsToAnAddressNobodyConfirmed() throws Exception {
+        when(orderService.place(eq(WITHOUT_EMAIL), any(CreateOrderRequest.class)))
+                .thenReturn(ORDER);
+
+        mockMvc.perform(orderRequest().with(customer(CUSTOMER, "outra.pessoa@example.com", false)))
+                .andExpect(status().isCreated());
+
+        verify(orderService).place(eq(WITHOUT_EMAIL), any(CreateOrderRequest.class));
+    }
+
+    @Test
     void passesTheCouponCodeAlong() throws Exception {
-        when(orderService.place(eq(CUSTOMER), any(CreateOrderRequest.class))).thenReturn(ORDER);
+        when(orderService.place(eq(WITHOUT_EMAIL), any(CreateOrderRequest.class)))
+                .thenReturn(ORDER);
 
         mockMvc.perform(post("/orders")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -113,7 +141,7 @@ class OrderControllerTest {
                 .andExpect(status().isCreated());
         verify(orderService)
                 .place(
-                        CUSTOMER,
+                        WITHOUT_EMAIL,
                         new CreateOrderRequest(
                                 HOLD_ID,
                                 List.of(new TicketChoice(SEAT_ID, TicketType.HALF)),

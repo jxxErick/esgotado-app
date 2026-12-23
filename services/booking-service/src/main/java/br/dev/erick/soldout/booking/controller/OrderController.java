@@ -2,6 +2,7 @@ package br.dev.erick.soldout.booking.controller;
 
 import br.dev.erick.soldout.booking.dto.CreateOrderRequest;
 import br.dev.erick.soldout.booking.dto.OrderResponse;
+import br.dev.erick.soldout.booking.model.Buyer;
 import br.dev.erick.soldout.booking.service.OrderService;
 import jakarta.validation.Valid;
 import java.net.URI;
@@ -32,7 +33,7 @@ public class OrderController {
     @PostMapping
     public ResponseEntity<OrderResponse> place(
             @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody CreateOrderRequest request) {
-        OrderResponse order = orderService.place(userId(jwt), request);
+        OrderResponse order = orderService.place(new Buyer(userId(jwt), confirmedEmail(jwt)), request);
         return ResponseEntity.created(URI.create("/orders/" + order.orderId())).body(order);
     }
 
@@ -48,5 +49,10 @@ public class OrderController {
 
     private static UUID userId(Jwt jwt) {
         return UUID.fromString(jwt.getSubject());
+    }
+
+    /** Only an address the customer proved to own: whoever has a ticket's QR gets in with it. */
+    private static String confirmedEmail(Jwt jwt) {
+        return Boolean.TRUE.equals(jwt.getClaimAsBoolean("email_verified")) ? jwt.getClaimAsString("email") : null;
     }
 }

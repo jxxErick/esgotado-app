@@ -3,6 +3,7 @@ package br.dev.erick.soldout.booking.service;
 import static br.dev.erick.soldout.booking.model.ModelFixtures.A1;
 import static br.dev.erick.soldout.booking.model.ModelFixtures.A2;
 import static br.dev.erick.soldout.booking.model.ModelFixtures.A3;
+import static br.dev.erick.soldout.booking.model.ModelFixtures.BUYER;
 import static br.dev.erick.soldout.booking.model.ModelFixtures.CLOCK;
 import static br.dev.erick.soldout.booking.model.ModelFixtures.CUSTOMER;
 import static br.dev.erick.soldout.booking.model.ModelFixtures.EVENT_ID;
@@ -36,6 +37,7 @@ import br.dev.erick.soldout.booking.exception.BusinessRuleException;
 import br.dev.erick.soldout.booking.exception.ConflictException;
 import br.dev.erick.soldout.booking.exception.ForbiddenException;
 import br.dev.erick.soldout.booking.exception.NotFoundException;
+import br.dev.erick.soldout.booking.model.Buyer;
 import br.dev.erick.soldout.booking.model.Coupon;
 import br.dev.erick.soldout.booking.model.CustomerOrder;
 import br.dev.erick.soldout.booking.model.Hold;
@@ -108,11 +110,12 @@ class OrderServiceTest {
     @Test
     void pricesEachSeatAndSendsTheOrderToPayment() {
         OrderResponse order =
-                service.place(CUSTOMER, request(hold, choice(A2, TicketType.HALF), choice(A1, TicketType.FULL)));
+                service.place(BUYER, request(hold, choice(A2, TicketType.HALF), choice(A1, TicketType.FULL)));
 
         assertThat(order.status()).isEqualTo(OrderStatus.PENDING_PAYMENT);
         assertThat(order.eventTitle()).isEqualTo("Banda X — Turnê 2027");
         assertThat(order.expiresAt()).isEqualTo(hold.getExpiresAt());
+        assertThat(order.ticketEmail()).isEqualTo("cliente@example.com");
         assertThat(order.items())
                 .extracting(Item::seatId, Item::ticketType, Item::total)
                 .containsExactly(
@@ -142,7 +145,7 @@ class OrderServiceTest {
         when(coupons.takeUse(coupon.getId())).thenReturn(1);
 
         OrderResponse order = service.place(
-                CUSTOMER,
+                BUYER,
                 withCoupon(request(hold, choice(A1, TicketType.FULL), choice(A2, TicketType.HALF)), "esgotado10"));
 
         // 180 less 10% is 162 plus 16.20 of fee; the meia, 81 plus 8.10
@@ -173,7 +176,7 @@ class OrderServiceTest {
         when(coupons.findByEventIdAndCode(EVENT_ID, "ULTIMO")).thenReturn(Optional.of(coupon));
         when(coupons.takeUse(coupon.getId())).thenReturn(0);
 
-        assertThatThrownBy(() -> service.place(CUSTOMER, withCoupon(bothFull(hold), "ULTIMO")))
+        assertThatThrownBy(() -> service.place(BUYER, withCoupon(bothFull(hold), "ULTIMO")))
                 .isInstanceOf(ConflictException.class)
                 .hasMessage("O cupom ULTIMO já foi usado todas as vezes.");
         verify(orders, never()).save(any());
@@ -182,7 +185,7 @@ class OrderServiceTest {
 
     @Test
     void refusesACouponOfAnotherEventBeforeTakingAnything() {
-        assertThatThrownBy(() -> service.place(CUSTOMER, withCoupon(bothFull(hold), "DEOUTROSHOW")))
+        assertThatThrownBy(() -> service.place(BUYER, withCoupon(bothFull(hold), "DEOUTROSHOW")))
                 .isInstanceOf(BusinessRuleException.class)
                 .hasMessage("O cupom DEOUTROSHOW não vale para este evento.");
         verify(coupons, never()).takeUse(any());
@@ -191,7 +194,7 @@ class OrderServiceTest {
 
     @Test
     void anOrderWithoutACouponTakesNoUse() {
-        OrderResponse order = service.place(CUSTOMER, bothFull(hold));
+        OrderResponse order = service.place(BUYER, bothFull(hold));
 
         assertThat(order.couponCode()).isNull();
         verifyNoInteractions(coupons);
@@ -202,7 +205,7 @@ class OrderServiceTest {
         CustomerOrder earlier = pendingOrder(hold);
         when(orders.findByHoldId(hold.getId())).thenReturn(Optional.of(earlier));
 
-        OrderResponse order = service.place(CUSTOMER, request(hold, choice(A1, TicketType.FULL)));
+        OrderResponse order = service.place(BUYER, request(hold, choice(A1, TicketType.FULL)));
 
         assertThat(order.orderId()).isEqualTo(earlier.getId());
         verify(orders, never()).save(any());
@@ -211,7 +214,8 @@ class OrderServiceTest {
 
     @Test
     void refusesSomeoneElsesHold() {
-        assertThatThrownBy(() -> service.place(OTHER_CUSTOMER, request(hold, choice(A1, TicketType.FULL))))
+        assertThatThrownBy(() ->
+                        service.place(new Buyer(OTHER_CUSTOMER, null), request(hold, choice(A1, TicketType.FULL))))
                 .isInstanceOf(ForbiddenException.class)
                 .hasMessage("Essa reserva é de outra pessoa.");
     }
@@ -220,7 +224,7 @@ class OrderServiceTest {
     void refusesAHoldThatEnded() {
         hold.release(NOW);
 
-        assertThatThrownBy(() -> service.place(CUSTOMER, bothFull(hold)))
+        assertThatThrownBy(() -> service.place(BUYER, bothFull(hold)))
                 .isInstanceOf(ConflictException.class)
                 .hasMessage("Essa reserva já foi encerrada.");
     }
@@ -230,7 +234,7 @@ class OrderServiceTest {
         Hold overdue = overdueHold(CUSTOMER);
         when(holds.findLockedById(overdue.getId())).thenReturn(Optional.of(overdue));
 
-        assertThatThrownBy(() -> service.place(CUSTOMER, bothFull(overdue)))
+        assertThatThrownBy(() -> service.place(BUYER, bothFull(overdue)))
                 .isInstanceOf(ConflictException.class)
                 .hasMessage("O tempo da reserva acabou. Escolha os assentos de novo.");
         verifyNoInteractions(messages);
@@ -238,11 +242,11 @@ class OrderServiceTest {
 
     @Test
     void asksForATicketTypeForEachHeldSeatAndNothingElse() {
-        assertThatThrownBy(() -> service.place(CUSTOMER, request(hold, choice(A1, TicketType.FULL))))
+        assertThatThrownBy(() -> service.place(BUYER, request(hold, choice(A1, TicketType.FULL))))
                 .isInstanceOf(BusinessRuleException.class)
                 .hasMessage("Escolha inteira ou meia para cada assento da reserva.");
-        assertThatThrownBy(() -> service.place(
-                        CUSTOMER, request(hold, choice(A1, TicketType.FULL), choice(A3, TicketType.FULL))))
+        assertThatThrownBy(() ->
+                        service.place(BUYER, request(hold, choice(A1, TicketType.FULL), choice(A3, TicketType.FULL))))
                 .isInstanceOf(BusinessRuleException.class);
         verify(orders, never()).save(any());
     }
@@ -250,7 +254,7 @@ class OrderServiceTest {
     @Test
     void refusesTheSameSeatTwice() {
         assertThatThrownBy(() -> service.place(
-                        CUSTOMER,
+                        BUYER,
                         request(
                                 hold,
                                 choice(A1, TicketType.FULL),
@@ -264,7 +268,7 @@ class OrderServiceTest {
     void saysWhenTheHoldDoesNotExist() {
         Hold unknown = activeHold(CUSTOMER);
 
-        assertThatThrownBy(() -> service.place(CUSTOMER, bothFull(unknown)))
+        assertThatThrownBy(() -> service.place(BUYER, bothFull(unknown)))
                 .isInstanceOf(NotFoundException.class)
                 .hasMessage("Reserva não encontrada.");
     }

@@ -2,6 +2,7 @@ package br.dev.erick.soldout.booking.service;
 
 import static br.dev.erick.soldout.booking.model.ModelFixtures.A1;
 import static br.dev.erick.soldout.booking.model.ModelFixtures.A2;
+import static br.dev.erick.soldout.booking.model.ModelFixtures.BUYER;
 import static br.dev.erick.soldout.booking.model.ModelFixtures.CLOCK;
 import static br.dev.erick.soldout.booking.model.ModelFixtures.CUSTOMER;
 import static br.dev.erick.soldout.booking.model.ModelFixtures.EVENT_ID;
@@ -93,7 +94,7 @@ class PublishedMessagesContractTest {
         });
 
         orderService.place(
-                CUSTOMER,
+                BUYER,
                 new CreateOrderRequest(hold.getId(), List.of(new TicketChoice(A1, TicketType.HALF)), method, null));
 
         assertLeftInTheOutbox("OrderPlaced");

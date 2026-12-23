@@ -31,6 +31,7 @@ class CustomerOrderTest {
         assertThat(order.getCustomerId()).isEqualTo(CUSTOMER);
         assertThat(order.getPaymentMethod()).isEqualTo(PaymentMethod.PIX);
         assertThat(order.getCouponCode()).isNull();
+        assertThat(order.getTicketEmail()).isEqualTo("cliente@example.com");
         assertThat(order.getCreatedAt()).isEqualTo(NOW);
         assertThat(order.getExpiresAt()).isEqualTo(hold.getExpiresAt());
         assertThat(order.getTotalAmount()).isEqualByComparingTo("297.00");

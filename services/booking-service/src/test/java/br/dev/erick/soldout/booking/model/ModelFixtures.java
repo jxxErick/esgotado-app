@@ -24,6 +24,7 @@ public final class ModelFixtures {
     public static final UUID EVENT_ID = UUID.fromString("e0000000-0000-4000-8000-000000000001");
     public static final UUID ORGANIZER = UUID.fromString("6b1f3c2a-0000-4000-8000-000000000001");
     public static final UUID CUSTOMER = UUID.fromString("c0000000-0000-4000-8000-000000000001");
+    public static final Buyer BUYER = new Buyer(CUSTOMER, "cliente@example.com");
     public static final UUID OTHER_CUSTOMER = UUID.fromString("c0000000-0000-4000-8000-000000000002");
 
     public static final UUID PISTA = UUID.fromString("50000000-0000-4000-8000-000000000001");
@@ -115,7 +116,7 @@ public final class ModelFixtures {
                         pistaSeat(A2, 2),
                         TicketType.HALF,
                         new PriceBreakdown(new BigDecimal("90.00"), new BigDecimal("9.00"))));
-        CustomerOrder order = CustomerOrder.place(hold, PaymentMethod.PIX, seats, couponCode, NOW);
+        CustomerOrder order = CustomerOrder.place(hold, PaymentMethod.PIX, seats, couponCode, BUYER.ticketEmail(), NOW);
         ReflectionTestUtils.setField(order, "id", UUID.randomUUID());
         return order;
     }

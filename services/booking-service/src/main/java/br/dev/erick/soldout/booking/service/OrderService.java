@@ -9,6 +9,7 @@ import br.dev.erick.soldout.booking.exception.BusinessRuleException;
 import br.dev.erick.soldout.booking.exception.ConflictException;
 import br.dev.erick.soldout.booking.exception.ForbiddenException;
 import br.dev.erick.soldout.booking.exception.NotFoundException;
+import br.dev.erick.soldout.booking.model.Buyer;
 import br.dev.erick.soldout.booking.model.Coupon;
 import br.dev.erick.soldout.booking.model.CustomerOrder;
 import br.dev.erick.soldout.booking.model.EventSale;
@@ -82,10 +83,10 @@ public class OrderService {
      * two simultaneous requests wait for each other, and the expiration job wait for both.
      */
     @Transactional
-    public OrderResponse place(UUID customerId, CreateOrderRequest request) {
+    public OrderResponse place(Buyer buyer, CreateOrderRequest request) {
         Hold hold = holds.findLockedById(request.holdId())
                 .orElseThrow(() -> new NotFoundException("Reserva não encontrada."));
-        if (!hold.isOwnedBy(customerId)) {
+        if (!hold.isOwnedBy(buyer.id())) {
             throw new ForbiddenException("Essa reserva é de outra pessoa.");
         }
         Optional<CustomerOrder> earlier = orders.findByHoldId(hold.getId());
@@ -109,6 +110,7 @@ public class OrderService {
                 request.paymentMethod(),
                 priced,
                 coupon.map(Coupon::getCode).orElse(null),
+                buyer.ticketEmail(),
                 now));
         messages.publish(OrderPlacedMessage.TOPIC, order.getId().toString(), OrderPlacedMessage.of(order));
         metrics.orderMovedTo(order.getStatus());

@@ -17,6 +17,7 @@ import br.dev.erick.soldout.booking.dto.HoldResponse;
 import br.dev.erick.soldout.booking.dto.OrderResponse;
 import br.dev.erick.soldout.booking.dto.PaymentApprovedMessage;
 import br.dev.erick.soldout.booking.dto.TicketResponse;
+import br.dev.erick.soldout.booking.model.Buyer;
 import br.dev.erick.soldout.booking.model.CheckInResult;
 import br.dev.erick.soldout.booking.model.EventSeat;
 import br.dev.erick.soldout.booking.model.PaymentMethod;
@@ -212,7 +213,7 @@ class CheckInIntegrationTest {
         HoldResponse hold =
                 holds.hold(buyer, UUID.randomUUID().toString(), new CreateHoldRequest(eventId, seatIds), null);
         OrderResponse order = orders.place(
-                buyer,
+                new Buyer(buyer, null),
                 new CreateOrderRequest(
                         hold.holdId(),
                         seatIds.stream()

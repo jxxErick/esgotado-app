@@ -13,7 +13,7 @@ import java.util.UUID;
 
 /**
  * An order with the price of each seat; the payment itself is followed in the payment service. {@code couponCode} is
- * null without a coupon.
+ * null without a coupon, and {@code ticketEmail} when the buyer has no confirmed address to send the tickets to.
  */
 public record OrderResponse(
         UUID orderId,
@@ -25,6 +25,7 @@ public record OrderResponse(
         PaymentMethod paymentMethod,
         BigDecimal totalAmount,
         String couponCode,
+        String ticketEmail,
         Instant expiresAt,
         Instant createdAt,
         Instant confirmedAt,
@@ -41,6 +42,7 @@ public record OrderResponse(
                 order.getPaymentMethod(),
                 order.getTotalAmount(),
                 order.getCouponCode(),
+                order.getTicketEmail(),
                 order.getExpiresAt(),
                 order.getCreatedAt(),
                 order.getConfirmedAt(),
