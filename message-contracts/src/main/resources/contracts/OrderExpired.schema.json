@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "OrderExpired",
+  "description": "booking → payment, on order.events keyed by orderId: the order ran out of time, cancel its charge.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["orderId"],
+  "properties": {
+    "orderId": { "type": "string", "format": "uuid" }
+  },
+  "examples": [
+    { "orderId": "3e1f0c9b-8a7d-4c6b-9f5e-4d3c2b1a0f9e" }
+  ]
+}

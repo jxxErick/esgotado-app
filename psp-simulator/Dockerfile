@@ -4,6 +4,7 @@ WORKDIR /src
 # Every module pom, so the reactor resolves; only this app's sources
 COPY pom.xml .
 COPY architecture-rules/pom.xml architecture-rules/
+COPY message-contracts/pom.xml message-contracts/
 COPY services/catalog-service/pom.xml services/catalog-service/
 COPY services/booking-service/pom.xml services/booking-service/
 COPY services/payment-service/pom.xml services/payment-service/

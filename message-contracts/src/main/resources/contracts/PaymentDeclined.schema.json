@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PaymentDeclined",
+  "description": "payment → booking, on payment.events keyed by orderId: the bank declined the card.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["orderId", "paymentId", "reason"],
+  "properties": {
+    "orderId": { "type": "string", "format": "uuid" },
+    "paymentId": { "type": "string", "format": "uuid" },
+    "reason": { "enum": ["CARD_DECLINED"] }
+  },
+  "examples": [
+    {
+      "orderId": "3e1f0c9b-8a7d-4c6b-9f5e-4d3c2b1a0f9e",
+      "paymentId": "5d4c3b2a-1908-4f7e-8d6c-5b4a39281706",
+      "reason": "CARD_DECLINED"
+    }
+  ]
+}

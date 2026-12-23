@@ -1,0 +1,81 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "EventPublished",
+  "description": "catalog → booking, on catalog.events keyed by eventId: the sales are open. Everything booking needs to sell the event, seat by seat, with the seats grouped by sector.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["eventId", "organizerId", "title", "category", "venueName", "city", "startsAt", "maxSeatsPerOrder", "waitingRoom", "sectors"],
+  "properties": {
+    "eventId": { "type": "string", "format": "uuid" },
+    "organizerId": { "type": "string", "format": "uuid" },
+    "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+    "category": { "enum": ["SHOW", "FESTIVAL", "THEATER", "COMEDY", "SPORTS", "OTHER"] },
+    "venueName": { "type": "string", "minLength": 1, "maxLength": 120 },
+    "city": { "type": "string", "minLength": 1, "maxLength": 80 },
+    "startsAt": { "type": "string", "format": "date-time" },
+    "maxSeatsPerOrder": { "type": "integer", "minimum": 1 },
+    "waitingRoom": {
+      "description": "Sent even when it is off, with the settings it would use.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "batchSize", "intervalSeconds"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "batchSize": { "type": "integer", "minimum": 1 },
+        "intervalSeconds": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "sectors": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["sectorId", "name", "price", "seats"],
+        "properties": {
+          "sectorId": { "type": "string", "format": "uuid" },
+          "name": { "type": "string", "minLength": 1, "maxLength": 60 },
+          "price": { "type": "number", "exclusiveMinimum": 0, "multipleOf": 0.01 },
+          "seats": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["seatId", "row", "number"],
+              "properties": {
+                "seatId": { "type": "string", "format": "uuid" },
+                "row": { "type": "string", "minLength": 1, "maxLength": 3 },
+                "number": { "type": "integer", "minimum": 1 }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "eventId": "0c5e8a52-7a1d-4a5e-9f0b-3d2c1b0a9f8e",
+      "organizerId": "6b1f3c2a-1f0d-4c3b-8a79-5e4d3c2b1a09",
+      "title": "Banda X — Turnê 2027",
+      "category": "SHOW",
+      "venueName": "Arena Centro",
+      "city": "São Paulo",
+      "startsAt": "2027-03-20T23:00:00Z",
+      "maxSeatsPerOrder": 4,
+      "waitingRoom": { "enabled": true, "batchSize": 50, "intervalSeconds": 10 },
+      "sectors": [
+        {
+          "sectorId": "2f7b9d10-6c4e-4b8a-9d3f-1a2b3c4d5e6f",
+          "name": "Cadeira Inferior",
+          "price": 180.00,
+          "seats": [
+            { "seatId": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d", "row": "A", "number": 1 },
+            { "seatId": "1d2e3f4a-5b6c-4d7e-8f9a-0b1c2d3e4f5a", "row": "A", "number": 2 }
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -19,6 +19,7 @@
 
     <modules>
         <module>architecture-rules</module>
+        <module>message-contracts</module>
         <module>services/catalog-service</module>
         <module>services/booking-service</module>
         <module>services/payment-service</module>
@@ -33,6 +34,7 @@
         <!-- The OpenTelemetry instrumentation release built on Boot's OpenTelemetry 1.68 -->
         <opentelemetry-instrumentation.version>2.34.0-alpha</opentelemetry-instrumentation.version>
         <archunit.version>1.5.1</archunit.version>
+        <json-schema-validator.version>3.0.9</json-schema-validator.version>
         <spotless.version>3.12.0</spotless.version>
         <palantir-java-format.version>2.103.0</palantir-java-format.version>
         <jacoco.version>0.8.16</jacoco.version>
@@ -57,6 +59,11 @@
                 <version>${project.version}</version>
             </dependency>
             <dependency>
+                <groupId>br.dev.erick.soldout</groupId>
+                <artifactId>message-contracts</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
                 <groupId>io.opentelemetry.instrumentation</groupId>
                 <artifactId>opentelemetry-logback-appender-1.0</artifactId>
                 <version>${opentelemetry-instrumentation.version}</version>
@@ -65,6 +72,18 @@
                 <groupId>com.tngtech.archunit</groupId>
                 <artifactId>archunit-junit5</artifactId>
                 <version>${archunit.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.networknt</groupId>
+                <artifactId>json-schema-validator</artifactId>
+                <version>${json-schema-validator.version}</version>
+                <exclusions>
+                    <!-- A console reporter for the library's own build, published as a dependency by mistake -->
+                    <exclusion>
+                        <groupId>me.fabriciorby</groupId>
+                        <artifactId>maven-surefire-junit5-tree-reporter</artifactId>
+                    </exclusion>
+                </exclusions>
             </dependency>
         </dependencies>
     </dependencyManagement>

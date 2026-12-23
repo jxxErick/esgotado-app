@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RefundRequested",
+  "description": "booking → payment, on order.events keyed by orderId: the money arrived after the order ended, give it back.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["orderId", "reason"],
+  "properties": {
+    "orderId": { "type": "string", "format": "uuid" },
+    "reason": { "enum": ["ORDER_EXPIRED", "ORDER_CANCELLED"] }
+  },
+  "examples": [
+    { "orderId": "3e1f0c9b-8a7d-4c6b-9f5e-4d3c2b1a0f9e", "reason": "ORDER_EXPIRED" }
+  ]
+}
