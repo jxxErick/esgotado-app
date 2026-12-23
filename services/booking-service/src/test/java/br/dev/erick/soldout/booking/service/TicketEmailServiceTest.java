@@ -1,6 +1,5 @@
 package br.dev.erick.soldout.booking.service;
 
-import static br.dev.erick.soldout.booking.model.ModelFixtures.CLOCK;
 import static br.dev.erick.soldout.booking.model.ModelFixtures.CUSTOMER;
 import static br.dev.erick.soldout.booking.model.ModelFixtures.EVENT_ID;
 import static br.dev.erick.soldout.booking.model.ModelFixtures.NOW;
@@ -16,8 +15,10 @@ import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
+import br.dev.erick.soldout.booking.MutableClock;
 import br.dev.erick.soldout.booking.client.EmailClient;
 import br.dev.erick.soldout.booking.exception.EmailDeliveryException;
 import br.dev.erick.soldout.booking.model.CustomerOrder;
@@ -56,6 +57,7 @@ class TicketEmailServiceTest {
     private final EmailClient client = mock(EmailClient.class);
     private final WatchedTransactions transactions = new WatchedTransactions();
     private final Tracer tracer = TestTracing.tracer();
+    private final MutableClock clock = new MutableClock(NOW);
     private final TicketEmailService service = new TicketEmailService(
             emails,
             orders,
@@ -67,7 +69,7 @@ class TicketEmailServiceTest {
             transactions,
             new TraceHandoff(tracer),
             TICKET_EMAIL,
-            CLOCK);
+            clock);
 
     private final EventSale sale = sale();
 
@@ -185,6 +187,30 @@ class TicketEmailServiceTest {
         assertThat(broken.getStatus()).isEqualTo(TicketEmailStatus.QUEUED);
         assertThat(broken.getAttempts()).isEqualTo(1);
         assertThat(fine.getStatus()).isEqualTo(TicketEmailStatus.SENT);
+    }
+
+    /** A server slow enough to outlive the claim: what is left may already be with the other instance. */
+    @Test
+    void sendsNothingElseOnceTheClaimRunsOut() {
+        TicketEmail first = dueEmail();
+        TicketEmail second = dueEmail();
+        Email written = written(first);
+        written(second);
+        doAnswer(call -> {
+                    clock.advance(Duration.ofMinutes(5));
+                    return null;
+                })
+                .when(client)
+                .send(any());
+        when(emails.lockDue(NOW, 20)).thenReturn(List.of(first, second));
+
+        service.sendDue();
+
+        verify(client).send(written);
+        verifyNoMoreInteractions(client);
+        assertThat(first.getStatus()).isEqualTo(TicketEmailStatus.SENT);
+        assertThat(second.getStatus()).isEqualTo(TicketEmailStatus.QUEUED);
+        assertThat(second.getAttempts()).isZero();
     }
 
     private TicketEmail dueEmail() {

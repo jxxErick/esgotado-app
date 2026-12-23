@@ -82,9 +82,12 @@ public class TicketEmailService {
     /** Sends what is due; each instance takes a different batch (SKIP LOCKED). */
     @Scheduled(fixedDelayString = "${soldout.ticket-email.send-interval}")
     public void sendDue() {
-        List<TicketEmail> due = transactions.execute(status -> claimDue(clock.instant()));
-        if (due != null) {
-            due.forEach(this::send);
+        for (TicketEmail email : transactions.execute(status -> claimDue(clock.instant()))) {
+            // The mail server was slow enough to outlive the claim: the other instance may already have what is left
+            if (!clock.instant().isBefore(email.getNextAttemptAt())) {
+                return;
+            }
+            send(email);
         }
     }
 
