@@ -146,10 +146,12 @@ void soldoutApiContract(http.Client Function() client) {
 }
 
 void main() {
-  group('recorded from the real API', () => soldoutApiContract(RecordedHttpClient.new));
-  group('demo', () => soldoutApiContract(DemoHttpClient.new));
+  group('the real API, as recorded,', () => soldoutApiContract(RecordedHttpClient.new));
+  group('the demo', () => soldoutApiContract(DemoHttpClient.new));
 }
 ```
+
+Além disso, cada pedido gravado é feito também à demonstração, e a resposta dela tem de ter os mesmos campos, com os mesmos tipos, nem um a mais.
 
 ### I — Segregação de interfaces
 

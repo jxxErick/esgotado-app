@@ -1,16 +1,43 @@
+import 'dart:convert';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:soldout/data/models/event_category_api_model.dart';
 import 'package:soldout/data/services/catalog_api_service.dart';
 import 'package:soldout/data/services/http/api_http_client.dart';
+import 'package:soldout/demo/demo_http_client.dart';
 import 'package:soldout/domain/models/failure.dart';
 import 'package:soldout/domain/models/result.dart';
 
 import '../fakes/recorded_http_client.dart';
+import 'json_shape.dart';
 
 void main() {
   group('the real API, as recorded,', () {
     soldoutApiContract(RecordedHttpClient.new);
+  });
+
+  group('the demo', () {
+    soldoutApiContract(DemoHttpClient.new);
+
+    for (final real in Recording.all) {
+      test('answers like the real API: ${real.name}', () async {
+        final request = http.Request(
+          real.method,
+          _site.resolveUri(real.address),
+        );
+        final answer = await http.Response.fromStream(
+          await DemoHttpClient().send(request),
+        );
+
+        expect(answer.statusCode, real.status);
+        expect(answer.headers['content-type'], real.contentType);
+        expect(
+          shapeOf(jsonDecode(utf8.decode(answer.bodyBytes))),
+          shapeOf(real.body),
+        );
+      });
+    }
   });
 }
 
