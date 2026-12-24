@@ -230,7 +230,7 @@ Os eventos que podem ser conferidos agora e o nome deste portão. O aparelho lem
 
 ### T14 Leitura · `/portaria/leitura` · RFM21
 
-A câmera ocupa a tela; a resposta sobe na metade de baixo e fica até a próxima leitura. A lanterna está no alto, à direita. "Digitar o código" fica embaixo quando não há resposta na tela.
+A câmera ocupa a tela; a resposta sobe na metade de baixo e fica até a próxima leitura. A lanterna está no alto, à direita.
 
 | Resposta | Cor | Vibração | O que diz |
 |---|---|---|---|
@@ -242,7 +242,7 @@ A câmera ocupa a tela; a resposta sobe na metade de baixo e fica até a próxim
 
 A última existe porque a internet pode cair **depois** de o servidor marcar a entrada e **antes** de a resposta chegar. Na segunda leitura o servidor diz JÁ USADO, e está certo, mas quem está na porta nunca entrou. O app não decide sozinho: conta o que aconteceu, e a pessoa da portaria decide.
 
-O mesmo QR parado na frente da câmera vale uma leitura a cada 3 segundos. Sem permissão de câmera, a tela explica e abre os ajustes; dá para seguir digitando o código.
+O mesmo QR parado na frente da câmera vale uma leitura a cada 3 segundos. Sem permissão de câmera, a tela explica e abre os ajustes. Não há campo para digitar, porque o código tem 221 letras; leitor externo, que digita sozinho, é o RFM22.
 
 ## 8. iPhone e Android
 

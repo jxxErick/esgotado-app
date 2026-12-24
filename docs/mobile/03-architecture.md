@@ -269,3 +269,44 @@ A regra que atravessa tudo: **sem resposta não é erro.** Se a rede cair depois
 **A barra de pendência** lê uma tabela do banco local, não a memória. Cada linha tem o tipo (Pix, reserva, passe, fila), o evento, o texto e a hora em que vence, no relógio do servidor. Ela é escrita no mesmo passo que cria a pendência e apagada quando acaba.
 
 Ao abrir o app, `WatchPendingUseCase` mostra o que está no banco e confere cada item com o servidor. O que já acabou sai, dizendo por quê. Sem internet fica o que estava, com o prazo correndo.
+
+## 11. A carteira sem internet
+
+A decisão está no [ADR 0008](../adr/0008-offline-tickets.md). Um banco só, com quatro tabelas:
+
+| Tabela | Guarda | Quem escreve |
+|---|---|---|
+| `cached_tickets` | Tudo que a tela do ingresso mostra, mais o texto do QR | `TicketRepository` |
+| `cached_events` | A última lista de eventos, para a tela de eventos sem internet | `EventRepository` |
+| `pending_items` | A barra de pendência (§10) | `PendingRepository` |
+| `settings` | Cidade, mapa ou lista, avisos ligados, evento e nome do portão, hora da última atualização | `SettingsRepository` |
+
+**O caminho é um só.** `TicketRepository.watch()` devolve o que está no banco e avisa quando muda. A atualização busca `GET /tickets`, troca as linhas numa transação e guarda a hora. Ela roda ao abrir o app, ao abrir a aba, ao puxar a lista e quando um pagamento é aprovado. Se falhar, a tela continua como estava, com a hora antiga.
+
+**A chave:** 32 bytes no cofre do sistema, com o acesso `first_unlock_this_device` no iPhone, que não vai para outro aparelho pelo backup. No Android o backup do app fica desligado (`allowBackup="false"`). Na partida, em ordem:
+
+1. Lê a chave. Não existe: cria, e apaga o banco que houver, porque ninguém mais o abre.
+2. Abre o banco com `PRAGMA key` e confere o `PRAGMA cipher`. Vazio quer dizer que o SQLite sem cifra foi parar no app: a partida falha, em vez de gravar ingresso aberto.
+3. Não abriu: apaga e começa vazio. Tudo ali existe no servidor.
+
+**Mudança de tabela** é migração do `drift`, com o esquema de cada versão guardado e testado de uma para a outra, como o Flyway faz no backend.
+
+**O brilho e a tela acesa** são de quem abriu: a tela do ingresso guarda o valor de antes e devolve ao sair, ao ir para segundo plano e se der erro.
+
+## 12. A portaria
+
+```
+câmera ──► mesmo QR nos últimos 3 s? ignora
+       ──► esperando resposta? ignora
+       ──► POST /check-ins (evento, portão, texto do QR)
+               ├─ VALID, ALREADY_USED, INVALID ──► cor, palavra e vibração
+               └─ 8 s sem resposta ──► SEM RESPOSTA, e a leitura fica anotada
+```
+
+- **O app não abre o QR nem confere a assinatura.** Manda o texto e mostra o que o servidor disse.
+- **Prazo próprio, de 8 segundos.** Na porta, esperar os 35 s do resto do app é pior que ler de novo.
+- **A leitura nunca se repete sozinha.** O servidor marca a entrada na primeira, e a repetição voltaria como JÁ USADO para quem não entrou.
+- **A leitura sem resposta fica anotada**, na memória: o texto do QR e a hora em que saiu. Se a leitura seguinte do mesmo QR volta JÁ USADO, com o nome deste portão e uma entrada entre as duas leituras, a tela mostra **CONFIRA** em vez de JÁ USADO. O app não troca para VÁLIDO: dois aparelhos podem ter o mesmo nome de portão, e quem decide é a pessoa.
+- **A tela não apaga** enquanto a leitura está aberta, e a câmera desliga em segundo plano.
+- **Só o formato QR**, para a câmera não perder tempo com código de barras.
+- **403** quer dizer que a conta perdeu o papel: a tela diz isso e volta para a Conta.
