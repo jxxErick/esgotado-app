@@ -8,10 +8,15 @@ import 'package:soldout/ui/core/theme/app_colors.dart';
 import 'package:soldout/ui/core/theme/app_metrics.dart';
 import 'package:soldout/ui/core/theme/app_theme.dart';
 
+import 'ui/rounding_comparator.dart';
+
 /// `flutter test` runs every test of this folder through here.
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   TestWidgetsFlutterBinding.ensureInitialized();
   await _loadLettersOfThePhones();
+  if (goldenFileComparator case LocalFileComparator(:final basedir)) {
+    goldenFileComparator = RoundingComparator(basedir.resolve('a_test.dart'));
+  }
   await AlchemistConfig.runWithConfig(
     config: AlchemistConfig(
       theme: AppTheme.of(.android),

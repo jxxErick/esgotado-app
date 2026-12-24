@@ -234,7 +234,7 @@ Só o `config/` conhece a coluna da direita.
 
 **O contraste é medido por um teste nosso** (`ReadableText`). O do `flutter_test` procura na tela o texto do leitor de tela, então pula os títulos em maiúsculas, e mede a borda cinza das letras finas.
 
-**Os testes de imagem comparam blocos, não letras.** A letra sai diferente em cada computador, então as imagens do Git (`goldens/ci/`) trocam o texto por blocos. As legíveis saem junto com elas no `flutter test --update-goldens`, numa pasta com o nome do sistema (`goldens/windows/`). São só para olhar: o Git ignora e nenhum teste compara.
+**Os testes de imagem comparam blocos, não letras.** A letra sai diferente em cada computador, então as imagens do Git (`goldens/ci/`) trocam o texto por blocos. As legíveis saem junto com elas no `flutter test --update-goldens`, numa pasta com o nome do sistema (`goldens/windows/`). São só para olhar: o Git ignora e nenhum teste compara. A única diferença perdoada é o arredondamento: onde a borda de uma forma cai entre dois pixels, o Windows e o Linux saem com a cor até 3 de 255 diferente. Quem perdoa é o `RoundingComparator`, e um traço 0,1 pixel mais fino já não passa por ele.
 
 **Nome do teste conta o comportamento**, em inglês: `keeps the same key until an answer arrives`.
 
