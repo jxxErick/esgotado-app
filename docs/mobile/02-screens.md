@@ -1,0 +1,314 @@
+# Esgotado no celular — Telas
+
+> **Versão:** 0.1 · **Data:** 24/12/2026 · **Status:** proposta
+> **Base:** [01-requirements.md](01-requirements.md) e [DESIGN.md](DESIGN.md) · **Próximo:** [03-architecture.md](03-architecture.md)
+>
+> As imagens são desenhos em HTML ([mockups/](mockups/)), não o app. Elas mostram a compra de dois ingressos do começo ao fim, com os mesmos horários e valores em todas as telas.
+
+---
+
+## 1. Para quem e em que cena
+
+| Cena | O que a tela faz |
+|---|---|
+| Fila aberta às 10:00, a pessoa está trabalhando | Mostra a hora da vez e deixa guardar o celular. O aviso traz de volta |
+| Chegou a vez, 15 minutos no relógio, todo mundo disputando | Assentos do tamanho do dedo, ação embaixo, tempo sempre no mesmo lugar |
+| Vai ao app do banco e volta | O pedido continua onde estava e se atualiza na hora |
+| Porta do show, escuro, sem sinal, fila atrás | Com o app aberto, dois toques até o QR, sem internet e com a tela no brilho máximo |
+| Portaria, uma pessoa a cada poucos segundos | A resposta se lê com o braço esticado e se sente na mão |
+
+**Como saber que deu certo:** do aviso ao Pix copiado, com dois ingressos, são **6 toques** (aviso, dois assentos, reservar, fechar pedido, copiar). Do ícone do app ao QR aberto são **3** (app, aba Ingressos, Abrir).
+
+**O que o app não tem:** carrossel de boas-vindas, propaganda, recomendação, tela de login própria e tema escuro.
+
+## 2. Caminhos
+
+```
+ABAS     Eventos ───────────── Ingressos ─────── Conta ─────────── Portaria (só quem tem o papel gate)
+            │                      │                │                  │
+         T1 lista               T9 por evento    T11 conta          T13 evento e portão
+            │  └ T2 cidade         │                │                  │
+         T3 evento              T10 ingresso     T12 meus pedidos   T14 leitura
+            ├────────────┐         aberto           │
+         T6 fila      T4 mapa ⇄ T5 lista         T8 pedido
+            └─ na vez ──►│
+                      T7 pagamento ──► T8 pedido ──► T9
+```
+
+- **Abas só nas telas de cima** (T1, T9, T11, T12 e T13). Do evento até o pedido a tela é inteira: ali o que importa é terminar.
+- **Voltar nunca perde nada.** Sair da fila, do mapa ou do pagamento não solta o lugar, a escolha nem a reserva; o que está correndo vai para a barra de pendência (§3). Por isso não existe "tem certeza que quer sair?".
+- **Depois de fechar o pedido, voltar não cai no pagamento**, que já não vale. Vai para Eventos.
+- **Cada aba guarda onde a pessoa estava.** Tocar na aba já aberta volta ao topo dela.
+- **Os endereços são os do site** onde o site tem a mesma tela (`/eventos/:id`, `/eventos/:id/fila`, `/checkout/:holdId`, `/pedidos/:id`, `/ingressos`), para o link do e-mail abrir no app um dia (RFM29).
+
+## 3. A barra de pendência
+
+Fica colada em cima das abas enquanto algo corre (RFM13). É uma só, com o que é mais urgente, nesta ordem:
+
+| Ordem | Pendência | Texto | À direita | Toque |
+|---|---|---|---|---|
+| 1 | Pix por pagar | Pague o Pix da Noite do Rock · R$ 267,30 | Tempo do Pix | T8 |
+| 2 | Reserva sem pedido | 2 assentos guardados · Noite do Rock | Tempo da reserva | T7 |
+| 3 | Passe na mão | Chegou a sua vez · Noite do Rock | Tempo do passe | T4 |
+| 4 | Lugar na fila | Noite do Rock, na fila · Sua vez por volta das 10:20 | Posição | T6 |
+
+Com mais de uma, o canto mostra "+1", e o toque abre uma folha com todas. Quando a pendência acaba, a barra diz o que houve por 4 segundos ("O tempo da reserva acabou") e some.
+
+Ela é gravada no aparelho. Se o sistema fechar o app, ela volta na próxima abertura, conferida com o servidor.
+
+![Eventos com a barra de pendência no iPhone e no Android, e a tela da conta](img/sistemas.png)
+
+## 4. Comprar
+
+![Eventos, evento e mapa de assentos no iPhone](img/escolher.png)
+
+### T1 Eventos · `/eventos` · RFM01
+
+**Para quê:** achar o show.
+
+Nome do app, cidade, busca, categorias e os ingressos em lista, o mais próximo primeiro. A busca acontece enquanto a pessoa digita, 300 ms depois da última letra. O cabeçalho sai ao rolar para baixo e volta ao rolar para cima. Puxar atualiza; chegar ao fim carrega mais 12.
+
+| Estado | O que aparece |
+|---|---|
+| Carregando | Três ingressos em `sand`, sem brilho passando, só depois de 300 ms |
+| Nada encontrado | "Nenhum evento encontrado." e o botão "Limpar filtros" |
+| Nada à venda | "Nenhum evento à venda por enquanto. Volte daqui a pouco!" |
+| Sem internet | Aviso âmbar com "Ver ingressos" e "Tentar de novo", e embaixo a última lista com a hora dela |
+| Erro do servidor | O texto que o servidor mandou, e "Tentar de novo" |
+
+### T2 Cidade · folha sobre a T1 · RFM01
+
+Campo de texto, "Qualquer cidade", e embaixo as cidades dos eventos já carregados. A sugestão importa: o servidor compara o nome inteiro (sem ligar para acento ou maiúscula), então "Reci" não acha Recife. A última cidade escolhida fica para a próxima vez.
+
+### T3 Evento · `/eventos/:id` · RFM02, RFM03
+
+**Para quê:** decidir e entrar.
+
+Em cima, o cartaz. Ao rolar, ele sai e o nome do evento aparece na barra. Embaixo do picote: local, "Ver no mapa" (abre o app de mapas), descrição e os setores com preço e lugares livres ao vivo. Tocar num setor abre o mapa nele. Se há fila e a pessoa ainda não tem o passe, o mapa abre só para olhar, com "Entrar na fila" embaixo.
+
+A ação de baixo é uma só, e muda com a situação:
+
+| Situação | Botão | Linha de apoio |
+|---|---|---|
+| Sem fila | Escolher assentos | Até 4 por pedido |
+| Com fila | Entrar na fila | Você escolhe os assentos na sua vez. |
+| Já está na fila | Ver meu lugar | Sua vez por volta das 10:20 |
+| Tem o passe | Escolher assentos | Seu passe vale até as 10:35 |
+| Tem reserva aberta | Continuar o pagamento | Guardados até as 10:34 |
+| Nenhum lugar livre | Esgotado (desligado) | Se alguém desistir, o lugar volta a aparecer aqui. |
+
+### T4 Assentos no mapa · `/eventos/:id/assentos` · RFM04, RFM06
+
+**Para quê:** pegar os lugares antes dos outros.
+
+De cima para baixo: a faixa com o tempo do passe (só em evento com fila), os setores com o preço, o palco e o setor escolhido. Embaixo: legenda, o setor inteiro em miniatura com um quadro no pedaço que está na tela, a escolha, "Ver em lista" e "Reservar".
+
+O mapa abre no tamanho do dedo, na fileira livre mais perto do palco. As letras das fileiras ficam paradas do lado enquanto o mapa anda.
+
+| Gesto | O que faz |
+|---|---|
+| Arrastar | Anda pelo setor |
+| Dois dedos | Aproxima e afasta, até caber o setor inteiro |
+| Toque com o mapa afastado | Aproxima ali. Não escolhe nada |
+| Toque num livre | Escolhe, com vibração curta. Outro toque tira |
+| Toque num vendido ou reservado | Diz de quem é a vez: "C2 já foi vendido." ou "C3 está reservado. Se a pessoa desistir, ele fica livre." |
+| Toque na miniatura | Leva o mapa para lá |
+
+| Estado | O que aparece |
+|---|---|
+| Carregando | O palco e a grade em `sand`, já no tamanho certo |
+| Alguém pegou o seu | Sai da escolha, vibra, e o aviso: "C7 acabou de ser reservado por outra pessoa." |
+| Passou do limite | "São até 4 assentos por pedido. Tire um para escolher outro." |
+| Já tem reserva aberta | Folha com "Continuar a reserva" e "Soltar e reservar estes" |
+| Conexão caiu | "Ao vivo" vira "Reconectando…", em âmbar. O mapa fica na tela, e "Reservar" espera |
+| Passe venceu | A faixa vira "Seu passe venceu" e o botão, "Entrar na fila de novo" |
+
+### T5 Assentos em lista · mesma rota, outro modo · RFM05
+
+As fileiras do setor com quantos livres cada uma tem; tocar abre os números. A escolha é a mesma do mapa, e trocar de modo não perde nada. Com o leitor de tela ligado, é este que abre primeiro. A pessoa que preferir a lista continua nela da próxima vez.
+
+### T6 Fila virtual · `/eventos/:id/fila` · RFM07, RFM08, RFM09
+
+![A sala de espera, o aviso na tela bloqueada e os assentos em lista, no Android](img/fila.png)
+
+**Para quê:** saber a hora da vez e poder guardar o celular.
+
+Uma senha de papel. Em cima do picote, a posição, quantos faltam e quanto já andou. No canhoto, a **hora** estimada, que é mais fácil de guardar que "16 minutos", e o botão do aviso.
+
+O caminho do aviso, na primeira vez:
+
+1. A pessoa toca em "Avise quando for a minha vez".
+2. O sistema pede para mandar notificações (iPhone, e Android 13 em diante).
+3. No Android 12 em diante falta uma permissão, "Alarmes e lembretes". Uma folha explica antes de abrir os ajustes: "Sem ela, o Android pode atrasar o aviso em até 1 hora, e o seu passe vale 15 minutos."
+4. O botão vira "Aviso ligado para as 10:20", com "Desligar" ao lado.
+
+| Estado | O que aparece |
+|---|---|
+| Entrando | "Entrando na fila…" no lugar do número |
+| Falta pouco (até 2 min) | Sem oferta de aviso: "É já. Fique por aqui." |
+| Chegou a vez, tela aberta | Vibra e o mapa abre sozinho |
+| Chegou a vez, app fechado | A notificação "Chegou a sua vez: Noite do Rock", com até que horas vale |
+| Chegou a vez, em outra tela | A barra de pendência muda e vibra |
+| A pessoa disse não à permissão | "Volte às 10:20, ou deixe o app aberto nesta tela." e um atalho para os ajustes |
+| Sem internet | O último número, com a hora dele, e "Seu lugar continua guardado." |
+| Passe vencido sem uso | "Seu passe venceu às 10:35. Quer entrar na fila de novo?", avisando que volta para o fim |
+
+A hora muda quando o servidor responde, e o aviso agendado muda junto.
+
+### T7 Pagamento · `/checkout/:holdId` · RFM10
+
+![Pagamento, Pix e pagamento aprovado no iPhone](img/pagar.png)
+
+**Para quê:** conferir e fechar, sem digitar nada.
+
+Tudo já vem escolhido: inteira em cada assento e Pix. Cada assento tem Inteira ou Meia. O cupom fica recolhido em "Tenho um cupom" e, aplicado, vira a faixa verde. O total e "Fechar pedido" ficam sempre à vista. No fim da lista, "Soltar os assentos", que pede confirmação porque outra pessoa pode pegar.
+
+| Estado | O que aparece |
+|---|---|
+| Fechando | "Fechando…", e o botão não aceita outro toque. Se a resposta se perder, o app pergunta de novo e recebe o mesmo pedido |
+| Cupom errado | A mensagem do servidor embaixo do campo, com o código ainda lá |
+| Falta 1 minuto | O relógio da faixa fica sobre vermelhão |
+| Tempo acabou | "O tempo da reserva acabou e os assentos voltaram à venda." e "Escolher assentos de novo" |
+| Cartão | "O cartão é simulado: o banco responde em instantes." |
+
+### T8 Pedido · `/pedidos/:id` · RFM11, RFM12
+
+**Para quê:** pagar e saber que deu certo.
+
+Quem compra no celular paga no celular, então o copia e cola vem primeiro e o QR fica recolhido em "Pagar com outro celular". O app do banco é simulado: abre a página do site no navegador. Ao voltar, o app pergunta na hora se já foi pago; com a tela aberta, pergunta a cada 2 segundos.
+
+| Estado | O que aparece |
+|---|---|
+| Gerando o Pix | "Gerando o Pix…" no lugar do código |
+| Copiou | O botão vira "Copiado" por 2 segundos, com vibração curta |
+| Aprovado | O canhoto destaca (§8), e "Ver ingressos" |
+| Cartão em análise | "Esperando o banco responder sobre o cartão…" |
+| Recusado | "O banco recusou o pagamento. Os assentos voltaram à venda." e "Tentar de novo" |
+| Venceu | "O prazo para pagar acabou. Os assentos voltaram à venda." e "Escolher de novo" |
+| Pagou depois do prazo | "O pagamento chegou depois do prazo. O dinheiro está voltando para você." e depois "Dinheiro devolvido." |
+
+## 5. Ingressos
+
+![Ingressos, ingresso aberto e eventos sem internet, no Android](img/ingressos.png)
+
+### T9 Ingressos · `/ingressos` · RFM15, RFM16
+
+O próximo evento é um cartaz; os outros, ingressos em lista; os que passaram ficam recolhidos. No dia, a data vira "Hoje, 21:00". A linha de cima diz a hora da última atualização, porque a tela abre do que está guardado e só depois pergunta ao servidor.
+
+| Estado | O que aparece |
+|---|---|
+| Sem login | "Entre para ver seus ingressos." e "Entrar" |
+| Nenhum | "Você ainda não tem ingressos. Eles aparecem aqui assim que o pagamento é aprovado." e "Ver eventos" |
+| Sem internet | Tudo igual, com a hora da última atualização. Não é erro, então não há aviso |
+| Já usado | O canhoto vira `ink`: "Entrou às 20:14" |
+
+### T10 Ingresso aberto · `/ingressos/:eventId` · RFM17
+
+Setor, fileira e assento em letra de cartaz, e o QR com a largura toda. A tela vai ao brilho máximo e não apaga; ao sair, tudo volta como estava. O gesto de lado passa para o próximo do mesmo evento. O × fecha, e o voltar do sistema também.
+
+## 6. Conta
+
+### T11 Conta · `/conta` · RFM24, RFM25, RFM26
+
+**Sem login:** "Entrar" e "Criar conta", que abrem a página do Keycloak no navegador do sistema. **Com login:** nome, e-mail, pedidos, avisos e "Sair deste aparelho". Embaixo, a versão do app e as licenças.
+
+O app só pede login quando precisa: entrar na fila, reservar, ver ingressos ou pedidos. Depois de entrar, a pessoa volta para onde estava e o app termina o que ela pediu.
+
+### T12 Meus pedidos · `/pedidos` · RFM14
+
+Lista simples, sem picote, do mais novo para o mais velho: evento, valor, data e a etiqueta do estado (Aguardando pagamento, Confirmado, Recusado, Vencido, Estornando, Estornado).
+
+## 7. Portaria
+
+![Escolha do evento e as respostas VÁLIDO e JÁ USADO, no Android](img/portaria.png)
+
+### T13 Evento e portão · `/portaria` · RFM20
+
+Os eventos que podem ser conferidos agora e o nome deste portão. O aparelho lembra; da próxima vez a aba já mostra tudo preenchido. Embaixo do campo: "Aparece para quem ler o mesmo ingresso em outro portão."
+
+### T14 Leitura · `/portaria/leitura` · RFM21
+
+A câmera ocupa a tela; a resposta sobe na metade de baixo e fica até a próxima leitura. A lanterna está no alto, à direita. "Digitar o código" fica embaixo quando não há resposta na tela.
+
+| Resposta | Cor | Vibração | O que diz |
+|---|---|---|---|
+| **VÁLIDO** | Verde | Uma, curta | Setor, fileira e assento. Na meia, "confira o documento" |
+| **JÁ USADO** | Vermelho | Duas | A hora e o portão da primeira entrada |
+| **INVÁLIDO** | Vermelho | Duas | O motivo. Se é de outro evento, qual e quando |
+| **SEM RESPOSTA** | Âmbar | Duas | "Não deixe entrar ainda. Leia de novo." |
+| **CONFIRA** | Âmbar | Duas | "Este aparelho leu este ingresso às 20:14 e ficou sem resposta. Se é a mesma pessoa, pode entrar." |
+
+A última existe porque a internet pode cair **depois** de o servidor marcar a entrada e **antes** de a resposta chegar. Na segunda leitura o servidor diz JÁ USADO, e está certo, mas quem está na porta nunca entrou. O app não decide sozinho: conta o que aconteceu, e a pessoa da portaria decide.
+
+O mesmo QR parado na frente da câmera vale uma leitura a cada 3 segundos. Sem permissão de câmera, a tela explica e abre os ajustes; dá para seguir digitando o código.
+
+## 8. iPhone e Android
+
+O conteúdo e a ordem são os mesmos. Muda o que a pessoa já sabe fazer no aparelho dela:
+
+| | iPhone | Android |
+|---|---|---|
+| Abas | Barra de abas, 11 px, sem fundo no ícone | Barra de navegação do Material, 12 px, com fundo no ícone |
+| Título da tela | Centralizado na barra | À esquerda, ao lado da seta |
+| Voltar | Gesto da borda esquerda | Gesto do sistema, com a prévia da tela de trás |
+| Trocar de tela | Desliza de lado | A transição padrão do Material |
+| Folha | Arrasta para baixo para fechar | Igual, e o voltar também fecha |
+| Aviso passageiro | Faixa em cima das abas | Snackbar |
+| Confirmar algo | Alerta do iOS | Diálogo do Material |
+| Chave de ligar | A do iOS | A do Material |
+| Letra do texto | San Francisco, 17 px | A do aparelho, 16 px |
+| Compartilhar e voltar | Ícones do iOS | Ícones do Material |
+| Login | Janela segura do iOS, sem guardar sessão | Aba do navegador |
+
+## 9. Movimento e vibração
+
+Movimento só para dizer que algo mudou: 120 ms para o toque, 200 ms para uma troca de estado, 300 ms para uma troca de tela.
+
+**O momento do app é um só: o canhoto destaca.** Quando o pagamento é aprovado, o picote abre 2 px, o canhoto cai 9 px, gira 2,2° e para. Leva 450 ms, junto com a vibração de sucesso. Quem abre o pedido mais tarde já encontra o canhoto destacado, sem a cena.
+
+Com "reduzir movimento" ligado, tudo vira troca suave de 200 ms, e o canhoto já aparece destacado.
+
+| Quando | Vibração |
+|---|---|
+| Escolheu ou tirou um assento | Toque leve |
+| Perdeu um assento escolhido | Aviso |
+| Chegou a vez, com o app aberto | Sucesso |
+| Copiou o Pix | Toque leve |
+| Pagamento aprovado | Sucesso |
+| Portaria: VÁLIDO | Uma, curta |
+| Portaria: qualquer outra resposta | Duas |
+
+## 10. Acessibilidade
+
+- **Tudo tem nome para o leitor de tela.** O assento é lido como "Fileira C, assento 7, 180 reais, livre". O cartão do evento é um botão só, lido na ordem título, data, local, preço.
+- **O mapa não é lido assento por assento.** São 5.000 botões invisíveis. Com o leitor ligado abre a lista (T5), e o mapa avisa que ela existe.
+- **O que muda sozinho é anunciado** sem roubar o foco: a posição na fila (só quando anda um lote), o assento perdido, o pagamento aprovado e a resposta da portaria. O relógio não é lido a cada segundo: avisa aos 5 minutos, a 1 minuto e no fim.
+- **Texto até 200%.** A área de baixo cresce até metade da tela; daí em diante ela rola junto com o resto.
+- **Alvos** de 44 px no iPhone e 48 px no Android, com 8 px entre eles.
+- **Teclado e controle externo:** a ordem do foco segue a da tela, e o foco se vê.
+- **Nada depende de gesto.** Aproximar também é um botão, e passar de ingresso também.
+
+## 11. Telas largas
+
+| Largura | O que muda |
+|---|---|
+| Até 599 dp | Uma coluna, abas embaixo |
+| 600 a 839 dp | Trilho do lado no lugar das abas. Eventos em duas colunas. T3, T4 e T7 com a ação numa coluna à direita |
+| 840 dp em diante | Igual, com a lista de eventos de um lado e o evento aberto do outro |
+
+Celular deitado segue a mesma regra pela largura. A leitura da portaria, deitada, põe a câmera à esquerda e a resposta à direita.
+
+## 12. Como o app fala
+
+Frase curta, na ordem em que a pessoa precisa saber: o que aconteceu, o que isso muda, o que fazer. O botão diz o que vai acontecer ("Reservar 2 assentos", não "Continuar"). Hora em vez de duração quando a pessoa vai sair da tela. Nada de "Ops", ponto de exclamação em erro ou código de erro na tela.
+
+A mensagem que vem do servidor já chega em pt-BR (`title` e `detail`) e aparece como veio. O app só escreve as dele: sem internet, sem resposta e permissões.
+
+## 13. O que eu supus
+
+Nada disso trava o começo; se algum estiver errado, muda aqui antes de virar código.
+
+1. **Fechar pedido não pede confirmação.** O pedido sem pagamento vence sozinho, então errar não custa nada.
+2. **O lembrete do evento (RFM18) toca 3 horas antes.** Pode atrasar até 1 hora no Android, e tudo bem: não precisa da permissão de alarme.
+3. **O ícone do app é o ingresso vermelhão com o E branco**, o mesmo do site. A abertura é o papel com esse desenho no meio.
+4. **O modo demonstração (RFM27) diz que é demonstração** numa faixa na Conta, onde também se troca de cliente para portaria e se acelera a fila.
