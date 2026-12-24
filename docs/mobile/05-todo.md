@@ -1,0 +1,105 @@
+# Esgotado no celular — Plano de tarefas
+
+> **Versão:** 0.1 · **Data:** 24/12/2026 · **Status:** proposta, esperando a aprovação do Erick
+> **Base:** [01-requirements.md](01-requirements.md) · [02-screens.md](02-screens.md) · [03-architecture.md](03-architecture.md) · [04-code-standards.md](04-code-standards.md)
+>
+> Legenda: `[ ]` a fazer · `[~]` em andamento · `[x]` feito · **(RFMxx)** = requisito atendido
+> Os marcos começam com A, de app, para não confundir com os do [sistema](../03-todo.md). Cada um termina com algo que se usa no Android e com o CI verde nos dois sistemas. Commits na `develop`, um por passo, com push a cada marco.
+
+A ordem segue a compra. O mapa vem cedo (A3) porque é a parte com mais chance de dar errado.
+
+---
+
+## Marco A0 — Fundação
+*Pronto quando:* o app abre no Android com as três abas vazias e a cara do Esgotado, o teste de arquitetura quebra com um arquivo no lugar errado, e o CI compila e fotografa os dois sistemas.
+
+- [ ] **TA0.1** Flutter 3.50.4 no PC, fixado com o `fvm`; projeto em `mobile/` com os dois apps (`br.dev.erick.soldout` e o `.demo`), ícone e abertura
+- [ ] **TA0.2** Pastas do [04 §1](04-code-standards.md#1-pastas) e o `architecture_test.dart` com as regras M1 a M10, testado com exemplos certos e errados **(RNFM02)**
+- [ ] **TA0.3** Tema com as cores, letras, espaços e tempos do [DESIGN.md](DESIGN.md); botão, campo, etiqueta e canhoto, com testes de imagem **(RNFM09)**
+- [ ] **TA0.4** `Result`, falhas, `Command`, `AppConfig` que recusa `http://` fora do `localhost` **(RNFM04 parte)**
+- [ ] **TA0.5** Cadeia de clientes HTTP: prazo, relógio do servidor, repetição, token, Problem Details
+- [ ] **TA0.6** Rotas com as abas, cada uma com a própria pilha
+- [ ] **TA0.7** `DemoHttpClient` com a primeira rota, o script que grava as respostas da API e o teste de contrato **(RFM27 parte)**
+- [ ] **TA0.8** `mobile.yml` com os três jobs, `ci.yml` ignorando `mobile/`, Dependabot com `pub` **(RNFM10)**
+
+## Marco A1 — Eventos
+*Pronto quando:* no celular ligado ao PC, busco um evento da stack local, abro o cartaz e vejo os setores com os lugares livres mudando.
+
+- [ ] **TA1.1** Lista com busca, categorias, cidade, puxar e carregar mais **(RFM01)**
+- [ ] **TA1.2** Banco cifrado com a chave no cofre, e a última lista guardada para quando não há internet **(RNFM03 parte)**
+- [ ] **TA1.3** O cartaz: título que ocupa a largura do papel, com teste para título curto, comprido e com letra em 200%
+- [ ] **TA1.4** Página do evento com a ação de baixo por situação **(RFM02)**
+- [ ] **TA1.5** Compartilhar e ver no mapa **(RFM03)**
+
+## Marco A2 — Login
+*Pronto quando:* entro pela página do Keycloak, fecho o app, volto no dia seguinte e continuo logado; saio, e o aparelho não guarda nada.
+
+- [ ] **TA2.1** Cliente `soldout-mobile` no realm, e o script para o realm que já existe ([03 §15](03-architecture.md#15-o-que-o-backend-precisa)) **(RFM24)**
+- [ ] **TA2.2** `KeycloakSessionRepository`: entrar, criar conta, uma renovação por vez, e queda de rede que não desloga **(RFM24)**
+- [ ] **TA2.3** Entrar no meio de uma ação e continuar de onde parou
+- [ ] **TA2.4** Tela da conta, e sair apagando login, ingressos, pendências e avisos **(RFM25)**
+
+## Marco A3 — Assentos
+*Pronto quando:* escolho dois assentos com o polegar num mapa de 5.000 lugares, vejo um deles ser tomado por outra pessoa, e a medida do RNFM06 está escrita, batendo ou não.
+
+- [ ] **TA3.1** Leitura do SSE e o mapa que junta foto e stream, com reconexão e segundo plano **(RFM04, RNFM08)**
+- [ ] **TA3.2** Desenho do setor: fileiras fixas, miniatura, toque que aproxima e toque que escolhe **(RFM04)**
+- [ ] **TA3.3** Medir num Android de verdade com 5.000 lugares; se não passar, `drawRawAtlas` **(RNFM06)**
+- [ ] **TA3.4** Escolha por lista, que abre primeiro com o leitor de tela **(RFM05)**
+- [ ] **TA3.5** Reservar com `Idempotency-Key`, assento perdido, limite, reserva já aberta, soltar **(RFM06)**
+
+## Marco A4 — Pagamento
+*Pronto quando:* compro de ponta a ponta no celular, com Pix e com cartão, e mato o app no meio sem perder nada.
+
+- [ ] **TA4.1** Pagamento com inteira, meia, cupom e o tempo da reserva **(RFM10)**
+- [ ] **TA4.2** Pedido ao vivo com todos os estados, e o Pix com copia e cola primeiro **(RFM11, RFM12)**
+- [ ] **TA4.3** O canhoto que destaca, com a versão de "reduzir movimento"
+- [ ] **TA4.4** Barra de pendência gravada no banco **(RFM13)**
+- [ ] **TA4.5** Meus pedidos **(RFM14)**
+- [ ] **TA4.6** Jornada 3: o app morreu no meio da compra
+
+## Marco A5 — Ingressos
+*Pronto quando:* ponho o celular em modo avião e o ingresso abre, com o QR lido pela portaria do site.
+
+- [ ] **TA5.1** Carteira que lê sempre do banco, por evento, com a hora da última atualização **(RFM15, RFM16)**
+- [ ] **TA5.2** Ingresso aberto: QR desenhado pelo app, brilho, tela acesa, passar de um para o outro **(RFM17)**
+- [ ] **TA5.3** Conferir o QR da tela com a portaria do site, nos dois sentidos: o novo é VÁLIDO, o usado é JÁ USADO
+- [ ] **TA5.4** Jornada 2: sem internet **(RNFM03)**
+
+## Marco A6 — Fila e avisos
+*Pronto quando:* entro na fila, apago a tela, o celular avisa na hora e o toque abre o mapa com o passe.
+
+- [ ] **TA6.1** Sala de espera, no ritmo que o servidor manda **(RFM07)**
+- [ ] **TA6.2** Passe, e o evento com fila de ponta a ponta **(RFM09)**
+- [ ] **TA6.3** Aviso da vez: as duas permissões do Android, a do iPhone, e o que a tela diz quando a pessoa recusa **(RFM08)**
+- [ ] **TA6.4** Lembrete do evento e as chaves de cada aviso **(RFM18, RFM26)**
+- [ ] **TA6.5** Jornada 1: a compra inteira
+
+## Marco A7 — Portaria
+*Pronto quando:* com a conta da portaria, leio um ingresso do app em outro celular: verde na primeira, vermelho na segunda.
+
+- [ ] **TA7.1** Evento e nome do portão, lembrados pelo aparelho **(RFM20)**
+- [ ] **TA7.2** Câmera, lanterna, uma leitura por vez e as cinco respostas, com vibração **(RFM21)**
+- [ ] **TA7.3** Leitura sem resposta e o CONFIRA, com teste para dois aparelhos com o mesmo nome de portão
+- [ ] **TA7.4** Jornada 4: a portaria
+
+## Marco A8 — Acabamento
+*Pronto quando:* quem abre o repositório vê as telas dos dois sistemas, os números medidos e baixa a demonstração.
+
+- [ ] **TA8.1** Demonstração completa: fila acelerada, assento tomado, banco de mentira e portaria **(RFM27)**
+- [ ] **TA8.2** Auditoria com a `impeccable`, TalkBack em todas as telas, letra em 200% e revisão dos textos **(RNFM05, RNFM11)**
+- [ ] **TA8.3** Telas largas: 600 e 840 dp **(RNFM01)**
+- [ ] **TA8.4** Medir a partida e o mapa em modo final, e escrever os números **(RNFM06, RNFM07)**
+- [ ] **TA8.5** README com prints de iPhone e Android, vídeo curto e como rodar
+- [ ] **TA8.6** APK da demonstração numa release do GitHub
+
+## Backlog (C)
+
+- Escolher dois assentos juntos com um toque
+- Push do servidor quando o lote entra **(RFM28)**
+- O link do evento e o do e-mail abrindo no app **(RFM29)**
+- Um id por leitura na portaria, no lugar do CONFIRA ([03 §15](03-architecture.md#15-o-que-o-backend-precisa))
+- Leitor externo na portaria **(RFM22)** e portaria sem internet **(RFM23)**
+- Ingresso na Carteira da Apple e na do Google **(RFM19)**
+- iPhone de verdade pelo TestFlight, com a conta da Apple
+- Lojas, com o que elas pedem ([03 §16](03-architecture.md#16-se-um-dia-for-para-as-lojas)) e a exclusão da conta **(RFM30)**
