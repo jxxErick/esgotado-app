@@ -1,0 +1,392 @@
+---
+name: Esgotado no celular
+description: O cartaz do show e o ingresso dele, na mão
+colors:
+  paper: "#f3f2ed"
+  card: "#ffffff"
+  sand: "#ebeae4"
+  rule-soft: "#d3d1c8"
+  ink: "#151515"
+  ink-soft: "#55534c"
+  field-line: "#6d6b64"
+  vermilion: "#d4311a"
+  vermilion-deep: "#b02512"
+  vermilion-tint: "#fbe4df"
+  green: "#1b7340"
+  green-tint: "#e6f3ea"
+  amber: "#9a5a00"
+  amber-tint: "#fbf0dc"
+  red: "#b3261e"
+  red-tint: "#fbe9e7"
+  blue: "#1f4fbf"
+  blue-tint: "#e8eefb"
+  seat-held: "#e2a400"
+  seat-sold: "#cfcdc5"
+typography:
+  poster:
+    fontFamily: "Archivo"
+    fontSize: "58px"
+    fontWeight: 900
+    lineHeight: 0.86
+    fontVariation: "'wdth' 62"
+  screen-title:
+    fontFamily: "Archivo"
+    fontSize: "38px"
+    fontWeight: 850
+    lineHeight: 1
+    fontVariation: "'wdth' 68"
+  section:
+    fontFamily: "Archivo"
+    fontSize: "21px"
+    fontWeight: 800
+    lineHeight: 1.05
+    fontVariation: "'wdth' 72"
+  clock:
+    fontFamily: "Archivo"
+    fontSize: "26px"
+    fontWeight: 850
+    lineHeight: 1
+    fontVariation: "'wdth' 78"
+    fontFeature: "'tnum'"
+  badge:
+    fontFamily: "Archivo"
+    fontSize: "12.5px"
+    fontWeight: 800
+    lineHeight: 1.35
+    letterSpacing: "0.04em"
+    fontVariation: "'wdth' 80"
+  body-ios:
+    fontFamily: "system-ui"
+    fontSize: "17px"
+    fontWeight: 400
+    lineHeight: 1.35
+  body-android:
+    fontFamily: "system-ui"
+    fontSize: "16px"
+    fontWeight: 400
+    lineHeight: 1.4
+  support-ios:
+    fontFamily: "system-ui"
+    fontSize: "15px"
+    fontWeight: 400
+    lineHeight: 1.35
+  support-android:
+    fontFamily: "system-ui"
+    fontSize: "14px"
+    fontWeight: 400
+    lineHeight: 1.4
+rounded:
+  sm: "2px"
+  md: "3px"
+  seat: "8px"
+spacing:
+  xs: "4px"
+  sm: "8px"
+  md: "12px"
+  lg: "16px"
+  xl: "24px"
+  xxl: "32px"
+components:
+  button-primary:
+    backgroundColor: "{colors.vermilion}"
+    textColor: "{colors.card}"
+    rounded: "{rounded.md}"
+    padding: "0 18px"
+    height: "52px"
+  button-primary-pressed:
+    backgroundColor: "{colors.vermilion-deep}"
+  button-secondary:
+    backgroundColor: "{colors.card}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.md}"
+    padding: "0 18px"
+    height: "52px"
+  button-disabled:
+    backgroundColor: "{colors.sand}"
+    textColor: "{colors.ink-soft}"
+  chip:
+    backgroundColor: "{colors.card}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.md}"
+    padding: "0 13px"
+    height: "36px"
+  chip-selected:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.card}"
+  field:
+    backgroundColor: "{colors.card}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.md}"
+    padding: "0 12px"
+    height: "48px"
+  event-ticket:
+    backgroundColor: "{colors.card}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.md}"
+    padding: "15px 14px"
+  event-ticket-stub:
+    backgroundColor: "{colors.vermilion}"
+    textColor: "{colors.card}"
+    width: "82px"
+  deadline-strip:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.card}"
+    height: "44px"
+  pending-bar:
+    backgroundColor: "{colors.ink}"
+    textColor: "{colors.card}"
+    height: "60px"
+  seat-free:
+    backgroundColor: "{colors.card}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.seat}"
+    size: "36px"
+  seat-chosen:
+    backgroundColor: "{colors.vermilion}"
+    textColor: "{colors.card}"
+  seat-mine:
+    backgroundColor: "{colors.blue}"
+    textColor: "{colors.card}"
+  seat-held:
+    backgroundColor: "{colors.seat-held}"
+    textColor: "{colors.ink}"
+  seat-sold:
+    backgroundColor: "{colors.seat-sold}"
+    textColor: "{colors.ink-soft}"
+  gate-valid:
+    backgroundColor: "{colors.green}"
+    textColor: "{colors.card}"
+  gate-refused:
+    backgroundColor: "{colors.red}"
+    textColor: "{colors.card}"
+---
+
+# Design System: Esgotado no celular
+
+> **Versão:** 0.1 · **Data:** 24/12/2026 · **Status:** proposta
+> **Base:** [00-idea.md](00-idea.md), [01-requirements.md](01-requirements.md) e o site ([styles.scss](../../frontend/src/styles.scss)) · **Próximo:** [02-screens.md](02-screens.md)
+>
+> A tabela acima são os valores que valem; o texto diz onde e por que usar. Os títulos estão em inglês porque o formato [DESIGN.md](https://github.com/google-labs-code/design.md) pede. 1 px aqui é 1 pt no iPhone e 1 dp no Android.
+
+## Overview
+
+**Creative North Star: "A parede de cartazes, agora na mão"**
+
+O Esgotado é a parede de cartazes de show: título enorme, papel claro, preto e uma tinta vermelha. No celular a pessoa não olha a parede, ela segura o papel. Então cada etapa é um papel: o evento é um ingresso com canhoto, a fila é uma senha, a compra aprovada é um canhoto destacado, e a entrada é o ingresso aberto na tela.
+
+A identidade é a do site e não muda. Mudam a escala, que passa a ser a do dedo, e quem manda na navegação: abas, botão de voltar, gestos e texto corrido são os de cada sistema. A marca mora no título, no papel, na tinta e no picote.
+
+A cena de uso decide o resto. A pessoa está em pé, com uma mão, às vezes no sol e às vezes no escuro da porta do show, e quase sempre com um relógio correndo. Por isso a ação fica embaixo, o tempo fica sempre no mesmo lugar e nada depende só da cor.
+
+**Key Characteristics:**
+
+- Papel claro, preto e uma tinta só: o vermelhão.
+- Título de cartaz que ocupa a largura do papel.
+- Picote e meia-lua em tudo o que é ingresso.
+- Faixa preta para o tempo que corre.
+- Plano: sem sombra, sem vidro fosco, sem degradê.
+- Só o tema claro, de propósito.
+
+## Colors
+
+Tinta sobre papel. O preto escreve, o vermelhão chama, e as cores de estado só aparecem quando há um estado.
+
+### Primary
+
+- **Vermelhão** (`vermilion`, #d4311a): o cartaz, o canhoto, a ação principal e o assento escolhido.
+- **Vermelhão escuro** (`vermilion-deep`, #b02512): o vermelho que se lê em texto pequeno (links, aba selecionada) e o botão apertado.
+- **Vermelhão lavado** (`vermilion-tint`, #fbe4df): o fundo da aba selecionada no Android.
+
+### Neutral
+
+- **Papel** (`paper`, #f3f2ed): o fundo de toda tela.
+- **Cartão** (`card`, #ffffff): ingressos, campos, botões secundários e a área de baixo com a ação.
+- **Areia** (`sand`, #ebeae4): botão desligado e o lugar do que ainda está carregando.
+- **Tinta** (`ink`, #151515): texto, fios, faixa do tempo, barra de pendência e o que está selecionado.
+- **Tinta suave** (`ink-soft`, #55534c): texto de apoio.
+- **Fio suave** (`rule-soft`, #d3d1c8): separa linhas de uma lista. Nunca contorna um controle.
+- **Linha do campo** (`field-line`, #6d6b64): contorno de campo e picote sobre branco.
+
+### Estados
+
+Cada um tem a cor cheia, para texto e contorno, e a lavada, para o fundo: **verde** (deu certo, ao vivo, livre), **âmbar** (atenção, com fila, sem internet), **vermelho** (deu errado, recusado) e **azul** (informação, assento já reservado por você).
+
+### Contraste
+
+| Par | Contraste | Serve para |
+|---|---|---|
+| Tinta no papel | 16,29:1 | Tudo |
+| Tinta suave no papel | 6,87:1 | Texto de apoio |
+| Vermelhão escuro no papel | 6,01:1 | Link e texto pequeno |
+| Branco no vermelhão | 4,94:1 | Botão e canhoto |
+| **Vermelhão no papel** | **4,40:1** | Só letra grande. Em texto pequeno, use o escuro |
+| Branco no verde da portaria | 5,88:1 | VÁLIDO |
+| Branco no vermelho da portaria | 6,54:1 | JÁ USADO e INVÁLIDO |
+| Verde no papel | 5,24:1 | Ao vivo |
+| Âmbar no papel | 4,88:1 | Com fila |
+| Tinta suave no assento vendido | 4,84:1 | O × |
+| Tinta no assento reservado | 8,30:1 | O ponto |
+
+O amarelo do assento reservado e o cinza do vendido somem no papel (1,96:1 e 1,42:1). Por isso o reservado leva contorno âmbar, e os dois levam marca.
+
+### Named Rules
+
+**The One Ink Rule.** Vermelhão é papel de cartaz ou é a ação principal, e cada tela tem uma ação principal só. Se a tela tem dois botões vermelhos, um deles está errado.
+
+**The Double Mark Rule.** Nenhum estado se diz só com cor: vai uma marca ou uma palavra junto. Teste: a tela em preto e branco ainda conta a mesma história.
+
+## Typography
+
+**Display Font:** Archivo, variável em peso e largura, dentro do app (licença OFL)
+**Body Font:** a do sistema: San Francisco no iPhone, Roboto ou a do fabricante no Android
+
+A Archivo estreita e pesada é a voz do cartaz. Ela nunca escreve um parágrafo: texto corrido, campo, lista e botão usam a letra do aparelho, que a pessoa já lê o dia inteiro e já ajustou do tamanho dela.
+
+### Hierarchy
+
+- **Poster** (900, largura 62%, altura de linha 0,86, maiúsculas): título do evento, posição na fila, fileira e assento no ingresso, resposta da portaria. O tamanho é a largura do papel.
+- **Screen title** (850, largura 68%, 38 px, maiúsculas): o título das telas de aba e do pedido.
+- **Section** (800, largura 72%, 21 px, maiúsculas): blocos dentro da tela.
+- **Clock** (850, largura 78%, 23 a 30 px, algarismos de largura fixa): tempo que corre e total a pagar.
+- **Badge** (800, largura 80%, 12,5 px, espaço de 0,04 em, maiúsculas): COM FILA, MEIA, VÁLIDO.
+- **Body** (400, 17 px no iPhone e 16 px no Android): tudo o que se lê. O que manda na linha vai em 600.
+- **Support** (400, 15 px no iPhone e 14 px no Android): o detalhe embaixo do que manda. O menor texto do app é o das abas, com 11 e 12 px.
+
+### Named Rules
+
+**The Poster Rule.** O título do evento ocupa a largura do papel e nunca termina em reticências. O app usa o menor número de linhas em que a letra fica com 44 px ou mais; na tela do evento cada linha ocupa a largura inteira, com teto de 260 px. Título que nem em 3 linhas chega a 28 px vira texto normal, com 28 px e quantas linhas precisar.
+
+**The Reader's Size Rule.** O texto obedece ao tamanho escolhido no sistema, até 200%, e a tela rola em vez de cortar. A letra do cartaz já está na largura máxima e não cresce; os outros usos da Archivo crescem até 130%.
+
+## Layout
+
+Uma coluna, com margem de 16 px, ou 24 px a partir de 600 dp. Listas e formulários não passam de 640 px de largura.
+
+A tela tem três andares, sempre na mesma ordem:
+
+1. **Em cima**, a barra do sistema e, quando algo vence, a faixa preta com o tempo.
+2. **No meio**, o que rola.
+3. **Embaixo**, numa área branca com fio preto, o resumo do que foi escolhido e a ação principal.
+
+A escala de espaço é 4, 8, 12, 16, 24 e 32. Itens da mesma lista ficam a 12; blocos diferentes, a 24. O alvo de toque é de 44 px no iPhone e 48 px no Android, mesmo quando o desenho é menor, como nos filtros de 36 px.
+
+O conteúdo vai de borda a borda e respeita a área segura dos dois sistemas: nada que se toca fica embaixo do recorte da câmera, da barra de gestos ou do teclado.
+
+### Named Rules
+
+**The Thumb Rule.** A ação que faz a tela andar fica embaixo, ao alcance do dedão. Em cima só ficam voltar, fechar e compartilhar.
+
+**The Black Strip Rule.** Tempo que corre tem lugar fixo: a faixa preta embaixo do título, dentro do fluxo, e a barra de pendência, nas abas. Nunca há dois relógios na mesma tela.
+
+## Elevation & Depth
+
+Não há sombra. O papel é plano, e quem separa os planos é o fio preto de 1,5 px: no contorno do ingresso, em cima das abas e em cima da área de ação. As listas usam o fio suave de 1 px.
+
+Uma folha que sobe da base (filtros, confirmação) tem fundo branco, fio preto em cima e escurece o que está atrás com 40% de preto. As barras são opacas nos dois sistemas: o vidro fosco do iPhone deixaria o cartaz vazar por trás do texto.
+
+## Shapes
+
+Canto quase reto, de papel cortado: 3 px em ingresso, botão, campo e folha, 2 px em etiqueta. O assento é a exceção, com 8 px, porque precisa parecer uma cadeira e não um botão.
+
+- **Picote:** traço de 2 px, sempre a 18 px da borda, com uma meia-lua de cada lado: raio de 10 px no ingresso da lista e de 12 px nos maiores. Sobre o branco ele é `field-line`; sobre o vermelhão, um rosa claro (#f6c9c0).
+- **Direção:** na lista, o canhoto destaca para o lado. Na tela inteira, para baixo.
+- **Pílula** só existe onde o sistema desenha uma: o fundo da aba no Android e a chave de ligar e desligar.
+
+### Named Rules
+
+**The Perforation Rule.** Picote e meia-lua querem dizer "isto é um ingresso". Aviso, formulário e lista de pedidos não têm picote.
+
+## Components
+
+### Buttons
+
+Um retângulo de papel com fio, de 52 px, com a largura da coluna.
+
+- **Primary:** vermelhão com texto branco, um por tela.
+- **Secondary:** branco, com fio preto de 1,5 px.
+- **Apertado:** o fundo escurece (`vermilion-deep` ou `sand`) em 120 ms. Não encolhe nem pula.
+- **Trabalhando:** o texto troca pelo que está acontecendo ("Reservando…"), com um giro pequeno ao lado, e o botão não aceita outro toque.
+- **Desligado:** `sand` com `ink-soft`, e uma linha embaixo dizendo o que falta.
+- **Foco de teclado:** contorno preto de 2 px a 2 px do botão.
+
+### Chips
+
+Filtros e setores, com 36 px de desenho e 48 px de toque. O selecionado inverte: fundo preto e texto branco. A fila rola de lado e o último aparece cortado, para mostrar que há mais.
+
+### Event ticket (assinatura)
+
+O item da lista de eventos. Corpo branco com o título do cartaz, a data, o local e o preço, e canhoto vermelhão de 82 px com dia, mês e hora. O cartão inteiro é um botão só. Etiqueta vem depois do conteúdo, nunca em cima do título. Esgotado: o canhoto vira `ink`, com a palavra.
+
+### Wallet ticket (assinatura)
+
+O próximo evento é um cartaz vermelhão que destaca para baixo, com o botão "Abrir" no canhoto. Os seguintes usam o ingresso da lista.
+
+### Queue slip (assinatura)
+
+A senha da fila: papel branco, posição do tamanho da largura e, no canhoto, a hora estimada da vez.
+
+### Seats
+
+Quadrados de 36 px a cada 44 no iPhone, e de 40 px a cada 48 no Android, com o número dentro.
+
+| Estado | Como é |
+|---|---|
+| Livre | Branco, fio verde de 2 px, número |
+| Sua escolha | Vermelhão com ✓ desenhado |
+| Reservado por você | Azul com ✓ desenhado |
+| Reservado | Amarelo, fio âmbar, ponto preto |
+| Vendido | Cinza com × desenhado |
+
+As marcas são desenhadas pelo app, não são letras. Com o mapa afastado o número some primeiro, depois a marca, e fica a cor: nesse ponto o toque aproxima, não escolhe.
+
+### Inputs / Fields
+
+Fundo branco, contorno `field-line` de 1,5 px, 48 px. O nome fica em cima e não some quando a pessoa digita. Com foco, o contorno vira preto com 2 px. Com erro, vira `red`, e a mensagem embaixo diz como resolver.
+
+### Two-way choice
+
+Inteira ou Meia, Pix ou Cartão: dois retângulos colados, o escolhido em preto. Usado só com duas opções; de três em diante é lista.
+
+### Deadline strip
+
+Faixa preta de 44 px: à esquerda o que está correndo, à direita o relógio. No último minuto o relógio fica sobre vermelhão. Quando zera, a faixa dá lugar ao que fazer agora.
+
+### Pending bar
+
+Faixa preta de 60 px colada em cima das abas: quadrado vermelhão com o ícone, o que está pendente, e o tempo ou a posição na fila. É uma só, com o que vence primeiro. Tocar volta para lá.
+
+### Navigation
+
+Abas embaixo com ícone e nome. No iPhone, barra de abas com ícone e nome em `vermilion-deep` quando selecionada. No Android, barra de navegação do Material com o fundo `vermilion-tint` atrás do ícone. A partir de 600 dp, trilho do lado nos dois.
+
+### Alerts
+
+Retângulo com o contorno da cor do estado, fundo lavado, ícone, o que aconteceu e o que fazer. Aviso curto que não pede nada usa a barra passageira do Android e, no iPhone, a mesma faixa entrando por cima das abas.
+
+### Gate answer (assinatura)
+
+A metade de baixo da tela em verde ou vermelho, com a marca e a palavra em letra de cartaz: dá para ler com o braço esticado.
+
+### Icons
+
+De traço, 24 px, os de cada sistema: `CupertinoIcons` no iPhone e os do Material no Android. Um arquivo só no código decide qual usar. O de compartilhar e o de voltar são os que a pessoa conhece do aparelho dela.
+
+## Do's and Don'ts
+
+### Do:
+
+- **Do** usar os valores do topo do arquivo. Cor, tamanho e espaço escritos soltos numa tela são erro.
+- **Do** escrever o título do evento inteiro, em quantas linhas precisar.
+- **Do** dizer o tempo que falta com um relógio e com a hora ("até as 10:35").
+- **Do** manter a mesma ordem nos dois sistemas: só mudam a barra, o voltar, os ícones e a letra.
+- **Do** deixar a tela pronta para 200% de texto antes de dizer que ela está pronta.
+
+### Don't:
+
+- **Don't** usar vermelhão (#d4311a) em texto pequeno sobre o papel: são 4,40:1.
+- **Don't** pôr etiqueta ou frase pequena em cima de título.
+- **Don't** usar sombra, vidro fosco, degradê ou cartão dentro de cartão.
+- **Don't** usar emoji ou caractere especial no lugar de ícone.
+- **Don't** usar o picote no que não é ingresso.
+- **Don't** criar tema escuro nem chave de tema.
+- **Don't** comemorar mais de uma vez: a festa é do canhoto que destaca quando o pagamento é aprovado.
