@@ -262,7 +262,9 @@ Roda quando `mobile/` muda. O `ci.yml` do backend ignora o app e os documentos d
 
 O Mac é um Intel porque faltam no GitHub os com processador Apple: o job esperava 15 minutos por um e era cancelado, sem rodar nada ([relato de outros projetos](https://github.com/actions/runner-images/issues/15291)). O Xcode e o iPhone simulado são os mesmos nos dois, e para voltar basta trocar o nome da máquina no `mobile.yml`.
 
-**Quem fotografa** é o `scripts/photograph-mobile.mjs`, que também roda no PC, com um emulador ligado. No Android ele acha cada coisa pelo nome, como o TalkBack, e toca nela. No simulador ninguém toca de fora, então o app abre de novo em cada endereço. Se uma tela não abre, sai igual a outra, o app fecha sozinho ou reclama no log, o CI fica vermelho, e o que estava na tela fica guardado em `erro.png`.
+**Quem fotografa** é o `scripts/photograph-mobile.mjs`, que também roda no PC, com um emulador ligado. No Android ele acha cada coisa pelo nome, como o TalkBack, e toca nela. No simulador ninguém toca de fora, então o app abre de novo em cada endereço. A foto só sai com a tela parada.
+
+O CI fica vermelho se uma tela não abre, sai em branco ou igual a outra, e se o app fecha sozinho ou reclama no log. O que estava na tela quando o script desistiu fica em `erro.png`. O que é do emulador, e não do app, ele contorna: um aviso do sistema por cima, a tela travada, um comando sem resposta. Nada espera para sempre.
 
 ## 8. Pronto quer dizer
 
