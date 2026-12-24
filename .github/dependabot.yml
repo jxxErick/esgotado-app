@@ -18,6 +18,16 @@ updates:
       # Angular pins its TypeScript range; majors come with the Angular upgrade
       - dependency-name: typescript
         update-types: ["version-update:semver-major"]
+  - package-ecosystem: pub
+    directory: /mobile
+    schedule:
+      interval: weekly
+    groups:
+      # Material and Cupertino left the Flutter SDK, but still move along with it
+      flutter-ui:
+        patterns: ["material_ui", "cupertino_ui", "cupertino_icons"]
+      code-generation:
+        patterns: ["build_runner", "json_*"]
   - package-ecosystem: github-actions
     directory: /
     schedule:
