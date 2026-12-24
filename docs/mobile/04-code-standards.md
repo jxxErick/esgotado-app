@@ -44,7 +44,7 @@ mobile/
 │   ├── architecture/           as regras do §2
 │   ├── fakes/                  um repositório falso para cada interface
 │   └── fixtures/               respostas gravadas da API
-├── integration_test/           as quatro jornadas
+├── patrol_test/                as quatro jornadas
 └── android/  ios/              só configuração
 ```
 
@@ -57,7 +57,7 @@ mobile/
 | `data/services/database/` | O banco do `drift` e as tabelas | `AppDatabase`; tabela no plural |
 | `data/repositories/` | A interface e a implementação, em arquivos separados. A implementação diz como faz | `TicketRepository`; `CachedTicketRepository` |
 | `data/models/` | O JSON como ele vem | `*ApiModel` |
-| `domain/models/` | Imutáveis, com nome do negócio. O `Result` e as falhas também | Substantivo (`Hold`, `Seat`) |
+| `domain/models/` | Imutáveis, com nome do negócio. Aqui moram também o `Result`, as falhas e o `ServerClock`, o único que muda por dentro | Substantivo (`Hold`, `Seat`) |
 | `domain/use_cases/` | Uma regra, um método `call` | `*UseCase` |
 | `ui/features/*/view_models/` | O ViewModel e o estado dele | `*ViewModel`, `*State` |
 | `ui/features/*/views/` | A tela, as folhas e as peças que só ela usa | `*Screen`, `*Sheet`, ou o nome da peça |
@@ -83,7 +83,7 @@ O `test/architecture/architecture_test.dart` lê os `import` e os nomes de todo 
 | M7 | Um repositório não importa outro. Se precisa, é um use case |
 | M8 | Implementação de repositório só é importada por `config/` |
 | M9 | `demo/` só é importado pelo `main_demo.dart` |
-| M10 | Sem `print` e sem `DateTime.now()`: a hora vem do relógio do servidor |
+| M10 | Sem `print`. A hora do aparelho só é lida dentro do `ServerClock`; o resto do app pergunta a ele |
 
 ```
 views ──► view_models ──► use_cases ──► repositories (interface)
@@ -115,10 +115,14 @@ http.Client buildClient({
   required ServerClock clock,
   required AccessTokenSource tokens,
   int retries = 2,
+  Duration answerWithin = const Duration(seconds: 35),
 }) => AuthenticatedClient(
   tokens: tokens,
   inner: RetryClient(
-    ServerClockClient(clock: clock, inner: DeadlineClient(network)),
+    ServerClockClient(
+      clock: clock,
+      inner: DeadlineClient(answerWithin: answerWithin, inner: network),
+    ),
     retries: retries,
     when: isBusy,
     whenError: isNetworkError,
@@ -127,7 +131,7 @@ http.Client buildClient({
 );
 ```
 
-A portaria recebe a mesma cadeia com `retries: 0`, porque uma leitura nunca se repete sozinha.
+A portaria recebe a mesma cadeia com `retries: 0` e 8 segundos de prazo: uma leitura não pode se repetir escondida nem segurar a porta.
 
 ### L — Substituição de Liskov
 

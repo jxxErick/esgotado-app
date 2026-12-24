@@ -32,7 +32,7 @@
 |---|---|---|---|
 | RFM07 | Sala de espera: posição, quantos na frente, tempo estimado e quanto já andou. Fechar o app não perde o lugar | RF24 | M |
 | RFM08 | "Avise quando for a minha vez": o celular notifica na hora estimada, com o app fechado | RF24, RF25 | M |
-| RFM09 | Na vez, o app guarda o passe, mostra quanto tempo ele ainda vale e abre o mapa | RF25, RF26 | M |
+| RFM09 | Na vez, o app recebe o passe, mostra quanto tempo ele ainda vale e abre o mapa | RF25, RF26 | M |
 
 ### Compra
 

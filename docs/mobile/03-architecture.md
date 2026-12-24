@@ -56,6 +56,8 @@ Conferidas em 24/12/2026 no site do Flutter e no pub.dev.
 | Datas e dinheiro | `intl` 0.20 | pt-BR |
 | Testes | `mocktail`, `fake_async`, `alchemist`, `patrol` | [Padrões, §6](04-code-standards.md#6-testes) |
 
+E quatro pequenos, de apoio: `path_provider` (a pasta do banco), `uuid` (a `Idempotency-Key`), `clock` (o tempo falso dos testes) e `logging`.
+
 Não entra pacote de "está conectado?" (`connectivity_plus`): ter Wi-Fi não quer dizer que o servidor responde. O app descobre que está sem internet quando um pedido falha.
 
 ## 3. Camadas
@@ -79,7 +81,7 @@ A árvore completa, com o nome de cada tipo de classe, está nos [padrões, §1]
 |---|---|
 | `HoldSeatsUseCase` | Passe da fila, reserva e pendência |
 | `PlaceOrderUseCase` | Pedido e pendência |
-| `WatchPendingUseCase` | Reserva, pedido e fila, na ordem da barra |
+| `WatchPendingUseCase` | Reserva, pedido e fila: o que vence primeiro |
 | `ScheduleTurnNoticeUseCase` | Fila, ajustes e avisos |
 | `SignOutUseCase` | Login, ingressos, pendências e avisos: apaga tudo |
 
@@ -169,7 +171,7 @@ ApiHttpClient            JSON, e Problem Details virando as falhas do §4
 
 **Prazos:** 5 s para conectar e 35 s pela resposta. Parece muito, e é de propósito: na abertura das vendas o booking deixa um pedido esperando na porta por até 30 s antes de recusar ([design, §14](../02-design.md#14-prova-de-carga)). Desistir antes só mandaria o mesmo pedido de volta para o fim da fila. Passados 5 s, a tela avisa que está demorando. O stream do mapa não tem prazo total: o servidor manda sinal a cada 15 s, e 40 s de silêncio contam como queda.
 
-**O relógio é o do servidor.** O celular pode estar minutos adiantado, e aqui minuto é dinheiro. O app compara o cabeçalho `Date` de cada resposta com a hora local e guarda a diferença. Todo prazo (reserva, passe, Pix) é contado na hora do servidor, e o aviso é agendado como "daqui a tanto tempo".
+**O relógio é o do servidor.** O celular pode estar minutos adiantado, e aqui minuto é dinheiro. O app compara o cabeçalho `Date` de cada resposta com a hora local e guarda a diferença. Todo prazo (reserva, passe, Pix) é contado na hora do servidor, e o aviso é agendado como "daqui a tanto tempo". O `ServerClock` mora em `domain/models`, porque todas as camadas usam.
 
 **Modelos da API** (`*ApiModel`) espelham o JSON. O repositório converte para o modelo do app. Campo novo no JSON é ignorado; valor novo num enum vira `unknown`, e a tela mostra o texto neutro em vez de quebrar.
 
@@ -220,7 +222,7 @@ O servidor encerra toda conexão aos 30 minutos. Para o app é só mais uma reco
 
 A primeira versão desenha um quadrado por assento. Se a medida do RNFM06 não passar, entra o `drawRawAtlas`, que desenha todos numa chamada só a partir de uma imagem com os cinco estados. Medir vem antes de complicar.
 
-**A escolha convive com o que muda.** O ViewModel guarda os assentos escolhidos; a cada mudança, o que deixou de estar livre sai da escolha e vira aviso.
+**A escolha convive com o que muda.** Os assentos escolhidos ficam no `SeatRepository`, por evento, enquanto o app está aberto: sair do mapa e voltar não recomeça do zero. A cada mudança, o que deixou de estar livre sai da escolha e vira aviso.
 
 ## 9. A fila e o aviso da vez
 
@@ -282,8 +284,8 @@ A decisão está no [ADR 0008](../adr/0008-offline-tickets.md). Um banco só, co
 **A chave:** 32 bytes no cofre do sistema, com o acesso `first_unlock_this_device` no iPhone, que não vai para outro aparelho pelo backup. No Android o backup do app fica desligado (`allowBackup="false"`). Na partida, em ordem:
 
 1. Lê a chave. Não existe: cria, e apaga o banco que houver, porque ninguém mais o abre.
-2. Abre o banco com `PRAGMA key` e confere o `PRAGMA cipher`. Vazio quer dizer que o SQLite sem cifra foi parar no app: a partida falha, em vez de gravar ingresso aberto.
-3. Não abriu: apaga e começa vazio. Tudo ali existe no servidor.
+2. Confere o `PRAGMA cipher`. Vazio quer dizer que o SQLite sem cifra foi parar no app: a partida falha, em vez de gravar ingresso aberto.
+3. Passa a chave (`PRAGMA key`) e abre. Não abriu: apaga e começa vazio. Os ingressos voltam do servidor; o que se perde são as preferências.
 
 **Mudança de tabela** é migração do `drift`, com o esquema de cada versão guardado e testado de uma para a outra, como o Flyway faz no backend.
 
@@ -292,7 +294,7 @@ A decisão está no [ADR 0008](../adr/0008-offline-tickets.md). Um banco só, co
 ## 12. A portaria
 
 ```
-câmera ──► mesmo QR nos últimos 3 s? ignora
+câmera ──► mesmo QR, sem ter saído da frente por 3 s? ignora
        ──► esperando resposta? ignora
        ──► POST /check-ins (evento, portão, texto do QR)
                ├─ VALID, ALREADY_USED, INVALID ──► cor, palavra e vibração
@@ -301,10 +303,11 @@ câmera ──► mesmo QR nos últimos 3 s? ignora
 
 - **O app não abre o QR nem confere a assinatura.** Manda o texto e mostra o que o servidor disse.
 - **Prazo próprio, de 8 segundos.** Na porta, esperar os 35 s do resto do app é pior que ler de novo.
-- **A leitura nunca se repete sozinha.** O servidor marca a entrada na primeira, e a repetição voltaria como JÁ USADO para quem não entrou.
+- **A rede nunca repete a leitura por conta própria.** O servidor marca a entrada na primeira, e a repetição voltaria como JÁ USADO sem o app saber por quê. Ler de novo pela câmera pode, porque a primeira ficou anotada.
 - **A leitura sem resposta fica anotada**, na memória: o texto do QR e a hora em que saiu. Se a leitura seguinte do mesmo QR volta JÁ USADO, com o nome deste portão e uma entrada entre as duas leituras, a tela mostra **CONFIRA** em vez de JÁ USADO. O app não troca para VÁLIDO: dois aparelhos podem ter o mesmo nome de portão, e quem decide é a pessoa.
 - **A tela não apaga** enquanto a leitura está aberta, e a câmera desliga em segundo plano.
 - **Só o formato QR**, para a câmera não perder tempo com código de barras.
+- **A câmera é uma peça trocável.** Nos testes e na demonstração entram botões com ingressos de exemplo.
 - **403** quer dizer que a conta perdeu o papel: a tela diz isso e volta para a Conta.
 
 ## 13. Segurança
@@ -348,14 +351,14 @@ São dois apps do mesmo código (*flavors*), para caberem juntos no celular:
 
 **No celular ligado ao PC**, a stack roda no computador e o celular a alcança com `adb reverse tcp:8040 tcp:8040`. O endereço precisa ser `http://localhost:8040` dos dois lados, porque é o emissor que o Keycloak escreve no token, e o servidor recusa outro.
 
-**A demonstração troca duas peças só:** o `http.Client` de dentro (§6) e o serviço de login. Tela, regra, repositório, repetição de pedido, leitura do SSE e banco são os mesmos. O `DemoHttpClient` responde às mesmas rotas, com os mesmos JSON que a API de verdade devolveu, e simula a fila andando, alguém pegando o seu assento, o Pix aprovado e o ingresso já usado. O teste de contrato compara os dois formatos, para a demonstração não virar ficção.
+**A demonstração troca só três peças:** o `http.Client` de dentro (§6), o serviço de login e a câmera da portaria, porque ninguém aponta o celular para ele mesmo. Tela, regra, repositório, repetição de pedido, leitura do SSE e banco são os mesmos. O `DemoHttpClient` responde às mesmas rotas, com os mesmos JSON que a API de verdade devolveu, e simula a fila andando, alguém pegando o seu assento, o Pix aprovado e o ingresso já usado. O teste de contrato compara os dois formatos, para a demonstração não virar ficção.
 
 ## 15. O que o backend precisa
 
 | O quê | Para quê | Quando |
 |---|---|---|
 | Cliente `soldout-mobile` no Keycloak: público, PKCE S256, volta para `br.dev.erick.soldout:/login`, com `offline_access` | Login do app | **v1** |
-| Um script que põe esse cliente num realm que já existe | O Keycloak só importa o `realm-soldout.json` quando o realm ainda não existe, e o seu já existe | **v1** |
+| Um script que põe esse cliente num realm que já existe | O Keycloak só importa o `realm-soldout.json` quando o realm ainda não existe | **v1** |
 | `SITE_URL` pública no `docker-compose.yml` | Hoje `http://localhost` está fixo em quatro lugares. Celular fora do cabo precisa de um endereço com HTTPS | Com um servidor de verdade |
 | A duração do passe na resposta da fila | O texto do aviso ([ADR 0009](../adr/0009-local-turn-notice.md)) | Depois |
 | Um id por leitura no `POST /check-ins` | Repetir a mesma leitura devolveria a mesma resposta, e o CONFIRA (§12) deixaria de existir | Depois |
@@ -379,7 +382,7 @@ Não está no plano. Fica escrito para ninguém descobrir no fim.
 
 E, antes de tudo isso, um servidor de verdade: domínio com HTTPS, o Keycloak exigindo HTTPS (`sslRequired`) e uma chave própria para assinar o app, fora do repositório.
 
-**APK fora da loja.** Desde 30/09/2026 o Android confere, no Brasil, se quem fez o app é um desenvolvedor verificado, começando pelas lojas grandes. Em 2027 isso vale para todo app em aparelho certificado ([calendário](https://developer.android.com/developer-verification/guides)). Instalar pelo cabo continua igual. Para mais gente baixar a demonstração pelo GitHub, o caminho é a distribuição limitada, de até 50 aparelhos.
+**APK fora da loja.** Desde 30/09/2026 o Android confere, no Brasil, se quem fez o app é um desenvolvedor verificado, começando pelas lojas grandes. Em 2027 isso vale para todo app em aparelho certificado ([calendário](https://developer.android.com/developer-verification/guides)). Instalar pelo cabo continua igual. Para outras pessoas baixarem a demonstração pelo GitHub sem passos a mais, vai ser preciso um registro. Existe um limitado, para até 50 aparelhos, que não confere identidade.
 
 ## 17. Riscos e limites
 

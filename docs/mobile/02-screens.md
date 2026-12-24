@@ -24,13 +24,13 @@
 ## 2. Caminhos
 
 ```
-ABAS     Eventos ───────────── Ingressos ─────── Conta ─────────── Portaria (só quem tem o papel gate)
-            │                      │                │                  │
-         T1 lista               T9 por evento    T11 conta          T13 evento e portão
-            │  └ T2 cidade         │                │                  │
-         T3 evento              T10 ingresso     T12 meus pedidos   T14 leitura
-            ├────────────┐         aberto           │
-         T6 fila      T4 mapa ⇄ T5 lista         T8 pedido
+ABAS     Eventos ───────────── Ingressos ─────── Portaria ─────────── Conta
+            │                      │                (só papel gate)      │
+         T1 lista               T9 por evento    T13 evento e portão  T11 conta
+            │  └ T2 cidade         │                │                    │
+         T3 evento              T10 ingresso     T14 leitura          T12 meus pedidos
+            ├────────────┐         aberto                                │
+         T6 fila      T4 mapa ⇄ T5 lista                              T8 pedido
             └─ na vez ──►│
                       T7 pagamento ──► T8 pedido ──► T9
 ```
@@ -43,14 +43,14 @@ ABAS     Eventos ───────────── Ingressos ────�
 
 ## 3. A barra de pendência
 
-Fica colada em cima das abas enquanto algo corre (RFM13). É uma só, com o que é mais urgente, nesta ordem:
+Fica colada em cima das abas enquanto algo corre (RFM13). É uma só, com o que vence primeiro. O lugar na fila, que não vence, vem por último.
 
-| Ordem | Pendência | Texto | À direita | Toque |
-|---|---|---|---|---|
-| 1 | Pix por pagar | Pague o Pix da Noite do Rock · R$ 267,30 | Tempo do Pix | T8 |
-| 2 | Reserva sem pedido | 2 assentos guardados · Noite do Rock | Tempo da reserva | T7 |
-| 3 | Passe na mão | Chegou a sua vez · Noite do Rock | Tempo do passe | T4 |
-| 4 | Lugar na fila | Noite do Rock, na fila · Sua vez por volta das 10:20 | Posição | T6 |
+| Pendência | Texto | À direita | Toque |
+|---|---|---|---|
+| Pix por pagar | Pague o Pix da Noite do Rock · R$ 267,30 | Tempo do Pix | T8 |
+| Reserva sem pedido | 2 assentos guardados · Noite do Rock | Tempo da reserva | T7 |
+| Passe na mão | Chegou a sua vez · Noite do Rock | Tempo do passe | T4 |
+| Lugar na fila | Noite do Rock, na fila · Sua vez por volta das 10:20 | Posição | T6 |
 
 Com mais de uma, o canto mostra "+1", e o toque abre uma folha com todas. Quando a pendência acaba, a barra diz o que houve por 4 segundos ("O tempo da reserva acabou") e some.
 
@@ -62,7 +62,7 @@ Ela é gravada no aparelho. Se o sistema fechar o app, ela volta na próxima abe
 
 ![Eventos, evento e mapa de assentos no iPhone](img/escolher.png)
 
-**Vale para todas as telas:** a espera só aparece depois de 300 ms. Passados 5 segundos, a tela diz "Está demorando mais que o normal. Seu pedido continua de pé." e segue esperando, porque na abertura das vendas o servidor pode levar até 30 segundos para responder. Tentar de novo não faria andar mais rápido.
+**Vale para todas as telas:** a espera só aparece depois de 300 ms. Passados 5 segundos, a tela diz "Está demorando mais que o normal. Continue por aqui." e segue esperando, porque na abertura das vendas o servidor pode levar até 30 segundos para responder. Tentar de novo não faria andar mais rápido.
 
 ### T1 Eventos · `/eventos` · RFM01
 
@@ -86,7 +86,7 @@ Campo de texto, "Qualquer cidade", e embaixo as cidades dos eventos já carregad
 
 **Para quê:** decidir e entrar.
 
-Em cima, o cartaz. Ao rolar, ele sai e o nome do evento aparece na barra. Embaixo do picote: local, "Ver no mapa" (abre o app de mapas), descrição e os setores com preço e lugares livres ao vivo. Tocar num setor abre o mapa nele. Se há fila e a pessoa ainda não tem o passe, o mapa abre só para olhar, com "Entrar na fila" embaixo.
+Em cima, o cartaz, com voltar e compartilhar na barra. Ao rolar, ele sai e o nome do evento aparece ali. Embaixo do picote: local, "Ver no mapa" (abre o app de mapas), descrição e os setores com preço e lugares livres ao vivo. Tocar num setor abre o mapa nele. Se há fila e a pessoa ainda não tem o passe, o mapa abre só para olhar, com "Entrar na fila" embaixo.
 
 A ação de baixo é uma só, e muda com a situação:
 
@@ -113,7 +113,7 @@ O mapa abre no tamanho do dedo, na fileira livre mais perto do palco. As letras 
 | Dois dedos | Aproxima e afasta, até caber o setor inteiro |
 | Toque com o mapa afastado | Aproxima ali. Não escolhe nada |
 | Toque num livre | Escolhe, com vibração curta. Outro toque tira |
-| Toque num vendido ou reservado | Diz de quem é a vez: "C2 já foi vendido." ou "C3 está reservado. Se a pessoa desistir, ele fica livre." |
+| Toque num vendido ou reservado | Diz por que não dá: "C2 já foi vendido." ou "C3 está reservado. Se a pessoa desistir, ele fica livre." |
 | Toque na miniatura | Leva o mapa para lá |
 
 | Estado | O que aparece |
@@ -183,7 +183,7 @@ Quem compra no celular paga no celular, então o copia e cola vem primeiro e o Q
 |---|---|
 | Gerando o Pix | "Gerando o Pix…" no lugar do código |
 | Copiou | O botão vira "Copiado" por 2 segundos, com vibração curta |
-| Aprovado | O canhoto destaca (§8), e "Ver ingressos" |
+| Aprovado | O canhoto destaca (§9), e "Ver ingressos" |
 | Cartão em análise | "Esperando o banco responder sobre o cartão…" |
 | Recusado | "O banco recusou o pagamento. Os assentos voltaram à venda." e "Tentar de novo" |
 | Venceu | "O prazo para pagar acabou. Os assentos voltaram à venda." e "Escolher de novo" |
@@ -206,7 +206,7 @@ O próximo evento é um cartaz; os outros, ingressos em lista; os que passaram f
 
 ### T10 Ingresso aberto · `/ingressos/:eventId` · RFM17
 
-Setor, fileira e assento em letra de cartaz, e o QR com a largura toda. A tela vai ao brilho máximo e não apaga; ao sair, tudo volta como estava. O gesto de lado passa para o próximo do mesmo evento. O × fecha, e o voltar do sistema também.
+Setor, fileira e assento em letra de cartaz, e o QR com a largura toda. A tela vai ao brilho máximo e não apaga; ao sair, tudo volta como estava. O gesto de lado, ou um toque em "1 de 2", passa para o próximo do mesmo evento. O × fecha, e o voltar do sistema também.
 
 ## 6. Conta
 
@@ -242,7 +242,7 @@ A câmera ocupa a tela; a resposta sobe na metade de baixo e fica até a próxim
 
 A última existe porque a internet pode cair **depois** de o servidor marcar a entrada e **antes** de a resposta chegar. Na segunda leitura o servidor diz JÁ USADO, e está certo, mas quem está na porta nunca entrou. O app não decide sozinho: conta o que aconteceu, e a pessoa da portaria decide.
 
-O mesmo QR parado na frente da câmera vale uma leitura a cada 3 segundos. Sem permissão de câmera, a tela explica e abre os ajustes. Não há campo para digitar, porque o código tem 221 letras; leitor externo, que digita sozinho, é o RFM22.
+O mesmo QR parado na frente da câmera vale uma leitura só. Ele volta a valer 3 segundos depois de sair dali. Sem permissão de câmera, a tela explica e abre os ajustes. Não há campo para digitar, porque o código tem 221 letras; leitor externo, que digita sozinho, é o RFM22.
 
 ## 8. iPhone e Android
 
@@ -266,7 +266,7 @@ O conteúdo e a ordem são os mesmos. Muda o que a pessoa já sabe fazer no apar
 
 Movimento só para dizer que algo mudou: 120 ms para o toque, 200 ms para uma troca de estado, 300 ms para uma troca de tela.
 
-**O momento do app é um só: o canhoto destaca.** Quando o pagamento é aprovado, o picote abre 2 px, o canhoto cai 9 px, gira 2,2° e para. Leva 450 ms, junto com a vibração de sucesso. Quem abre o pedido mais tarde já encontra o canhoto destacado, sem a cena.
+**O momento do app é um só: o canhoto destaca.** Quando o pagamento é aprovado, o picote abre 2 px, o canhoto cai 9 px, gira 2,2° e para. Leva 0,4 segundo, junto com a vibração de sucesso. Quem abre o pedido mais tarde já encontra o canhoto destacado, sem a cena.
 
 Com "reduzir movimento" ligado, tudo vira troca suave de 200 ms, e o canhoto já aparece destacado.
 
@@ -288,7 +288,7 @@ Com "reduzir movimento" ligado, tudo vira troca suave de 200 ms, e o canhoto já
 - **Texto até 200%.** A área de baixo cresce até metade da tela; daí em diante ela rola junto com o resto.
 - **Alvos** de 44 px no iPhone e 48 px no Android, com 8 px entre eles.
 - **Teclado e controle externo:** a ordem do foco segue a da tela, e o foco se vê.
-- **Nada depende de gesto.** Aproximar também é um botão, e passar de ingresso também.
+- **Nada depende de um gesto difícil.** No mapa, um toque aproxima, a miniatura leva para outro pedaço, e a lista faz tudo sem mapa. No ingresso, o toque em "1 de 2" faz o mesmo que deslizar.
 
 ## 11. Telas largas
 

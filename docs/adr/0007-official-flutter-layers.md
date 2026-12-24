@@ -24,7 +24,7 @@ lib/
 - **MVVM.** Cada tela tem uma View e um ViewModel. O ViewModel é um `ChangeNotifier` com um estado imutável só.
 - **`provider`** entrega as dependências, e nada mais. Estado não passa por ele.
 - **Use case só quando a regra junta dois ou mais repositórios.** Se não junta, o ViewModel fala direto com o repositório.
-- **Interface em todo repositório**, porque os testes e o modo demonstração trocam a implementação.
+- **Interface em todo repositório.** Os testes usam um falso no lugar, e o aviso agendado no aparelho pode virar push sem mexer em quem o chama.
 - Um teste, o `architecture_test.dart`, lê os `import` de cada arquivo e quebra quando alguém cruza uma camada, põe classe na pasta errada ou foge do nome. É o ArchUnit do app.
 
 ## Alternativas descartadas

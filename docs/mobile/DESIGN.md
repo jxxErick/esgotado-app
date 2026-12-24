@@ -159,6 +159,9 @@ components:
   gate-refused:
     backgroundColor: "{colors.red}"
     textColor: "{colors.card}"
+  gate-unsure:
+    backgroundColor: "{colors.amber}"
+    textColor: "{colors.card}"
 ---
 
 # Design System: Esgotado no celular
@@ -222,6 +225,7 @@ Cada um tem a cor cheia, para texto e contorno, e a lavada, para o fundo: **verd
 | **Vermelhão no papel** | **4,40:1** | Só letra grande. Em texto pequeno, use o escuro |
 | Branco no verde da portaria | 5,88:1 | VÁLIDO |
 | Branco no vermelho da portaria | 6,54:1 | JÁ USADO e INVÁLIDO |
+| Branco no âmbar da portaria | 5,47:1 | SEM RESPOSTA e CONFIRA |
 | Verde no papel | 5,24:1 | Ao vivo |
 | Âmbar no papel | 4,88:1 | Com fila |
 | Tinta suave no assento vendido | 4,84:1 | O × |
@@ -365,7 +369,7 @@ Retângulo com o contorno da cor do estado, fundo lavado, ícone, o que acontece
 
 ### Gate answer (assinatura)
 
-A metade de baixo da tela em verde ou vermelho, com a marca e a palavra em letra de cartaz: dá para ler com o braço esticado.
+A metade de baixo da tela em verde, vermelho ou âmbar, com a marca e a palavra em letra de cartaz: dá para ler com o braço esticado. O âmbar é para quando o aparelho não tem certeza (SEM RESPOSTA e CONFIRA), e a frase diz o que fazer.
 
 ### Icons
 
