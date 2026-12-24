@@ -26,7 +26,7 @@ A ordem segue a compra. O mapa vem cedo (A3) porque é a parte com mais chance d
 *Pronto quando:* no celular ligado ao PC, busco um evento da stack local, abro o cartaz e vejo os setores com os lugares livres mudando.
 
 - [ ] **TA1.1** Lista com busca, categorias, cidade, puxar e carregar mais; tocar na aba já aberta sobe a lista **(RFM01)**
-- [ ] **TA1.2** Banco cifrado com a chave no cofre, e a última lista guardada para quando não há internet **(RNFM03 parte)**
+- [ ] **TA1.2** Banco cifrado com a chave no cofre e fora de qualquer cópia do celular, e a última lista guardada para quando não há internet **(RNFM03 parte)**
 - [ ] **TA1.3** O cartaz: título que ocupa a largura do papel, com teste para título curto, comprido e com letra em 200%
 - [ ] **TA1.4** Página do evento com a ação de baixo por situação **(RFM02)**
 - [ ] **TA1.5** Compartilhar e ver no mapa **(RFM03)**

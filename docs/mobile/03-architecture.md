@@ -284,7 +284,7 @@ A decisão está no [ADR 0008](../adr/0008-offline-tickets.md). Um banco só, co
 
 **O caminho é um só.** `TicketRepository.watch()` devolve o que está no banco e avisa quando muda. A atualização busca `GET /tickets`, troca as linhas numa transação e guarda a hora. Ela roda ao abrir o app, ao abrir a aba, ao puxar a lista e quando um pagamento é aprovado. Se falhar, a tela continua como estava, com a hora antiga.
 
-**A chave:** 32 bytes no cofre do sistema, com o acesso `first_unlock_this_device` no iPhone, que não vai para outro aparelho pelo backup. No Android o backup do app fica desligado (`allowBackup="false"`). Na partida, em ordem:
+**A chave:** 32 bytes no cofre do sistema, com o acesso `first_unlock_this_device` no iPhone, que não vai para outro aparelho pelo backup. No Android o backup do app fica desligado (`allowBackup="false"`), e as `dataExtractionRules` deixam tudo de fora também da cópia de um celular para outro: do Android 12 em diante, os aparelhos de alguns fabricantes [ignoram ali o `allowBackup`](https://developer.android.com/identity/data/autobackup#EnablingAutoBackup). Na partida, em ordem:
 
 1. Lê a chave. Não existe: cria, e apaga o banco que houver, porque ninguém mais o abre.
 2. Confere o `PRAGMA cipher`. Vazio quer dizer que o SQLite sem cifra foi parar no app: a partida falha, em vez de gravar ingresso aberto.
