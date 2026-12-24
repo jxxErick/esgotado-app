@@ -97,6 +97,17 @@ typography:
     fontSize: "14px"
     fontWeight: 400
     lineHeight: 1.4
+  tab-ios:
+    fontFamily: "system-ui"
+    fontSize: "11px"
+    fontWeight: 500
+    lineHeight: 1.35
+    letterSpacing: "0.06px"
+  tab-android:
+    fontFamily: "system-ui"
+    fontSize: "12px"
+    fontWeight: 500
+    lineHeight: 1.4
 rounded:
   sm: "2px"
   md: "3px"

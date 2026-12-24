@@ -56,6 +56,12 @@ abstract final class AppText {
     _ => _android(14),
   }.copyWith(color: AppColors.inkSoft);
 
+  /// The names of the tabs, the smallest letter of the app.
+  static TextStyle tab(TargetPlatform platform) => switch (platform) {
+    .iOS || .macOS => _iPhone(11, spacing: 0.06),
+    _ => _android(12),
+  }.copyWith(fontWeight: .w500);
+
   static TextStyle bodyOf(BuildContext context) =>
       body(Theme.of(context).platform);
 

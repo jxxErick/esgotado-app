@@ -1,3 +1,4 @@
+import 'package:cupertino_ui/cupertino_ui.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:soldout/ui/core/theme/app_colors.dart';
 import 'package:soldout/ui/core/theme/app_metrics.dart';
@@ -43,6 +44,51 @@ abstract final class AppTheme {
         selectionHandleColor: AppColors.vermilion,
         selectionColor: AppColors.vermilionDashes,
       ),
+      navigationBarTheme: _bar(AppText.tab(platform)),
+      navigationRailTheme: _rail(platform),
+      cupertinoOverrideTheme: NoDefaultCupertinoThemeData(
+        primaryColor: AppColors.vermilionDeep,
+        barBackgroundColor: AppColors.card,
+        textTheme: CupertinoTextThemeData(
+          tabLabelTextStyle: AppText.tab(platform),
+        ),
+      ),
+    );
+  }
+
+  static NavigationBarThemeData _bar(TextStyle label) => NavigationBarThemeData(
+    backgroundColor: AppColors.card,
+    elevation: 0,
+    indicatorColor: AppColors.vermilionTint,
+    iconTheme: const WidgetStateProperty.fromMap({
+      WidgetState.selected: IconThemeData(color: AppColors.vermilionDeep),
+      WidgetState.any: IconThemeData(color: AppColors.inkSoft),
+    }),
+    labelTextStyle: WidgetStateProperty.fromMap({
+      WidgetState.selected: label.copyWith(
+        color: AppColors.ink,
+        fontWeight: .w700,
+      ),
+      WidgetState.any: label.copyWith(color: AppColors.inkSoft),
+    }),
+  );
+
+  /// The tabs of a wide screen, in the manner of the bar of each system.
+  static NavigationRailThemeData _rail(TargetPlatform platform) {
+    final isApple = platform == .iOS || platform == .macOS;
+    final label = AppText.tab(platform);
+    return NavigationRailThemeData(
+      backgroundColor: AppColors.card,
+      elevation: 0,
+      labelType: .all,
+      useIndicator: !isApple,
+      indicatorColor: isApple ? null : AppColors.vermilionTint,
+      selectedIconTheme: const IconThemeData(color: AppColors.vermilionDeep),
+      unselectedIconTheme: const IconThemeData(color: AppColors.inkSoft),
+      selectedLabelTextStyle: isApple
+          ? label.copyWith(color: AppColors.vermilionDeep)
+          : label.copyWith(color: AppColors.ink, fontWeight: .w700),
+      unselectedLabelTextStyle: label.copyWith(color: AppColors.inkSoft),
     );
   }
 
@@ -62,6 +108,8 @@ abstract final class AppTheme {
     outlineVariant: AppColors.ruleSoft,
     inverseSurface: AppColors.ink,
     onInverseSurface: AppColors.card,
+    // Paper is flat, even in the pieces that Material draws by itself.
+    shadow: Color(0x00000000),
     surfaceTint: Color(0x00000000),
   );
 

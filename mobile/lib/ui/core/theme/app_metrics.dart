@@ -38,4 +38,10 @@ abstract final class AppSizes {
 
   /// The side stub of a ticket in a list.
   static const stub = 82.0;
+
+  /// From here on the tabs move to the side, and the margins grow.
+  static const wide = 600.0;
+
+  /// A list or a form wider than this is hard to follow with the eyes.
+  static const column = 640.0;
 }

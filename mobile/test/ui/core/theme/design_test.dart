@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:soldout/ui/core/theme/app_colors.dart';
 import 'package:soldout/ui/core/theme/app_metrics.dart';
 import 'package:soldout/ui/core/theme/app_text.dart';
+import 'package:soldout/ui/core/theme/app_theme.dart';
 import 'package:yaml/yaml.dart';
 
 /// The table on top of DESIGN.md is where the values are decided. This is what
@@ -52,6 +53,8 @@ void main() {
       'body-android': _reading(AppText.body(.android)),
       'support-ios': _reading(AppText.support(.iOS)),
       'support-android': _reading(AppText.support(.android)),
+      'tab-ios': _reading(AppText.tab(.iOS)),
+      'tab-android': _reading(AppText.tab(.android)),
     });
   });
 
@@ -69,6 +72,14 @@ void main() {
       'md': _px(AppRadii.md.x),
       'seat': _px(AppRadii.seat.x),
     });
+  });
+
+  test('no shadow and no veil, not even in what Material draws', () {
+    for (final platform in TargetPlatform.values) {
+      final ColorScheme(:shadow, :surfaceTint) = AppTheme.of(platform)
+          .colorScheme;
+      expect((shadow.a, surfaceTint.a), (0, 0));
+    }
   });
 
   test('the sizes of the pieces', () {
