@@ -1,0 +1,41 @@
+import 'package:flutter/painting.dart';
+import 'package:soldout/ui/core/theme/app_colors.dart';
+
+/// Items of the same list are [md] apart; different blocks, [xl].
+abstract final class AppSpacing {
+  static const xs = 4.0;
+  static const sm = 8.0;
+  static const md = 12.0;
+  static const lg = 16.0;
+  static const xl = 24.0;
+  static const xxl = 32.0;
+}
+
+/// The corners of cut paper.
+abstract final class AppRadii {
+  static const sm = Radius.circular(2);
+  static const md = Radius.circular(3);
+  static const seat = Radius.circular(8);
+}
+
+/// The lines that split the planes: there are no shadows.
+abstract final class AppLines {
+  static const ink = BorderSide(color: AppColors.ink, width: 1.5);
+  static const soft = BorderSide(color: AppColors.ruleSoft);
+  static const field = BorderSide(color: AppColors.fieldLine, width: 1.5);
+
+  /// Two pixels wide, two pixels away: seen on any color.
+  static const focus = BorderSide(
+    color: AppColors.ink,
+    width: 2,
+    strokeAlign: 3,
+  );
+}
+
+abstract final class AppSizes {
+  static const button = 52.0;
+  static const icon = 24.0;
+
+  /// The side stub of a ticket in a list.
+  static const stub = 82.0;
+}

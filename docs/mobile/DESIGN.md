@@ -12,6 +12,7 @@ colors:
   vermilion: "#d4311a"
   vermilion-deep: "#b02512"
   vermilion-tint: "#fbe4df"
+  vermilion-dashes: "#f6c9c0"
   green: "#1b7340"
   green-tint: "#e6f3ea"
   amber: "#9a5a00"
@@ -55,11 +56,31 @@ typography:
     lineHeight: 1.35
     letterSpacing: "0.04em"
     fontVariation: "'wdth' 80"
+  stub-day:
+    fontFamily: "Archivo"
+    fontSize: "44px"
+    fontWeight: 900
+    lineHeight: 1
+    fontVariation: "'wdth' 62"
+  stub-month:
+    fontFamily: "Archivo"
+    fontSize: "17px"
+    fontWeight: 800
+    lineHeight: 1
+    letterSpacing: "0.06em"
+    fontVariation: "'wdth' 75"
+  stub-time:
+    fontFamily: "Archivo"
+    fontSize: "14px"
+    fontWeight: 700
+    lineHeight: 1
+    fontVariation: "'wdth' 85"
   body-ios:
     fontFamily: "system-ui"
     fontSize: "17px"
     fontWeight: 400
     lineHeight: 1.35
+    letterSpacing: "-0.43px"
   body-android:
     fontFamily: "system-ui"
     fontSize: "16px"
@@ -70,6 +91,7 @@ typography:
     fontSize: "15px"
     fontWeight: 400
     lineHeight: 1.35
+    letterSpacing: "-0.23px"
   support-android:
     fontFamily: "system-ui"
     fontSize: "14px"
@@ -104,6 +126,9 @@ components:
   button-disabled:
     backgroundColor: "{colors.sand}"
     textColor: "{colors.ink-soft}"
+  badge:
+    rounded: "{rounded.sm}"
+    padding: "1px 6px"
   chip:
     backgroundColor: "{colors.card}"
     textColor: "{colors.ink}"
@@ -292,7 +317,7 @@ Uma folha que sobe da base (filtros, confirmação) tem fundo branco, fio preto 
 
 Canto quase reto, de papel cortado: 3 px em ingresso, botão, campo e folha, 2 px em etiqueta. O assento é a exceção, com 8 px, porque precisa parecer uma cadeira e não um botão.
 
-- **Picote:** traço de 2 px, sempre a 18 px da borda, com uma meia-lua de cada lado: raio de 10 px no ingresso da lista e de 12 px nos maiores. Sobre o branco ele é `field-line`; sobre o vermelhão, um rosa claro (#f6c9c0).
+- **Picote:** traço de 2 px, sempre a 18 px da borda, com uma meia-lua de cada lado: raio de 10 px no ingresso da lista e de 12 px nos maiores. Sobre o branco ele é `field-line`; sobre o vermelhão, um rosa claro (`vermilion-dashes`).
 - **Direção:** na lista, o canhoto destaca para o lado. Na tela inteira, para baixo.
 - **Pílula** só existe onde o sistema desenha uma: o fundo da aba no Android e a chave de ligar e desligar.
 

@@ -16,7 +16,14 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   very_good_analysis: ^11.1.0
+  yaml: ^3.1.4
 
 flutter:
   default-flavor: soldout
   uses-material-design: true
+  assets:
+    - assets/fonts/OFL.txt
+  fonts:
+    - family: Archivo
+      fonts:
+        - asset: assets/fonts/Archivo.ttf

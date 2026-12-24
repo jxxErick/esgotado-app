@@ -1,0 +1,72 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:soldout/ui/core/theme/app_colors.dart';
+import 'package:soldout/ui/core/theme/app_metrics.dart';
+import 'package:soldout/ui/core/theme/app_text.dart';
+
+/// One theme, light on purpose. Between the systems only the letter changes.
+abstract final class AppTheme {
+  static ThemeData of(TargetPlatform platform) {
+    final body = AppText.body(platform);
+    return ThemeData(
+      platform: platform,
+      fontFamily: body.fontFamily,
+      colorScheme: _colors,
+      scaffoldBackgroundColor: AppColors.paper,
+      splashFactory: NoSplash.splashFactory,
+      highlightColor: AppColors.sand,
+      textTheme: TextTheme(
+        bodyLarge: body,
+        bodyMedium: body,
+        bodySmall: AppText.support(platform),
+      ),
+      appBarTheme: AppBarThemeData(
+        backgroundColor: AppColors.paper,
+        foregroundColor: AppColors.ink,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        titleTextStyle: body.strong.copyWith(color: AppColors.ink),
+      ),
+      inputDecorationTheme: InputDecorationThemeData(
+        filled: true,
+        fillColor: AppColors.card,
+        contentPadding: const .all(AppSpacing.md),
+        hintStyle: body.copyWith(color: AppColors.inkSoft),
+        enabledBorder: _outline(AppLines.field),
+        focusedBorder: _outline(AppLines.ink.copyWith(width: 2)),
+        errorBorder: _outline(AppLines.field.copyWith(color: AppColors.red)),
+        focusedErrorBorder: _outline(
+          AppLines.field.copyWith(color: AppColors.red, width: 2),
+        ),
+      ),
+      textSelectionTheme: const TextSelectionThemeData(
+        cursorColor: AppColors.vermilion,
+        selectionHandleColor: AppColors.vermilion,
+        selectionColor: AppColors.vermilionDashes,
+      ),
+    );
+  }
+
+  static const _colors = ColorScheme.light(
+    primary: AppColors.vermilion,
+    primaryContainer: AppColors.vermilionTint,
+    onPrimaryContainer: AppColors.vermilionDeep,
+    secondary: AppColors.ink,
+    onSecondary: AppColors.card,
+    error: AppColors.red,
+    errorContainer: AppColors.redTint,
+    onErrorContainer: AppColors.red,
+    surface: AppColors.paper,
+    onSurface: AppColors.ink,
+    onSurfaceVariant: AppColors.inkSoft,
+    outline: AppColors.fieldLine,
+    outlineVariant: AppColors.ruleSoft,
+    inverseSurface: AppColors.ink,
+    onInverseSurface: AppColors.card,
+    surfaceTint: Color(0x00000000),
+  );
+
+  static OutlineInputBorder _outline(BorderSide side) => OutlineInputBorder(
+    borderRadius: const .all(AppRadii.md),
+    borderSide: side,
+  );
+}
