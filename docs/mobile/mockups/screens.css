@@ -1,0 +1,871 @@
+/* The drawings of the phone app. Colors and lettering are the site's own (frontend/src/styles.scss). */
+@import url('../../../frontend/node_modules/@fontsource-variable/archivo/wdth.css');
+
+:root {
+  --paper: #f3f2ed;
+  --card: #ffffff;
+  --sand: #ebeae4;
+  --line: #d3d1c8;
+  --ink: #151515;
+  --ink-soft: #55534c;
+  --field: #6d6b64;
+  --vermilion: #d4311a;
+  --vermilion-deep: #b02512;
+  --vermilion-tint: #fbe4df;
+  --green: #1b7340;
+  --green-tint: #e6f3ea;
+  --amber: #9a5a00;
+  --amber-tint: #fbf0dc;
+  --red: #b3261e;
+  --blue: #1f4fbf;
+  --blue-tint: #e8eefb;
+  --display: 'Archivo Variable', sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+}
+
+body {
+  background: #dcd9ce;
+  color: var(--ink);
+}
+
+.board {
+  display: none;
+  width: 1371px;
+  gap: 48px;
+  padding: 48px 48px 36px;
+}
+
+.board:target {
+  display: flex;
+}
+
+figure {
+  width: 393px;
+}
+
+figcaption {
+  margin-top: 22px;
+  font: 500 17px/1.4 var(--display);
+  color: var(--ink-soft);
+}
+
+figcaption b {
+  display: block;
+  color: var(--ink);
+  font-size: 22px;
+  font-weight: 850;
+  font-stretch: 72%;
+  text-transform: uppercase;
+  line-height: 1.2;
+}
+
+/* ---------- the two phones ---------- */
+
+.screen {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 393px;
+  height: 852px;
+  overflow: hidden;
+  background: var(--paper);
+  box-shadow: 0 0 0 9px var(--ink), 0 22px 40px rgb(21 21 21 / 22%);
+  line-height: 1.35;
+}
+
+.ios {
+  --pad: 16px;
+  --tap: 52px;
+  border-radius: 46px;
+  font-family: 'SF Pro Text', 'Inter Variable', 'Segoe UI Variable', system-ui, sans-serif;
+  font-size: 17px;
+  letter-spacing: -0.01em;
+}
+
+.android {
+  --pad: 16px;
+  --tap: 52px;
+  border-radius: 30px;
+  font-family: Roboto, system-ui, sans-serif;
+  font-size: 16px;
+}
+
+.status {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 600;
+}
+
+.ios .status {
+  height: 54px;
+  padding: 6px 30px 0 42px;
+  font-size: 17px;
+}
+
+.android .status {
+  height: 40px;
+  padding: 2px 20px 0 22px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.ios .status::before,
+.android .status::before {
+  content: '';
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  z-index: 3;
+  width: 118px;
+  height: 34px;
+  border-radius: 20px;
+  background: #000;
+  transform: translateX(-50%);
+}
+
+.android .status::before {
+  top: 11px;
+  width: 20px;
+  height: 20px;
+}
+
+.status span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.home {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  z-index: 5;
+  width: 138px;
+  height: 5px;
+  border-radius: 3px;
+  background: currentColor;
+  transform: translateX(-50%);
+}
+
+.android .home {
+  bottom: 9px;
+  width: 112px;
+  height: 4px;
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  gap: 14px;
+  padding: 0 var(--pad);
+  overflow: hidden;
+}
+
+.nav {
+  display: flex;
+  flex: none;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 8px;
+  font-weight: 600;
+}
+
+.nav .title {
+  flex: 1;
+  text-align: center;
+}
+
+.nav .side {
+  display: flex;
+  width: 84px;
+  align-items: center;
+  color: var(--vermilion-deep);
+  font-weight: 400;
+}
+
+.nav .side:last-child {
+  justify-content: flex-end;
+}
+
+.android .nav {
+  min-height: 60px;
+  padding: 0 14px;
+  gap: 18px;
+}
+
+.android .nav .title {
+  text-align: left;
+  font-size: 20px;
+  font-weight: 500;
+}
+
+.android .nav .side {
+  width: auto;
+  color: var(--ink);
+}
+
+.tabs {
+  display: flex;
+  flex: none;
+  border-top: 1.5px solid var(--ink);
+  background: var(--card);
+}
+
+.tabs div {
+  display: grid;
+  flex: 1;
+  justify-items: center;
+  align-content: start;
+  color: var(--ink-soft);
+}
+
+.ios .tabs {
+  height: 80px;
+  padding-top: 8px;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+.ios .tabs div {
+  gap: 3px;
+}
+
+.ios .tabs .on {
+  color: var(--vermilion-deep);
+}
+
+.android .tabs {
+  height: 92px;
+  padding-top: 11px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.android .tabs div {
+  gap: 4px;
+}
+
+.android .tabs .pill {
+  display: grid;
+  width: 62px;
+  height: 32px;
+  place-items: center;
+  border-radius: 16px;
+}
+
+.android .tabs .on {
+  color: var(--ink);
+  font-weight: 700;
+}
+
+.android .tabs .on .pill {
+  background: var(--vermilion-tint);
+  color: var(--vermilion-deep);
+}
+
+/* ---------- lettering ---------- */
+
+.display,
+.poster {
+  font-family: var(--display);
+  font-weight: 900;
+  font-stretch: 62%;
+  letter-spacing: -0.005em;
+  line-height: 0.86;
+  text-transform: uppercase;
+}
+
+.large-title {
+  font: 850 38px/1 var(--display);
+  font-stretch: 68%;
+  text-transform: uppercase;
+}
+
+.section {
+  font: 800 21px/1.05 var(--display);
+  font-stretch: 72%;
+  text-transform: uppercase;
+}
+
+.poster span {
+  display: block;
+  width: max-content;
+  white-space: nowrap;
+}
+
+.soft {
+  color: var(--ink-soft);
+}
+
+.small {
+  font-size: 15px;
+}
+
+.android .small {
+  font-size: 14px;
+}
+
+.tiny {
+  font-size: 13px;
+}
+
+.android .tiny {
+  font-size: 12px;
+}
+
+.strong {
+  font-weight: 650;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.between {
+  justify-content: space-between;
+}
+
+.baseline {
+  align-items: baseline;
+}
+
+.grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.link {
+  color: var(--vermilion-deep);
+  font-weight: 600;
+}
+
+/* ---------- pieces ---------- */
+
+.icon {
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  min-height: var(--tap);
+  padding: 0 18px;
+  border: 1.5px solid var(--ink);
+  border-radius: 3px;
+  background: var(--card);
+  font-weight: 650;
+}
+
+.button--primary {
+  border-color: var(--vermilion);
+  background: var(--vermilion);
+  color: #fff;
+}
+
+.badge {
+  display: inline-block;
+  padding: 1px 6px;
+  border: 1.5px solid currentColor;
+  border-radius: 2px;
+  font: 800 12.5px/1.35 var(--display);
+  font-stretch: 80%;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.badge--amber {
+  color: var(--amber);
+}
+
+.badge--green {
+  color: var(--green);
+}
+
+.badge--soft {
+  color: var(--ink-soft);
+}
+
+.field {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 48px;
+  padding: 0 12px;
+  border: 1.5px solid var(--field);
+  border-radius: 3px;
+  background: var(--card);
+}
+
+.chips {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  margin: 0 calc(var(--pad) * -1);
+  padding: 0 var(--pad);
+  overflow: hidden;
+}
+
+.chip {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 13px;
+  border: 1.5px solid var(--ink);
+  border-radius: 3px;
+  background: var(--card);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.chip--on {
+  background: var(--ink);
+  color: #fff;
+}
+
+.note {
+  display: flex;
+  gap: 11px;
+  padding: 12px 13px;
+  border: 1.5px solid var(--ink);
+  border-radius: 3px;
+  background: var(--card);
+}
+
+.note--amber {
+  border-color: var(--amber);
+  background: var(--amber-tint);
+}
+
+.note--green {
+  border-color: var(--green);
+  background: var(--green-tint);
+}
+
+/* What is running, in every tab */
+.pending {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  height: 60px;
+  padding: 0 14px 0 0;
+  background: var(--ink);
+  color: #fff;
+}
+
+.pending .mark {
+  display: grid;
+  align-self: stretch;
+  width: 52px;
+  place-items: center;
+  background: var(--vermilion);
+}
+
+.pending b {
+  display: block;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.pending small {
+  color: #cfcdc5;
+  font-size: 13px;
+}
+
+.clock {
+  font: 850 26px/1 var(--display);
+  font-stretch: 78%;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- tickets ---------- */
+
+.event {
+  --stub: 82px;
+  --notch: 10px;
+  position: relative;
+  display: grid;
+  flex: none;
+  grid-template-columns: minmax(0, 1fr) var(--stub);
+  border: 1.5px solid var(--ink);
+  border-radius: 3px;
+  background: var(--card);
+  mask:
+    radial-gradient(circle var(--notch) at calc(100% - var(--stub)) 0, #0000 97%, #000) top / 100%
+      51% no-repeat,
+    radial-gradient(circle var(--notch) at calc(100% - var(--stub)) 100%, #0000 97%, #000) bottom /
+      100% 51% no-repeat;
+}
+
+.event .main {
+  display: grid;
+  gap: 5px;
+  align-content: center;
+  padding: 15px 14px 14px;
+}
+
+.event .poster {
+  margin-bottom: 4px;
+}
+
+.event .stub {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 3px;
+  border-left: 2px dashed #f0b3a8;
+  background: var(--vermilion);
+  color: #fff;
+  font-family: var(--display);
+  line-height: 1;
+  text-transform: uppercase;
+}
+
+.stub .day {
+  font-size: 44px;
+  font-weight: 900;
+  font-stretch: 62%;
+}
+
+.stub .month {
+  font-size: 17px;
+  font-weight: 800;
+  font-stretch: 75%;
+  letter-spacing: 0.06em;
+}
+
+.stub .hour {
+  margin-top: 5px;
+  font-size: 14px;
+  font-weight: 700;
+  font-stretch: 85%;
+}
+
+/* A ticket that tears downwards: the perforation crosses the phone */
+.paper {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border-radius: 3px;
+  background: var(--card);
+  --cut: 60%;
+  mask:
+    radial-gradient(circle 12px at 0 var(--cut), #0000 97%, #000) left / 51% 100% no-repeat,
+    radial-gradient(circle 12px at 100% var(--cut), #0000 97%, #000) right / 51% 100% no-repeat;
+}
+
+.paper::after {
+  content: '';
+  position: absolute;
+  inset: var(--cut) 18px auto;
+  border-top: 2px dashed var(--field);
+}
+
+.paper--ink {
+  background: var(--vermilion);
+  color: #fff;
+}
+
+.paper--ink::after {
+  border-color: #f6c9c0;
+}
+
+.paper--torn::after {
+  display: none;
+}
+
+/* ---------- seats ---------- */
+
+.map {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  margin: 0 calc(var(--pad) * -1);
+  overflow: hidden;
+}
+
+.stage {
+  margin: 0 26px;
+  padding: 7px 0 9px;
+  border-radius: 0 0 50% 50% / 0 0 100% 100%;
+  background: linear-gradient(#dfddd4, #f3f2ed);
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.26em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.seats {
+  position: absolute;
+  top: 44px;
+  left: 34px;
+  display: grid;
+  gap: 8px;
+}
+
+.seats .line {
+  display: flex;
+  gap: 8px;
+}
+
+.letters {
+  position: absolute;
+  top: 44px;
+  left: 0;
+  display: grid;
+  gap: 8px;
+  width: 30px;
+  background: var(--paper);
+}
+
+.letters span {
+  display: grid;
+  height: 36px;
+  place-items: center;
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.seat {
+  display: grid;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border: 2px solid var(--green);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.seat .icon {
+  stroke-width: 3;
+}
+
+.seat--chosen {
+  border-color: var(--vermilion);
+  background: var(--vermilion);
+  color: #fff;
+}
+
+.seat--held {
+  border-color: var(--amber);
+  background: #e2a400;
+}
+
+.seat--held::before {
+  content: '';
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--ink);
+}
+
+.seat--sold {
+  border-color: #cfcdc5;
+  background: #cfcdc5;
+  color: var(--ink-soft);
+}
+
+.seat--key {
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+}
+
+.seat--key.seat--held::before {
+  width: 5px;
+  height: 5px;
+}
+
+/* The whole sector, small, with the piece the phone is showing */
+.overview {
+  position: relative;
+  display: grid;
+  flex: none;
+  gap: 1px;
+}
+
+.overview i {
+  display: flex;
+  gap: 1px;
+}
+
+.overview b {
+  width: 3px;
+  height: 3px;
+  background: #cfcdc5;
+}
+
+.overview .free {
+  background: var(--green);
+}
+
+.overview .chosen {
+  background: var(--vermilion);
+}
+
+.overview::after {
+  content: '';
+  position: absolute;
+  top: -2px;
+  left: -2px;
+  width: 38px;
+  height: 43px;
+  border: 1.5px solid var(--ink);
+}
+
+.sheet {
+  flex: none;
+  margin: 0 calc(var(--pad) * -1);
+  padding: 13px var(--pad) 34px;
+  border-top: 1.5px solid var(--ink);
+  background: var(--card);
+}
+
+/* ---------- payment ---------- */
+
+.strip {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: space-between;
+  height: 44px;
+  margin: 0 calc(var(--pad) * -1);
+  padding: 0 var(--pad);
+  background: var(--ink);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border: 1.5px solid var(--ink);
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--card);
+}
+
+.split div {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 44px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.split div + div {
+  border-left: 1.5px solid var(--ink);
+}
+
+.split .on {
+  background: var(--ink);
+  color: #fff;
+}
+
+.rule {
+  flex: none;
+  height: 0;
+  border-top: 1.5px solid var(--ink);
+}
+
+.sums {
+  display: grid;
+  gap: 6px;
+  font-size: 16px;
+}
+
+.code {
+  overflow: hidden;
+  padding: 11px 12px;
+  border: 1.5px solid var(--field);
+  border-radius: 3px;
+  background: var(--card);
+  font: 500 14px/1.45 ui-monospace, 'Cascadia Mono', monospace;
+  word-break: break-all;
+}
+
+/* ---------- the gate ---------- */
+
+.camera {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(90px 120px at 72% 34%, rgb(255 214 150 / 20%), transparent),
+    radial-gradient(160px 200px at 18% 62%, rgb(212 49 26 / 20%), transparent),
+    linear-gradient(#26251f, #131311 60%, #1c1b18);
+}
+
+.finder {
+  position: absolute;
+  top: 178px;
+  left: 50%;
+  width: 236px;
+  height: 236px;
+  transform: translateX(-50%);
+}
+
+.finder path {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 4;
+  stroke-linecap: square;
+}
+
+/* Someone's phone, held up to the camera */
+.shown {
+  position: absolute;
+  top: 128px;
+  left: 50%;
+  width: 206px;
+  height: 420px;
+  padding: 92px 14px 0;
+  border: 4px solid #000;
+  border-radius: 28px;
+  background: var(--vermilion);
+  filter: brightness(0.86);
+  transform: translateX(-50%) rotate(-5deg);
+}
+
+.answer {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  height: 386px;
+  padding: 34px 20px 0;
+  color: #fff;
+}
