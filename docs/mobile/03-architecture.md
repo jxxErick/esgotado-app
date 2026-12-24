@@ -85,30 +85,25 @@ A árvore completa, com o nome de cada tipo de classe, está nos [padrões, §1]
 
 ## 4. O estado da tela
 
-Cada ViewModel tem **um** estado imutável e um `Command` por ação. O `Command` e o `Result` são os da documentação do Flutter: ele sabe se está rodando, guarda o resultado e **ignora o segundo toque** enquanto o primeiro não voltou.
+Cada ViewModel tem **um** estado imutável e um `Command` por ação (o construtor no cabeçalho da classe é do Dart 3.13 para cima). O `Command` e o `Result` são os da documentação do Flutter: ele sabe se está rodando, guarda o resultado e **ignora o segundo toque** enquanto o primeiro não voltou.
 
 ```dart
-class CheckoutViewModel extends ChangeNotifier {
-  CheckoutViewModel({required HoldRepository holds, required PlaceOrderUseCase placeOrder})
-    : _holds = holds,
-      _placeOrder = placeOrder {
-    load = Command1(_load);
-    submit = Command0(_submit);
-  }
-
-  final HoldRepository _holds;
-  final PlaceOrderUseCase _placeOrder;
-
-  late final Command1<void, String> load;
-  late final Command0<Order> submit;
+class CheckoutViewModel({
+  required final HoldRepository _holds,
+  required final PlaceOrderUseCase _placeOrder,
+}) extends ChangeNotifier {
+  late final load = Command1<void, String>(_load);
+  late final submit = Command0<Order>(_submit);
 
   CheckoutState get state => _state;
-  CheckoutState _state = const CheckoutState();
+  var _state = const CheckoutState();
 
   void chooseType(String seatId, TicketType type) {
     _state = _state.withType(seatId, type);
     notifyListeners();
   }
+
+  Future<Result<void>> _load(String holdId) async { ... }
 
   Future<Result<Order>> _submit() => _placeOrder(_state.toDraft());
 }
@@ -153,11 +148,12 @@ A segunda linha é a que mais importa aqui: dizer "deu erro" para quem acabou de
 Um `http.Client` embrulha o outro, e cada um faz uma coisa. Trocar o de dentro pelo da demonstração não muda nenhum dos de fora.
 
 ```
-ApiHttpClient            JSON, prazos, Problem Details → falhas do §4
+ApiHttpClient            JSON, e Problem Details virando as falhas do §4
  └─ AuthenticatedClient  põe o token; no 401, renova uma vez e repete
-     └─ RetryClient      repete só o que pode ser repetido
-         └─ ServerClockClient   acerta o relógio pelo cabeçalho Date
-             └─ IOClient        a rede de verdade (ou o DemoClient)
+     └─ RetryClient      repete o que falhou
+         └─ ServerClockClient    acerta o relógio pelo cabeçalho Date
+             └─ DeadlineClient   desiste no prazo, em cada tentativa
+                 └─ IOClient     a rede de verdade, ou o DemoHttpClient
 ```
 
 **O que se repete sozinho**, até 2 vezes, em queda de rede, 429 ou 503. Espera o que o `Retry-After` manda mais um sorteio de até 1 s, para os celulares não voltarem todos no mesmo instante:
@@ -169,7 +165,7 @@ ApiHttpClient            JSON, prazos, Problem Details → falhas do §4
 | `POST /orders` | Sim | Uma reserva só vira um pedido; repetir devolve o mesmo |
 | `POST /waiting-room/{id}/join` | Sim | Entrar de novo guarda o mesmo lugar, ou devolve o mesmo passe |
 | `DELETE /holds/{id}` | Sim | Se a primeira já soltou, vem um 409; o app lê a reserva e vê que ela acabou |
-| `POST /check-ins` | **Nunca** | A segunda leitura diz JÁ USADO (§12) |
+| `POST /check-ins` | **Nunca** | A segunda leitura diz JÁ USADO (§12). A portaria recebe a mesma cadeia com zero repetições |
 
 **Prazos:** 5 s para conectar e 35 s pela resposta. Parece muito, e é de propósito: na abertura das vendas o booking deixa um pedido esperando na porta por até 30 s antes de recusar ([design, §14](../02-design.md#14-prova-de-carga)). Desistir antes só mandaria o mesmo pedido de volta para o fim da fila. Passados 5 s, a tela avisa que está demorando. O stream do mapa não tem prazo total: o servidor manda sinal a cada 15 s, e 40 s de silêncio contam como queda.
 

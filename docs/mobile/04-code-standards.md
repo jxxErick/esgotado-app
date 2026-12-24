@@ -1,0 +1,273 @@
+# Esgotado no celular — Padrões de código
+
+> **Versão:** 0.1 · **Data:** 24/12/2026 · **Status:** proposta
+> **Base:** [03-architecture.md](03-architecture.md) e o [ADR 0007](../adr/0007-official-flutter-layers.md) · **Próximo:** [05-todo.md](05-todo.md)
+>
+> O que os [padrões do projeto](../04-code-standards.md) dizem sobre clean code (§4) e Git (§9) vale aqui também. Este documento traz só o que é do app.
+
+---
+
+## 1. Pastas
+
+### 1.1 O projeto
+
+```
+mobile/
+├── lib/
+│   ├── main.dart               o app de verdade
+│   ├── main_demo.dart          a demonstração, com o servidor de mentira
+│   ├── app.dart                tema, idioma e rotas ligados
+│   ├── config/                 endereço do servidor, dependências e rotas
+│   ├── data/
+│   │   ├── services/           toda porta de saída
+│   │   │   ├── http/           a família de clientes que se embrulham
+│   │   │   └── database/       o banco e as tabelas do drift
+│   │   ├── repositories/       toda fonte da verdade
+│   │   └── models/             o espelho do JSON da API
+│   ├── domain/
+│   │   ├── models/             o que as coisas são
+│   │   └── use_cases/          regra que junta repositórios
+│   ├── ui/
+│   │   ├── core/               theme/, widgets/ e o Command
+│   │   └── features/
+│   │       ├── events/         T1, T2, T3
+│   │       ├── seats/          T4, T5
+│   │       ├── waiting_room/   T6
+│   │       ├── checkout/       T7
+│   │       ├── orders/         T8, T12
+│   │       ├── tickets/        T9, T10
+│   │       ├── account/        T11
+│   │       ├── gate/           T13, T14
+│   │       └── pending/        a barra de pendência
+│   └── demo/                   só o main_demo.dart enxerga
+├── test/                       a mesma árvore de lib/, mais:
+│   ├── architecture/           as regras do §2
+│   ├── fakes/                  um repositório falso para cada interface
+│   └── fixtures/               respostas gravadas da API
+├── integration_test/           as quatro jornadas
+└── android/  ios/              só configuração
+```
+
+### 1.2 O que entra em cada pasta
+
+| Pasta | O que entra | Nome |
+|---|---|---|
+| `data/services/` | Uma classe por porta de saída (API, stream, cofre, avisos, login). Sem estado, sem regra | `*Service` |
+| `data/services/http/` | Os clientes HTTP do [§6 da arquitetura](03-architecture.md#6-rede), e a interface que eles pedem | `*Client`; `AccessTokenSource` |
+| `data/services/database/` | O banco do `drift` e as tabelas | `AppDatabase`; tabela no plural |
+| `data/repositories/` | A interface e a implementação, em arquivos separados. A implementação diz como faz | `TicketRepository`; `CachedTicketRepository` |
+| `data/models/` | O JSON como ele vem | `*ApiModel` |
+| `domain/models/` | Imutáveis, com nome do negócio. O `Result` e as falhas também | Substantivo (`Hold`, `Seat`) |
+| `domain/use_cases/` | Uma regra, um método `call` | `*UseCase` |
+| `ui/features/*/view_models/` | O ViewModel e o estado dele | `*ViewModel`, `*State` |
+| `ui/features/*/views/` | A tela, as folhas e as peças que só ela usa | `*Screen`, `*Sheet`, ou o nome da peça |
+| `ui/core/widgets/` | Peça usada por duas funcionalidades ou mais | O nome da peça (`TicketStub`) |
+| `config/` | Quem monta o app: `AppConfig`, dependências, rotas | |
+
+Em `data/` e `domain/` cada pasta guarda **todas** as classes daquele tipo, sem subpasta por assunto. As exceções são as duas famílias de `services/`. **Não existem** `utils/`, `helpers/`, `common/` nem `shared/`.
+
+Os nomes do negócio são os do backend: `Hold`, `WaitingRoom`, `CheckIn`, `SeatStatus`. Quem lê os dois lados não traduz nada.
+
+## 2. Regras que o teste confere
+
+O `test/architecture/architecture_test.dart` lê os `import` e os nomes de todo arquivo de `lib/`. Não precisa de pacote e roda junto com os outros testes.
+
+| # | Regra |
+|---|---|
+| M1 | Todo arquivo está numa pasta da árvore do §1.1. Na raiz de `lib/`, só os três de lá |
+| M2 | O nome do arquivo e o da classe terminam como manda a tabela do §1.2 |
+| M3 | `domain/models` só importa Dart puro. `domain/use_cases` importa também as interfaces de repositório |
+| M4 | `views` importa o ViewModel da própria funcionalidade, `ui/core` e `domain/models`. Nunca `data/` |
+| M5 | `view_models` não importa widget, serviço nem implementação de repositório. Do Flutter, só o `foundation` |
+| M6 | Uma funcionalidade não importa outra. O que as duas usam vai para `ui/core/` |
+| M7 | Um repositório não importa outro. Se precisa, é um use case |
+| M8 | Implementação de repositório só é importada por `config/` |
+| M9 | `demo/` só é importado pelo `main_demo.dart` |
+| M10 | Sem `print` e sem `DateTime.now()`: a hora vem do relógio do servidor |
+
+```
+views ──► view_models ──► use_cases ──► repositories (interface)
+              │                              ▲
+              └──────────────────────────────┤
+                              implementação ─┴──► services ──► rede, banco, aparelho
+              (todos podem usar domain/models)
+```
+
+## 3. SOLID no app
+
+### S — Responsabilidade única
+
+| Classe | O único motivo para mudar |
+|---|---|
+| `TicketsScreen` | Como a carteira aparece |
+| `TicketsViewModel` | O que ela mostra em cada situação |
+| `CachedTicketRepository` | De onde vem o ingresso e quando atualizar |
+| `BookingApiService` | O formato HTTP do booking |
+| `HoldSeatsUseCase` | A ordem entre passe, reserva e pendência |
+
+### O — Aberto para extensão, fechado para modificação
+
+Cada cliente HTTP embrulha o próximo e cuida de uma coisa. Comportamento novo é classe nova, e as outras não mudam:
+
+```dart
+http.Client buildClient({
+  required http.Client network, // IOClient, or the demo's
+  required ServerClock clock,
+  required AccessTokenSource tokens,
+  int retries = 2,
+}) => AuthenticatedClient(
+  tokens: tokens,
+  inner: RetryClient(
+    ServerClockClient(clock: clock, inner: DeadlineClient(network)),
+    retries: retries,
+    when: isBusy,
+    whenError: isNetworkError,
+    retryDelay: waitWhatTheServerAsked,
+  ),
+);
+```
+
+A portaria recebe a mesma cadeia com `retries: 0`, porque uma leitura nunca se repete sozinha.
+
+### L — Substituição de Liskov
+
+A demonstração entra no lugar da rede de verdade sem ninguém perceber. Para isso não ser só promessa, as respostas dela e as gravadas da API passam pelo **mesmo** teste:
+
+```dart
+void soldoutApiContract(http.Client Function() client) {
+  test('gives the ticket everything the wallet shows', () async { ... });
+  test('answers active-hold with the hold to go back to', () async { ... });
+}
+
+void main() {
+  group('recorded from the real API', () => soldoutApiContract(RecordedHttpClient.new));
+  group('demo', () => soldoutApiContract(DemoHttpClient.new));
+}
+```
+
+### I — Segregação de interfaces
+
+Muita tela só quer saber quem entrou. Fazer entrar e sair é de menos gente, e o token só interessa à rede. Uma classe implementa as três interfaces, e cada lado vê a que usa:
+
+```dart
+abstract interface class SessionReader {
+  ValueListenable<Session?> get session;
+}
+
+abstract interface class AccessTokenSource {
+  Future<String?> freshToken();
+}
+
+abstract interface class SessionRepository implements SessionReader {
+  Future<Result<void>> signIn(SignInPage page);
+  Future<void> signOut();
+}
+
+class KeycloakSessionRepository(...) implements SessionRepository, AccessTokenSource { ... }
+```
+
+### D — Inversão de dependência
+
+| Quem usa | Depende de | Implementação |
+|---|---|---|
+| `TicketsViewModel` | `TicketRepository` | `CachedTicketRepository` |
+| `ScheduleTurnNoticeUseCase` | `NoticeRepository` | `LocalNoticeRepository`; um dia, a do push |
+| `AuthenticatedClient` | `AccessTokenSource` | `KeycloakSessionRepository` |
+
+Só o `config/` conhece a coluna da direita.
+
+## 4. Dart
+
+1. **Construtor no cabeçalho** (Dart 3.13 em diante), com os campos `final`. O construtor à moda antiga fica para quando o cabeçalho não dá conta.
+2. **Imutável por padrão.** `freezed` nos estados e nos modelos que precisam de `copyWith` e igualdade. Lista que sai de uma classe sai imutável.
+3. **`sealed` com `switch` sem `default`** para falhas e estados. Caso novo quebra a compilação em todo lugar que esqueceu dele.
+4. **Enum que vem da API tem `unknown`.** O servidor pode ganhar um valor antes de o app ser atualizado.
+5. **Dinheiro é `Money`, em centavos inteiros.** O app soma só para mostrar a escolha no mapa; o total que vale vem do servidor.
+6. **Hora em UTC no modelo**, e na hora do aparelho só na tela, como no site.
+7. **Nada de `!` nem `dynamic`.** `late` só para os `Command`.
+8. **Quem abre fecha:** assinatura, timer e controller acabam no `dispose`. Depois de um `await`, a View confere `context.mounted`.
+9. **Erro volta como `Result`.** `try` e `catch` ficam nos serviços e nos repositórios; `catch` sem tipo não entra.
+10. **Comentário** curto, em inglês, só o porquê.
+
+## 5. Telas
+
+- **A View não decide nada.** Lê o estado, desenha, chama um `Command`. Sem conta, ordenação ou pedido dentro do `build`.
+- **Peça é classe, não função que devolve widget.** Arquivo de tela com mais de 200 linhas pede para ser dividido.
+- **Cor, letra, espaço e tempo saem do tema** (`ui/core/theme/`), com os nomes do [DESIGN.md](DESIGN.md). Número solto na tela não passa na revisão.
+- **O que muda entre iPhone e Android mora em `ui/core/widgets/`**, em peças `Adaptive*`. Nenhuma tela pergunta em que sistema está.
+- **Todo toque tem nome e tamanho:** `Semantics` e o alvo mínimo do sistema.
+- **Texto em pt-BR direto na View**, como no site. O `flutter_localizations` entra só para os textos do próprio Flutter.
+- **O Material e o Cupertino vêm de `material_ui` e `cupertino_ui`.** Os de dentro do Flutter estão obsoletos, e o lint acusa.
+
+## 6. Testes
+
+| Tipo | O que prova | Onde roda |
+|---|---|---|
+| Unidade | View models, use cases, repositórios, leitura do SSE, relógio, prazos (`fake_async`) | Todo push |
+| Contrato | As respostas gravadas da API e as da demonstração viram os mesmos modelos (§3) | Todo push |
+| Tela | Cada estado que o [02-screens.md](02-screens.md) lista; letra em 200%; 360, 600 e 840 dp; alvo, contraste e nome pelas diretrizes do `flutter_test` | Todo push |
+| Imagem (`alchemist`) | Canhoto, senha da fila, assentos e respostas da portaria | Todo push |
+| Banco | A migração de cada versão para a seguinte, e o arquivo ilegível sem a chave | Todo push |
+| Arquitetura | O §2 | Todo push |
+| Jornada (`patrol`) | As quatro abaixo, com a demonstração | Emulador e simulador, no CI |
+| Medida | Fluidez do mapa e tempo de partida (RNFM06 e RNFM07) | À mão, num Android de verdade |
+
+**As jornadas:**
+
+1. **Comprar:** entra na fila, liga o aviso, chega a vez, dois assentos, Pix, aprovado, ingresso na carteira.
+2. **Sem internet:** com os ingressos guardados e a rede cortada, abre o QR; os eventos mostram a última lista.
+3. **O app morreu no meio:** reserva, o app começa do zero com o mesmo banco, a barra leva de volta ao pagamento.
+4. **Portaria:** VÁLIDO, a segunda leitura JÁ USADO, e a leitura sem resposta que vira CONFIRA.
+
+**Falso, não mock.** Cada interface de repositório tem um falso em `test/fakes/`, com comportamento de verdade e memória. `mocktail` só para classe de pacote que não dá para trocar de outro jeito.
+
+**As respostas gravadas** saem da stack local, por um script, com os dados de demonstração. Campo novo na API aparece no diff do arquivo.
+
+**Nome do teste conta o comportamento**, em inglês: `keeps the same key until an answer arrives`.
+
+**Cobertura** é piso, não meta: 80% em `data/`, `domain/` e nos view models, sem contar arquivo gerado.
+
+## 7. Ferramentas e CI
+
+| Ferramenta | Para quê |
+|---|---|
+| `fvm` | A mesma versão do Flutter no PC e no CI |
+| `very_good_analysis` | Regras do analisador, mais rígidas que as do Flutter. Aviso quebra o CI |
+| `dart format` | Formatação, a padrão do Dart |
+| `build_runner` | Gera o código do `freezed`, do `json_serializable` e do `drift`. **O gerado não vai para o Git**, como o `target/` do Maven |
+| Dependabot (`pub`) | Dependências, toda semana |
+
+O `.github/workflows/mobile.yml` tem três jobs:
+
+| Job | Máquina | O que faz | O que guarda |
+|---|---|---|---|
+| Conferir | Ubuntu | Gera, formata, analisa e roda todos os testes sem aparelho | Cobertura e diferenças de imagem |
+| Android | Ubuntu, com emulador | Compila a demonstração, roda as jornadas, fotografa as telas | APK e prints |
+| iPhone | macOS | Compila para o simulador, roda as mesmas jornadas, fotografa | Prints |
+
+Roda quando `mobile/` muda. O `ci.yml` do backend passa a ignorar `mobile/`.
+
+## 8. Pronto quer dizer
+
+- [ ] `flutter analyze` sem aviso e `flutter test` verde, com o teste de arquitetura
+- [ ] Cada estado da tela no [02-screens.md](02-screens.md) tem um teste
+- [ ] Os prints dos dois sistemas foram **olhados**, não só gerados
+- [ ] A tela funciona com o TalkBack e com a letra em 200%
+- [ ] Nada pessoal no log
+- [ ] Decisão que mudou está no documento, e a tarefa marcada no [05-todo.md](05-todo.md)
+
+Git é o do projeto: conventional commits em inglês na `develop`, um commit por passo, push a cada marco.
+
+## 9. Skills
+
+São as do time do Flutter ([flutter/agent-plugins](https://github.com/flutter/agent-plugins)), para quem usa agente no projeto. Onde uma skill e este documento discordarem, vale o documento.
+
+| Skill | Quando |
+|---|---|
+| `flutter-apply-architecture-best-practices` | Funcionalidade nova: modelo, serviço, repositório, use case se precisar, ViewModel, View |
+| `flutter-setup-declarative-routing` | Rotas (marco A0) |
+| `flutter-add-widget-test`, `flutter-add-integration-test` | Testes de tela e jornadas |
+| `flutter-build-responsive-layout`, `flutter-fix-layout-issues` | Telas largas e letra em 200% |
+| `dart-use-primary-constructors` | A sintaxe nova do Dart |
+
+O visual foi feito com a [impeccable](https://github.com/pbakaus/impeccable), que lê o `DESIGN.md`. Ela volta no marco A8, para auditar as telas prontas.
