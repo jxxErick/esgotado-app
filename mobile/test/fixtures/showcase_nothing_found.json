@@ -1,0 +1,12 @@
+{
+  "request": "GET /api/catalog/events?q=nenhum+tem+este+nome&page=0&size=12",
+  "status": 200,
+  "contentType": "application/json",
+  "body": {
+    "events": [],
+    "page": 0,
+    "size": 12,
+    "totalEvents": 0,
+    "totalPages": 0
+  }
+}

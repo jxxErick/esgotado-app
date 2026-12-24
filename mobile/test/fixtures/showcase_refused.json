@@ -1,0 +1,11 @@
+{
+  "request": "GET /api/catalog/events?page=0&size=51",
+  "status": 400,
+  "contentType": "application/problem+json",
+  "body": {
+    "detail": "Confira os dados enviados.",
+    "status": 400,
+    "title": "Dados inválidos",
+    "type": "urn:soldout:problem:bad-request"
+  }
+}

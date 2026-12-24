@@ -1,0 +1,23 @@
+{
+  "request": "GET /api/catalog/events?city=joao+pessoa&page=1&size=2",
+  "status": 200,
+  "contentType": "application/json",
+  "body": {
+    "events": [
+      {
+        "id": "00000000-0000-4000-8000-000000000003",
+        "title": "Clássico da Praia",
+        "category": "SPORTS",
+        "startsAt": "2035-04-01T19:00:00Z",
+        "venueName": "Arena da Praia",
+        "city": "João Pessoa",
+        "priceFrom": 35.50,
+        "waitingRoomEnabled": false
+      }
+    ],
+    "page": 1,
+    "size": 2,
+    "totalEvents": 3,
+    "totalPages": 2
+  }
+}

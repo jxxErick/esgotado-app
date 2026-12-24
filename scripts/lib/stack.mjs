@@ -35,8 +35,8 @@ export async function login(username) {
 }
 
 /**
- * Creates a venue with one sector, an event on it, prices it at 60 and publishes it; waits for booking to see it. The
- * event starts in 30 days, at 23:00 UTC, has no waiting room and is named after the label, unless told otherwise.
+ * Creates a venue with one sector, an event on it, prices it and publishes it; waits for booking to see it. Unless told
+ * otherwise, it is a show in Natal, in 30 days at 23:00 UTC, costs 60, has no waiting room and is named after the label.
  */
 export async function publishEvent(
   organizer,
@@ -49,25 +49,28 @@ export async function publishEvent(
     tag = Date.now().toString(36),
     venueName = `Sala Fumaça ${tag}`,
     title = `Fumaça do ${label} ${tag}`,
+    city = "Natal",
+    category = "SHOW",
+    price = 60.0,
   } = {},
 ) {
   const venue = await created(organizer, "/api/catalog/venues", {
     name: venueName,
-    city: "Natal",
+    city,
     address: "Rua Chile, 3",
     sectors: [{ name: "Plateia", rowCount, seatsPerRow }],
   });
   const draft = await created(organizer, "/api/catalog/events", {
     venueId: venue.id,
     title,
-    category: "SHOW",
+    category,
     startsAt,
     maxSeatsPerOrder: 4,
     waitingRoom,
   });
   const priced = await call("PUT", `/api/catalog/events/${draft.id}/prices`, {
     token: organizer,
-    body: { prices: [{ sectorId: venue.sectors[0].id, price: 60.0 }] },
+    body: { prices: [{ sectorId: venue.sectors[0].id, price }] },
   });
   expect(priced.status === 200, `preço do setor deu ${priced.status}`);
   const published = await call("POST", `/api/catalog/events/${draft.id}/publish`, { token: organizer });

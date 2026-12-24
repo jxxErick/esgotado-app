@@ -1,0 +1,23 @@
+{
+  "request": "GET /api/catalog/events?q=sertao&page=0&size=12",
+  "status": 200,
+  "contentType": "application/json",
+  "body": {
+    "events": [
+      {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "title": "Forró do Sertão",
+        "category": "SHOW",
+        "startsAt": "2035-03-18T01:00:00Z",
+        "venueName": "Casa do Baião",
+        "city": "João Pessoa",
+        "priceFrom": 50.00,
+        "waitingRoomEnabled": false
+      }
+    ],
+    "page": 0,
+    "size": 12,
+    "totalEvents": 1,
+    "totalPages": 1
+  }
+}

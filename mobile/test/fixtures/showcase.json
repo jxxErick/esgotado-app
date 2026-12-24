@@ -1,0 +1,43 @@
+{
+  "request": "GET /api/catalog/events?city=joao+pessoa&page=0&size=12",
+  "status": 200,
+  "contentType": "application/json",
+  "body": {
+    "events": [
+      {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "title": "Forró do Sertão",
+        "category": "SHOW",
+        "startsAt": "2035-03-18T01:00:00Z",
+        "venueName": "Casa do Baião",
+        "city": "João Pessoa",
+        "priceFrom": 50.00,
+        "waitingRoomEnabled": false
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000002",
+        "title": "A Moça do Farol",
+        "category": "THEATER",
+        "startsAt": "2035-03-22T22:30:00Z",
+        "venueName": "Teatro do Farol",
+        "city": "João Pessoa",
+        "priceFrom": 40.00,
+        "waitingRoomEnabled": false
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000003",
+        "title": "Clássico da Praia",
+        "category": "SPORTS",
+        "startsAt": "2035-04-01T19:00:00Z",
+        "venueName": "Arena da Praia",
+        "city": "João Pessoa",
+        "priceFrom": 35.50,
+        "waitingRoomEnabled": false
+      }
+    ],
+    "page": 0,
+    "size": 12,
+    "totalEvents": 3,
+    "totalPages": 1
+  }
+}

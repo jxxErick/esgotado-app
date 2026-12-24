@@ -1,0 +1,23 @@
+{
+  "request": "GET /api/catalog/events?category=THEATER&city=joao+pessoa&page=0&size=12",
+  "status": 200,
+  "contentType": "application/json",
+  "body": {
+    "events": [
+      {
+        "id": "00000000-0000-4000-8000-000000000002",
+        "title": "A Moça do Farol",
+        "category": "THEATER",
+        "startsAt": "2035-03-22T22:30:00Z",
+        "venueName": "Teatro do Farol",
+        "city": "João Pessoa",
+        "priceFrom": 40.00,
+        "waitingRoomEnabled": false
+      }
+    ],
+    "page": 0,
+    "size": 12,
+    "totalEvents": 1,
+    "totalPages": 1
+  }
+}
