@@ -108,7 +108,8 @@ jobs:
 
   iphone:
     name: iPhone (build + photos)
-    runs-on: macos-26
+    # GitHub has been running out of the ones with an Apple processor: actions/runner-images#15291
+    runs-on: macos-26-intel
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7

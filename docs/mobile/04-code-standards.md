@@ -256,9 +256,11 @@ O `.github/workflows/mobile.yml` tem três jobs:
 |---|---|---|---|
 | Conferir (`check`) | Ubuntu | Gera, formata, analisa e roda todos os testes sem aparelho | Cobertura e diferenças de imagem |
 | Android | Ubuntu, com emulador | Compila a demonstração, a mesma que vai para o celular, roda as jornadas e fotografa as telas no Android 7, o mais antigo que o app aceita, e no 16 | APK e fotos |
-| iPhone | macOS | Compila para o simulador, roda as mesmas jornadas, fotografa | Fotos |
+| iPhone | macOS, com processador Intel | Compila para o simulador, roda as mesmas jornadas, fotografa | Fotos |
 
 Roda quando `mobile/` muda. O `ci.yml` do backend ignora o app e os documentos dele.
+
+O Mac é um Intel porque faltam no GitHub os com processador Apple: o job esperava 15 minutos por um e era cancelado, sem rodar nada ([relato de outros projetos](https://github.com/actions/runner-images/issues/15291)). O Xcode e o iPhone simulado são os mesmos nos dois, e para voltar basta trocar o nome da máquina no `mobile.yml`.
 
 **Quem fotografa** é o `scripts/photograph-mobile.mjs`, que também roda no PC, com um emulador ligado. No Android ele acha cada coisa pelo nome, como o TalkBack, e toca nela. No simulador ninguém toca de fora, então o app abre de novo em cada endereço. Se uma tela não abre, sai igual a outra, o app fecha sozinho ou reclama no log, o CI fica vermelho, e o que estava na tela fica guardado em `erro.png`.
 

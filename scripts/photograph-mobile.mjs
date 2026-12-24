@@ -85,7 +85,7 @@ const iphone = {
 
   async goTo({ route }) {
     simctl("launch", "--terminate-running-process", "booted", APP, `--route=${route}`);
-    await sleep(8_000);
+    await sleep(15_000);
   },
 
   /** The home screen. */
