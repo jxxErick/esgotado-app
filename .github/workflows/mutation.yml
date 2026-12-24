@@ -37,7 +37,12 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-          cache: maven
+      # As in ci.yml, one cache per service: a shared one would keep only what the first job to finish downloaded
+      - uses: actions/cache@v6
+        with:
+          path: ~/.m2/repository
+          key: maven-pit-${{ matrix.service }}-${{ hashFiles('**/pom.xml') }}
+          restore-keys: maven-pit-${{ matrix.service }}-
       # Only the unit tests the service names run: no Docker, a minute or two
       - run: mvn -B -pl services/${{ matrix.service }} -am test-compile org.pitest:pitest-maven:mutationCoverage -Djacoco.skip=true
       - name: Score in the summary
