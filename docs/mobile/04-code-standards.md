@@ -210,7 +210,7 @@ Só o `config/` conhece a coluna da direita.
 |---|---|---|
 | Unidade | View models, use cases, repositórios, leitura do SSE, relógio, prazos (`fake_async`) | Todo push |
 | Contrato | As respostas gravadas da API e as da demonstração viram os mesmos modelos (§3) | Todo push |
-| Tela | Cada estado que o [02-screens.md](02-screens.md) lista; letra em 200%; 360, 600 e 840 dp; alvo, contraste e nome pelas diretrizes do `flutter_test` | Todo push |
+| Tela | Cada estado que o [02-screens.md](02-screens.md) lista passa pelo `testForEveryone`: os dois sistemas, 360, 600 e 840 dp, letra em 200%, alvo, nome e contraste | Todo push |
 | Imagem (`alchemist`) | Canhoto, senha da fila, assentos e respostas da portaria | Todo push |
 | Banco | A migração de cada versão para a seguinte, e o arquivo ilegível sem a chave | Todo push |
 | Arquitetura | O §2 | Todo push |
@@ -227,6 +227,10 @@ Só o `config/` conhece a coluna da direita.
 **Falso, não mock.** Cada interface de repositório tem um falso em `test/fakes/`, com comportamento de verdade e memória. `mocktail` só para classe de pacote que não dá para trocar de outro jeito.
 
 **As respostas gravadas** saem da stack local, por um script, com os dados de demonstração. Campo novo na API aparece no diff do arquivo.
+
+**O contraste é medido por um teste nosso** (`ReadableText`). O do `flutter_test` procura na tela o texto do leitor de tela, então pula os títulos em maiúsculas, e mede a borda cinza das letras finas.
+
+**Os testes de imagem comparam blocos, não letras.** A letra sai diferente em cada computador, então as imagens do Git (`goldens/ci/`) trocam o texto por blocos. Rodando no PC, saem também as legíveis (`goldens/windows/`), que o Git ignora: são para olhar.
 
 **Nome do teste conta o comportamento**, em inglês: `keeps the same key until an answer arrives`.
 
