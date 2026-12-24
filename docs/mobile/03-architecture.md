@@ -1,6 +1,6 @@
 # Esgotado no celular — Arquitetura
 
-> **Versão:** 0.1 · **Data:** 24/12/2026 · **Status:** proposta
+> **Versão:** 0.1 · **Data:** 24/12/2026 · **Status:** aprovada
 > **Base:** [01-requirements.md](01-requirements.md), [02-screens.md](02-screens.md) e o [design do sistema](../02-design.md) · **Próximo:** [04-code-standards.md](04-code-standards.md)
 > **Decisões:** [ADR 0006](../adr/0006-flutter-app-in-this-repository.md) (Flutter, neste repositório) · [ADR 0007](../adr/0007-official-flutter-layers.md) (camadas) · [ADR 0008](../adr/0008-offline-tickets.md) (ingresso sem internet) · [ADR 0009](../adr/0009-local-turn-notice.md) (aviso da vez)
 

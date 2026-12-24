@@ -1,6 +1,6 @@
 # ADR 0009 — O aviso da vez é agendado no próprio aparelho
 
-**Status:** proposta, junto com as specs do app · **Data:** 24/12/2026
+**Status:** aceita · **Data:** 24/12/2026
 
 ## Contexto
 

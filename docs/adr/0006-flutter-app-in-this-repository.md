@@ -1,6 +1,6 @@
 # ADR 0006 — App de celular em Flutter, neste repositório
 
-**Status:** proposta, junto com as specs do app · **Data:** 24/12/2026
+**Status:** aceita · **Data:** 24/12/2026
 
 ## Contexto
 

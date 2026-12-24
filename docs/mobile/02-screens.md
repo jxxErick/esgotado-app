@@ -1,6 +1,6 @@
 # Esgotado no celular — Telas
 
-> **Versão:** 0.1 · **Data:** 24/12/2026 · **Status:** proposta
+> **Versão:** 0.1 · **Data:** 24/12/2026 · **Status:** aprovada
 > **Base:** [01-requirements.md](01-requirements.md) e [DESIGN.md](DESIGN.md) · **Próximo:** [03-architecture.md](03-architecture.md)
 >
 > As imagens são desenhos em HTML ([mockups/](mockups/)), não o app. Elas mostram a compra de dois ingressos do começo ao fim, com os mesmos horários e valores em todas as telas.

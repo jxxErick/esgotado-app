@@ -1,6 +1,6 @@
 # ADR 0008 — O ingresso fica no aparelho, num banco cifrado
 
-**Status:** proposta, junto com as specs do app · **Data:** 24/12/2026
+**Status:** aceita · **Data:** 24/12/2026
 
 ## Contexto
 

@@ -191,7 +191,7 @@ components:
 
 # Design System: Esgotado no celular
 
-> **Versão:** 0.1 · **Data:** 24/12/2026 · **Status:** proposta
+> **Versão:** 0.1 · **Data:** 24/12/2026 · **Status:** aprovada
 > **Base:** [00-idea.md](00-idea.md), [01-requirements.md](01-requirements.md) e o site ([styles.scss](../../frontend/src/styles.scss)) · **Próximo:** [02-screens.md](02-screens.md)
 >
 > A tabela acima são os valores que valem; o texto diz onde e por que usar. Os títulos estão em inglês porque o formato [DESIGN.md](https://github.com/google-labs-code/design.md) pede. 1 px aqui é 1 pt no iPhone e 1 dp no Android.

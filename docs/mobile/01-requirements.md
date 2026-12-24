@@ -1,6 +1,6 @@
 # Esgotado no celular — Requisitos
 
-> **Versão:** 0.1 · **Data:** 24/12/2026 · **Status:** proposta
+> **Versão:** 0.1 · **Data:** 24/12/2026 · **Status:** aprovada
 > **Base:** [00-idea.md](00-idea.md) · **Próximo:** [DESIGN.md](DESIGN.md) e [02-screens.md](02-screens.md)
 >
 > Prioridade: **M** = must (a v1 não sai sem), **S** = should, **C** = could (backlog).

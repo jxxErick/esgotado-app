@@ -1,6 +1,6 @@
 # Esgotado no celular — A ideia
 
-> **Versão:** 0.1 · **Data:** 24/12/2026 · **Status:** proposta, esperando a aprovação do Erick
+> **Versão:** 0.1 · **Data:** 24/12/2026 · **Status:** aprovada pelo Erick em 24/12/2026
 > **Próximos documentos:** [01-requirements.md](01-requirements.md) → [DESIGN.md](DESIGN.md) e [02-screens.md](02-screens.md) → [03-architecture.md](03-architecture.md) → [04-code-standards.md](04-code-standards.md) → [05-todo.md](05-todo.md)
 > **Decisões:** [adr/](../adr/) (0006 em diante) · **O sistema por trás do app:** [docs/00-idea.md](../00-idea.md)
 

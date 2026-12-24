@@ -1,6 +1,6 @@
 # Esgotado no celular — Padrões de código
 
-> **Versão:** 0.1 · **Data:** 24/12/2026 · **Status:** proposta
+> **Versão:** 0.1 · **Data:** 24/12/2026 · **Status:** aprovada
 > **Base:** [03-architecture.md](03-architecture.md) e o [ADR 0007](../adr/0007-official-flutter-layers.md) · **Próximo:** [05-todo.md](05-todo.md)
 >
 > O que os [padrões do projeto](../04-code-standards.md) dizem sobre clean code (§4) e Git (§9) vale aqui também. Este documento traz só o que é do app.
