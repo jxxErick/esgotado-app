@@ -71,7 +71,7 @@ A árvore completa, com o nome de cada tipo de classe, está nos [padrões, §1]
 | `data/repositories` | A fonte da verdade: busca, guarda, converte | Serviços, `data/models`, `domain/models` | `ui`, outro repositório |
 | `data/services` | Um serviço por porta de saída, sem estado | Pacotes, `data/models` | Repositório |
 
-**Os repositórios**, um por assunto do servidor: `EventRepository`, `SeatRepository`, `HoldRepository`, `WaitingRoomRepository`, `OrderRepository`, `TicketRepository`, `CheckInRepository`. E os do aparelho: `SessionRepository` (login), `PendingRepository` (§10), `SettingsRepository`.
+**Os repositórios**, um por assunto do servidor: `EventRepository`, `SeatRepository`, `HoldRepository`, `WaitingRoomRepository`, `OrderRepository`, `TicketRepository`, `CheckInRepository`. E os do aparelho: `SessionRepository` (login), `PendingRepository` (§10), `NoticeRepository` (avisos agendados, §9), `SettingsRepository`.
 
 **Os use cases** são cinco, porque só cinco regras juntam repositórios:
 
@@ -80,7 +80,7 @@ A árvore completa, com o nome de cada tipo de classe, está nos [padrões, §1]
 | `HoldSeatsUseCase` | Passe da fila, reserva e pendência |
 | `PlaceOrderUseCase` | Pedido e pendência |
 | `WatchPendingUseCase` | Reserva, pedido e fila, na ordem da barra |
-| `ScheduleTurnNoticeUseCase` | Fila, ajustes e o aviso do sistema |
+| `ScheduleTurnNoticeUseCase` | Fila, ajustes e avisos |
 | `SignOutUseCase` | Login, ingressos, pendências e avisos: apaga tudo |
 
 ## 4. O estado da tela
@@ -114,7 +114,7 @@ class CheckoutViewModel extends ChangeNotifier {
 }
 ```
 
-O ViewModel nasce na rota, dentro de um `ChangeNotifierProvider`, e morre com ela. A View escuta com `ListenableBuilder`, e escuta só o pedaço que muda onde o quadro conta: o relógio e o mapa têm o próprio `Listenable`.
+O ViewModel nasce na rota, dentro de um `ChangeNotifierProvider`, e morre com ela. A View escuta com `ListenableBuilder`, e escuta só o pedaço que muda onde o quadro conta: o relógio e o mapa têm o próprio `Listenable`. O que aparece uma vez só, como "C7 acabou de ser reservado", é um campo do estado que a View mostra e devolve com `noticeShown()`.
 
 **Erro é valor, não exceção.** O repositório devolve `Result<T>`: `Ok` ou `Failed`. Os tipos de falha são quatro, e cada um pede uma coisa diferente da tela:
 
@@ -196,3 +196,76 @@ O Keycloak e as contas são os do site. O app nunca vê a senha.
 | Banco novo com credencial velha no cofre: apaga a credencial | O Keychain do iPhone sobrevive à desinstalação |
 
 Os papéis vêm do token (`realm_access.roles`) e só decidem o que aparece.
+
+## 8. O mapa ao vivo
+
+O mapa são duas respostas: a foto (`GET …/seats`) e o stream do que muda (`GET …/seats/stream`, SSE). `SeatRepository.watch(eventId)` entrega as duas como uma coisa só, na mesma ordem que o site já usa:
+
+1. Abre o stream e guarda o que chegar.
+2. Busca a foto e aplica o que chegou por cima. Nenhuma mudança cai no vão entre as duas.
+3. Caiu, ou ficou 40 s calado: a tela diz "Reconectando…" e o app tenta em 1, 2, 4, 8 segundos, até 30, com um sorteio em cima. Quando volta, busca a foto de novo, porque o que mudou no meio não chega depois.
+4. App em segundo plano: fecha o stream. De volta: recomeça do passo 1.
+
+O servidor encerra toda conexão aos 30 minutos. Para o app é só mais uma reconexão.
+
+**O SSE é lido sem pacote.** O `SeatStreamService` lê a resposta linha a linha e junta os campos `event` e `data` até a linha vazia. São poucas linhas, com teste para o que costuma quebrar: pedaço cortado no meio de um acento, comentário de sinal de vida e duas mensagens no mesmo pacote.
+
+**A foto é grande.** Um evento de 5.000 lugares tem uns 440 KB de JSON (136 KB comprimidos na rede). Ela vira objeto fora da thread da tela (`Isolate.run`), para não travar a rolagem.
+
+**O desenho é uma tela só, não 5.000 widgets:**
+
+| Decisão | Por quê |
+|---|---|
+| Um `CustomPainter` por setor, dentro de um `InteractiveViewer` | Arrastar, aproximar, inércia e limites já vêm prontos do Flutter |
+| O setor é uma grade: o assento debaixo do dedo sai de uma divisão | Não precisa procurar entre milhares a cada toque |
+| Só as fileiras e colunas que aparecem são desenhadas | Com o mapa no tamanho do dedo são uns 60 assentos |
+| Números prontos num cache, e só quando cabem | Texto é o que mais custa desenhar |
+| Letras das fileiras e miniatura em camadas próprias | Uma mudança de assento não redesenha o resto |
+
+A primeira versão desenha um quadrado por assento. Se a medida do RNFM06 não passar, entra o `drawRawAtlas`, que desenha todos numa chamada só a partir de uma imagem com os cinco estados. Medir vem antes de complicar.
+
+**A escolha convive com o que muda.** O ViewModel guarda os assentos escolhidos; a cada mudança, o que deixou de estar livre sai da escolha e vira aviso.
+
+## 9. A fila e o aviso da vez
+
+A decisão está no [ADR 0009](../adr/0009-local-turn-notice.md): o aviso é agendado no aparelho, porque a hora da vez é uma conta.
+
+```
+POST join ──► GET /waiting-room/{id} ──► WAITING: posição, espera, quando perguntar de novo
+                    ▲                        │
+                    └── com o app aberto ────┤
+                                             └──► NoticeRepository: agora + espera + 3 s
+      (app fechado, nenhuma pergunta) ············ o sistema mostra o aviso
+toque no aviso ──► pergunta ao servidor ──► ADMITTED: abre o mapa
+                                            WAITING:  volta para a fila e agenda a hora nova
+                                            404:      o passe venceu; oferece entrar de novo
+```
+
+- **Com o app aberto**, pergunta quando o servidor mandou (`retryAfterSeconds`, no máximo 30 s), nem antes nem depois. Esse número já existe para 5.000 telas não perguntarem juntas.
+- **Em segundo plano não pergunta nada.** Ao voltar, pergunta na hora.
+- **Um aviso por evento.** O novo substitui o antigo; entrar na vez com o app aberto cancela.
+- **Reiniciar o celular não perde o aviso:** o pacote agenda de novo na partida do Android; no iPhone quem guarda é o sistema.
+- **O passe fica só na memória.** Se o app for fechado, a mesma pergunta traz o mesmo passe de volta enquanto ele valer. No banco fica só a hora em que vence.
+
+| Permissão | Quando | Sem ela |
+|---|---|---|
+| Notificações (iPhone; Android 13 em diante) | No toque em "Avise quando for a minha vez" | Não há aviso. A tela diz a que horas voltar |
+| Alarmes e lembretes (vem desligada no Android 14 em diante) | Logo depois, com a explicação | O aviso é agendado sem hora exata e pode atrasar 1 hora ou mais. A tela diz isso |
+
+O app confere as duas toda vez que a tela da fila abre, porque a pessoa pode desligar nos ajustes.
+
+## 10. A compra e o que ficou pendente
+
+A regra que atravessa tudo: **sem resposta não é erro.** Se a rede cair depois do toque, o servidor pode ter feito a parte dele.
+
+| Passo | O que protege |
+|---|---|
+| Reservar | A `Idempotency-Key` nasce no toque e vale até chegar uma resposta. Repetir com ela devolve a mesma reserva |
+| O app foi fechado no meio da reserva | O servidor responde `active-hold` com o `holdId` na próxima tentativa, e a tela oferece continuar |
+| Fechar pedido | Uma reserva vira um pedido só. Sem resposta, inteira, meia e cupom ficam travados na tela até o servidor responder, porque ele pode já ter fechado com aquelas escolhas |
+| Ver se pagou | Pergunta a cada 2 s com a tela aberta, e na hora em que o app volta para a frente. Para quando o estado é final |
+| O Pix ainda não existe | A cobrança é criada por mensagem, logo depois do pedido. O 404 nesse meio é "Gerando o Pix…" |
+
+**A barra de pendência** lê uma tabela do banco local, não a memória. Cada linha tem o tipo (Pix, reserva, passe, fila), o evento, o texto e a hora em que vence, no relógio do servidor. Ela é escrita no mesmo passo que cria a pendência e apagada quando acaba.
+
+Ao abrir o app, `WatchPendingUseCase` mostra o que está no banco e confere cada item com o servidor. O que já acabou sai, dizendo por quê. Sem internet fica o que estava, com o prazo correndo.
