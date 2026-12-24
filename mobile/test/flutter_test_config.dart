@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:alchemist/alchemist.dart';
 import 'package:flutter/services.dart';
@@ -23,9 +22,10 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
         padding: const .all(AppSpacing.lg),
       ),
       // Pictures with real letters come out different on each computer. They
-      // are for looking at, and git ignores them; CI compares the others.
+      // are only for looking at: `--update-goldens` draws them, git ignores
+      // them, and no test compares them.
       platformGoldensConfig: PlatformGoldensConfig(
-        enabled: !Platform.environment.containsKey('CI'),
+        enabled: autoUpdateGoldenFiles,
       ),
     ),
     run: () async => await testMain(),
