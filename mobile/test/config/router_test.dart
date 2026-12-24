@@ -6,17 +6,24 @@ import 'package:soldout/app.dart';
 import 'package:soldout/config/app_config.dart';
 import 'package:soldout/config/router.dart';
 import 'package:soldout/ui/features/account/views/account_screen.dart';
+import 'package:soldout/ui/features/account/views/demo_note.dart';
 import 'package:soldout/ui/features/events/views/events_screen.dart';
 import 'package:soldout/ui/features/tickets/views/tickets_screen.dart';
 
 void main() {
   const systems = TargetPlatformVariant({.android, .iOS});
 
-  Future<GoRouter> open(WidgetTester tester, [String? address]) async {
-    final router = buildRouter(AppConfig.demo());
+  /// What the phone does when somebody touches the icon, or a link.
+  Future<GoRouter> open(
+    WidgetTester tester, {
+    String address = '/',
+    AppConfig? config,
+  }) async {
+    tester.platformDispatcher.defaultRouteNameTestValue = address;
+    addTearDown(tester.platformDispatcher.clearDefaultRouteNameTestValue);
+    final router = buildRouter(config ?? AppConfig.demo());
     addTearDown(router.dispose);
     await tester.pumpWidget(SoldoutApp(router: router));
-    if (address != null) router.go(address);
     await tester.pumpAndSettle();
     return router;
   }
@@ -44,7 +51,7 @@ void main() {
   }, variant: systems);
 
   testWidgets('a tab keeps the screen it was on', (tester) async {
-    await open(tester, '/conta');
+    await open(tester, address: '/conta');
     await touch(tester, 'Licenças');
     expect(find.byType(LicensePage), findsOneWidget);
 
@@ -58,7 +65,7 @@ void main() {
   testWidgets('touching the open tab goes back to its first screen', (
     tester,
   ) async {
-    await open(tester, '/conta/licencas');
+    await open(tester, address: '/conta/licencas');
 
     await touch(tester, 'Conta');
 
@@ -67,7 +74,7 @@ void main() {
   }, variant: systems);
 
   testWidgets('a wallet with no ticket leads to the events', (tester) async {
-    await open(tester, '/ingressos');
+    await open(tester, address: '/ingressos');
 
     await touch(tester, 'Ver eventos');
 
@@ -75,16 +82,37 @@ void main() {
   }, variant: systems);
 
   testWidgets('an address that leads nowhere opens the events', (tester) async {
-    await open(tester, '/pedidos-antigos?de=2019');
+    await open(tester, address: '/pedidos-antigos?de=2019');
 
     expect(find.byType(EventsScreen), findsOneWidget);
   });
+
+  testWidgets('so does one that arrives with the app open', (tester) async {
+    final router = await open(tester, address: '/conta');
+
+    router.go('/pedidos-antigos?de=2019');
+    await tester.pumpAndSettle();
+
+    expect(find.byType(EventsScreen), findsOneWidget);
+  });
+
+  for (final (app, config, note) in [
+    ('the demo says that it is one', AppConfig.demo(), findsOneWidget),
+    ('the real app does not', AppConfig.fromEnvironment(), findsNothing),
+  ]) {
+    testWidgets(app, (tester) async {
+      await open(tester, address: '/conta', config: config);
+
+      expect(find.byType(AccountScreen), findsOneWidget);
+      expect(find.byType(DemoNote), note);
+    });
+  }
 
   testWidgets('turning the phone keeps the screen', (tester) async {
     addTearDown(tester.view.reset);
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = const Size(360, 800);
-    await open(tester, '/conta/licencas');
+    await open(tester, address: '/conta/licencas');
 
     tester.view.physicalSize = const Size(800, 360);
     await tester.pumpAndSettle();
@@ -115,7 +143,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    await open(tester, '/conta/licencas');
+    await open(tester, address: '/conta/licencas');
 
     await back();
     expect(find.byType(AccountScreen), findsOneWidget);
