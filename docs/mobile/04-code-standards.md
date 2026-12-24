@@ -55,7 +55,7 @@ mobile/
 | `data/services/` | Uma classe por porta de saída (API, stream, cofre, avisos, login). Sem estado, sem regra | `*Service` |
 | `data/services/http/` | Os clientes HTTP do [§6 da arquitetura](03-architecture.md#6-rede), e a interface que eles pedem | `*Client`; `AccessTokenSource` |
 | `data/services/database/` | O banco do `drift` e as tabelas | `AppDatabase`; tabela no plural |
-| `data/repositories/` | A interface e a implementação, em arquivos separados. A implementação diz como faz | `TicketRepository`; `CachedTicketRepository` |
+| `data/repositories/` | A interface e a implementação, em arquivos separados. A implementação diz como faz | `TicketRepository`; `CachedTicketRepository`; e o `SessionReader` (§3) |
 | `data/models/` | O JSON como ele vem | `*ApiModel` |
 | `domain/models/` | Imutáveis, com nome do negócio. Aqui moram também o `Result`, as falhas e o `ServerClock`, o único que muda por dentro | Substantivo (`Hold`, `Seat`) |
 | `domain/use_cases/` | Uma regra, um método `call` | `*UseCase` |
@@ -76,14 +76,15 @@ O `test/architecture/architecture_test.dart` lê os `import` e os nomes de todo 
 |---|---|
 | M1 | Todo arquivo está numa pasta da árvore do §1.1. Na raiz de `lib/`, só os três de lá |
 | M2 | O nome do arquivo e o da classe terminam como manda a tabela do §1.2 |
-| M3 | `domain/models` só importa Dart puro. `domain/use_cases` importa também as interfaces de repositório |
+| M3 | `domain/models` só importa Dart puro (e `clock`, `collection`, `freezed_annotation` e `meta`, que também são). `domain/use_cases` importa também as interfaces de repositório |
 | M4 | `views` importa o ViewModel da própria funcionalidade, `ui/core` e `domain/models`. Nunca `data/` |
 | M5 | `view_models` não importa widget, serviço nem implementação de repositório. Do Flutter, só o `foundation` |
 | M6 | Uma funcionalidade não importa outra. O que as duas usam vai para `ui/core/` |
-| M7 | Um repositório não importa outro. Se precisa, é um use case |
+| M7 | Um repositório só importa outro para implementar a interface dele. Se precisa juntar dois, é um use case |
 | M8 | Implementação de repositório só é importada por `config/` |
 | M9 | `demo/` só é importado pelo `main_demo.dart` |
-| M10 | Sem `print`. A hora do aparelho só é lida dentro do `ServerClock`; o resto do app pergunta a ele |
+| M10 | Sem `print`. A hora do aparelho só é lida dentro do `ServerClock`; o resto do app pergunta a ele. A demonstração tem relógio próprio, porque ali ela é o servidor |
+| M11 | Ninguém importa o que está acima: `data/` não vê `ui/` nem `config/`, serviço não vê repositório, e `ui/core/` não vê funcionalidade nem `data/` |
 
 ```
 views ──► view_models ──► use_cases ──► repositories (interface)

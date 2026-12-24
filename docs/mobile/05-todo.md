@@ -14,7 +14,7 @@ A ordem segue a compra. O mapa vem cedo (A3) porque é a parte com mais chance d
 *Pronto quando:* o app abre no Android com as três abas vazias e a cara do Esgotado, o teste de arquitetura quebra com um arquivo no lugar errado, e o CI compila e fotografa os dois sistemas.
 
 - [ ] **TA0.1** Flutter 3.50.4 no PC, fixado com o `fvm`; projeto em `mobile/` com os dois apps (`br.dev.erick.soldout` e o `.demo`), ícone e abertura
-- [ ] **TA0.2** Pastas do [04 §1](04-code-standards.md#1-pastas) e o `architecture_test.dart` com as regras M1 a M10, testado com exemplos certos e errados **(RNFM02)**
+- [ ] **TA0.2** Pastas do [04 §1](04-code-standards.md#1-pastas) e o `architecture_test.dart` com as regras M1 a M11, testado com exemplos certos e errados **(RNFM02)**
 - [ ] **TA0.3** Tema com as cores, letras, espaços e tempos do [DESIGN.md](DESIGN.md); botão, campo, etiqueta e canhoto, com testes de imagem **(RNFM09)**
 - [ ] **TA0.4** `Result`, falhas, `Command`, `AppConfig` que recusa `http://` fora do `localhost` **(RNFM04 parte)**
 - [ ] **TA0.5** Cadeia de clientes HTTP: prazo, relógio do servidor, repetição, token, Problem Details
