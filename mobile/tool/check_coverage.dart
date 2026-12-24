@@ -25,12 +25,13 @@ void main() {
         .where((path) => !opened.contains(path))
         .forEach((path) => _fail('no test opens $path'));
 
-    final counts = files.map((path) => report[path]).nonNulls;
-    final lines = counts.fold(0, (sum, count) => sum + count.lines);
-    final tested = counts.fold(0, (sum, count) => sum + count.tested);
-    final share = lines == 0 ? 0.0 : tested / lines;
+    final lines = [
+      for (final path in files) ..._whatRan(path, report[path] ?? const {}),
+    ];
+    final tested = lines.where((ran) => ran).length;
+    final share = lines.isEmpty ? 0.0 : tested / lines.length;
     final percent = (share * 100).toStringAsFixed(1);
-    stdout.writeln('$name: $percent% ($tested of $lines lines)');
+    stdout.writeln('$name: $percent% ($tested of ${lines.length} lines)');
     if (share < floor) _fail('$name is below ${(floor * 100).round()}%');
   }
 }
@@ -40,23 +41,30 @@ void _fail(String reason) {
   exitCode = 1;
 }
 
-/// The lines of each file that can run, and the ones that ran. A file with
-/// nothing to run is not in the report.
-Map<String, ({int lines, int tested})> _read(File lcov) {
-  final report = <String, ({int lines, int tested})>{};
+/// How many times each line of each file ran. A file with nothing to run is not
+/// in the report.
+Map<String, Map<int, int>> _read(File lcov) {
+  final report = <String, Map<int, int>>{};
   var path = '';
-  var lines = 0;
   for (final line in lcov.readAsLinesSync()) {
-    switch (line.split(':')) {
+    switch (line.split(RegExp('[:,]'))) {
       case ['SF', final file]:
         path = file.replaceAll(r'\', '/');
-      case ['LF', final count]:
-        lines = int.parse(count);
-      case ['LH', final count]:
-        report[path] = (lines: lines, tested: int.parse(count));
+      case ['DA', final number, final times]:
+        (report[path] ??= {})[int.parse(number)] = int.parse(times);
     }
   }
   return report;
+}
+
+/// Whether each line that can run did. The constructor of a constant is left
+/// out: the compiler is the one that calls it, and the report has it as run or
+/// not depending on which test was compiled first.
+Iterable<bool> _whatRan(String path, Map<int, int> times) {
+  final source = File(path).readAsLinesSync();
+  return times.entries
+      .where((line) => !_makesConstants.hasMatch(source[line.key - 1]))
+      .map((line) => line.value > 0);
 }
 
 /// What the tests open, by themselves or through what they open. The report is
@@ -92,4 +100,5 @@ final _directive = RegExp(
   r"^(?:import|export|part)\s+'([^']+)'",
   multiLine: true,
 );
+final _makesConstants = RegExp(r'^enum\b|\bclass const\b|^\s*const\b');
 final _generated = RegExp(r'\.(?:g|freezed)\.dart$');
