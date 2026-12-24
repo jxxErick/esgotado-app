@@ -237,7 +237,7 @@ Só o `config/` conhece a coluna da direita.
 
 **Nome do teste conta o comportamento**, em inglês: `keeps the same key until an answer arrives`.
 
-**Cobertura** é piso, não meta: 80% em `data/`, `domain/` e nos view models, sem contar arquivo gerado.
+**Cobertura** é piso, não meta: 80% em `data/`, `domain/` e nos view models, sem contar arquivo gerado. Quem cobra é o `tool/check_coverage.dart`, no CI.
 
 ## 7. Ferramentas e CI
 
@@ -253,11 +253,13 @@ O `.github/workflows/mobile.yml` tem três jobs:
 
 | Job | Máquina | O que faz | O que guarda |
 |---|---|---|---|
-| Conferir | Ubuntu | Gera, formata, analisa e roda todos os testes sem aparelho | Cobertura e diferenças de imagem |
-| Android | Ubuntu, com emulador | Compila a demonstração, roda as jornadas, fotografa as telas | APK e prints |
-| iPhone | macOS | Compila para o simulador, roda as mesmas jornadas, fotografa | Prints |
+| Conferir (`check`) | Ubuntu | Gera, formata, analisa e roda todos os testes sem aparelho | Cobertura e diferenças de imagem |
+| Android | Ubuntu, com emulador | Compila a demonstração, a mesma que vai para o celular, roda as jornadas e fotografa as telas no Android 7, o mais antigo que o app aceita, e no 16 | APK e fotos |
+| iPhone | macOS | Compila para o simulador, roda as mesmas jornadas, fotografa | Fotos |
 
-Roda quando `mobile/` muda. O `ci.yml` do backend passa a ignorar `mobile/`.
+Roda quando `mobile/` muda. O `ci.yml` do backend ignora o app e os documentos dele.
+
+**Quem fotografa** é o `scripts/photograph-mobile.mjs`, que também roda no PC, com um emulador ligado. No Android ele acha cada coisa pelo nome, como o TalkBack, e toca nela. No simulador ninguém toca de fora, então o app abre de novo em cada endereço. Se uma tela não abre, sai igual a outra, o app fecha sozinho ou reclama no log, o CI fica vermelho.
 
 ## 8. Pronto quer dizer
 

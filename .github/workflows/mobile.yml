@@ -1,0 +1,133 @@
+name: Mobile
+
+on:
+  push:
+    branches: [develop, master]
+    paths: [mobile/**, scripts/photograph-mobile.mjs, .github/workflows/mobile.yml]
+  pull_request:
+    paths: [mobile/**, scripts/photograph-mobile.mjs, .github/workflows/mobile.yml]
+  workflow_dispatch:
+
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    working-directory: mobile
+
+jobs:
+  check:
+    name: Check (analyze + test)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version-file: mobile/.fvmrc
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - run: dart run build_runner build
+      - run: dart format --output none --set-exit-if-changed .
+      - run: flutter analyze
+      # the architecture rules, the contract with the API and the pictures of the pieces are tests like the others
+      - run: flutter test --coverage
+      - run: dart run tool/check_coverage.dart
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: mobile-reports
+          path: |
+            mobile/coverage/lcov.info
+            mobile/test/**/failures
+          if-no-files-found: ignore
+          retention-days: 7
+
+  android:
+    name: Android (build + photos)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ hashFiles('mobile/.fvmrc', 'mobile/pubspec.lock', 'mobile/android/**/*.kts', 'mobile/android/gradle/wrapper/*') }}
+          restore-keys: gradle-
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version-file: mobile/.fvmrc
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - run: dart run build_runner build
+      # the one that goes to a phone, plus the kind of processor that the emulator has
+      - run: >-
+          flutter build apk --release --flavor demo -t lib/main_demo.dart
+          --target-platform android-arm64,android-x64
+      - name: Let the emulator use the processor
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Photograph on Android 7, the oldest that the app takes, on a small phone
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 24
+          arch: x86_64
+          profile: Galaxy Nexus
+          script: node scripts/photograph-mobile.mjs android mobile/build/app/outputs/flutter-apk/app-demo-release.apk photos/android-7
+      - name: Photograph on Android 16
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          arch: x86_64
+          profile: pixel_7
+          script: node scripts/photograph-mobile.mjs android mobile/build/app/outputs/flutter-apk/app-demo-release.apk photos/android-16
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: photos-android
+          path: photos
+          if-no-files-found: ignore
+          retention-days: 14
+      - uses: actions/upload-artifact@v7
+        with:
+          name: esgotado-demo-apk
+          path: mobile/build/app/outputs/flutter-apk/app-demo-release.apk
+          retention-days: 14
+
+  iphone:
+    name: iPhone (build + photos)
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version-file: mobile/.fvmrc
+          cache: true
+      - run: flutter pub get --enforce-lockfile
+      - run: dart run build_runner build
+      - run: flutter build ios --simulator --debug --flavor demo -t lib/main_demo.dart
+      - name: Turn an iPhone on
+        run: xcrun simctl bootstatus "$(xcrun simctl create iphone 'iPhone 17')" -b
+      - name: Photograph
+        working-directory: .
+        run: node scripts/photograph-mobile.mjs iphone mobile/build/ios/iphonesimulator/Runner.app photos/iphone
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: photos-iphone
+          path: photos
+          if-no-files-found: ignore
+          retention-days: 14
