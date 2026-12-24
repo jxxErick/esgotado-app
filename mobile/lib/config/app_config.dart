@@ -1,0 +1,38 @@
+/// How this copy of the app was built.
+class AppConfig({required String site, final bool isDemo = false}) {
+  /// The real app, on the server of `--dart-define=SITE_URL=…`.
+  factory fromEnvironment() => AppConfig(
+    site: const String.fromEnvironment(
+      'SITE_URL',
+      defaultValue: 'http://localhost:8040',
+    ),
+  );
+
+  /// The demo calls no server; `.invalid` is an address that never exists.
+  factory demo() => AppConfig(site: 'https://esgotado.invalid', isDemo: true);
+
+  /// The API and the login live under this address.
+  final Uri siteUrl = _checked(site);
+}
+
+/// Dart's own connections skip the block that Android and iOS put on plain
+/// http, so the app does the checking: anything but https stays on the cable.
+Uri _checked(String site) {
+  final url = Uri.tryParse(site);
+  final isSafe = switch (url) {
+    Uri(scheme: 'https', :final host) => host.isNotEmpty,
+    Uri(scheme: 'http', host: 'localhost') => true,
+    _ => false,
+  };
+  if (url == null || !isSafe) {
+    throw ArgumentError.value(
+      site,
+      'SITE_URL',
+      'must be https, or http on localhost',
+    );
+  }
+  if (url.origin != site) {
+    throw ArgumentError.value(site, 'SITE_URL', 'must be only ${url.origin}');
+  }
+  return url;
+}
