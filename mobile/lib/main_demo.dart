@@ -1,5 +1,5 @@
-import 'package:material_ui/material_ui.dart';
-import 'package:soldout/app.dart';
+import 'package:soldout/config/app_config.dart';
+import 'package:soldout/config/start_app.dart';
 
 /// The app with a make-believe server inside, for whoever has none to call.
-void main() => runApp(const SoldoutApp());
+Future<void> main() => startApp(AppConfig.demo());

@@ -18,14 +18,14 @@ A ordem segue a compra. O mapa vem cedo (A3) porque é a parte com mais chance d
 - [x] **TA0.3** Tema com as cores, letras, espaços e tempos do [DESIGN.md](DESIGN.md); botão, campo, etiqueta e canhoto, com testes de imagem **(RNFM09)**
 - [x] **TA0.4** `Result`, falhas, `Command`, `AppConfig` que recusa `http://` fora do `localhost` **(RNFM04 parte)**
 - [x] **TA0.5** Cadeia de clientes HTTP: prazo, relógio do servidor, repetição, token, Problem Details
-- [ ] **TA0.6** Rotas com as abas, cada uma com a própria pilha
+- [x] **TA0.6** Rotas com as abas, cada uma com a própria pilha
 - [ ] **TA0.7** `DemoHttpClient` com a primeira rota, o script que grava as respostas da API e o teste de contrato **(RFM27 parte)**
 - [ ] **TA0.8** `mobile.yml` com os três jobs, `ci.yml` ignorando `mobile/`, Dependabot com `pub` **(RNFM10)**
 
 ## Marco A1 — Eventos
 *Pronto quando:* no celular ligado ao PC, busco um evento da stack local, abro o cartaz e vejo os setores com os lugares livres mudando.
 
-- [ ] **TA1.1** Lista com busca, categorias, cidade, puxar e carregar mais **(RFM01)**
+- [ ] **TA1.1** Lista com busca, categorias, cidade, puxar e carregar mais; tocar na aba já aberta sobe a lista **(RFM01)**
 - [ ] **TA1.2** Banco cifrado com a chave no cofre, e a última lista guardada para quando não há internet **(RNFM03 parte)**
 - [ ] **TA1.3** O cartaz: título que ocupa a largura do papel, com teste para título curto, comprido e com letra em 200%
 - [ ] **TA1.4** Página do evento com a ação de baixo por situação **(RFM02)**

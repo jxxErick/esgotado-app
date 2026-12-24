@@ -56,7 +56,7 @@ Conferidas em 24/12/2026 no site do Flutter e no pub.dev.
 | Datas e dinheiro | `intl` 0.20 | pt-BR |
 | Testes | `mocktail`, `fake_async`, `alchemist`, `patrol` | [Padrões, §6](04-code-standards.md#6-testes) |
 
-E quatro pequenos, de apoio: `path_provider` (a pasta do banco), `uuid` (a `Idempotency-Key`), `clock` (o tempo falso dos testes) e `logging`.
+E cinco pequenos, de apoio: `path_provider` (a pasta do banco), `uuid` (a `Idempotency-Key`), `clock` (o tempo falso dos testes), `cupertino_icons` (os ícones do iPhone) e `logging`.
 
 Não entra pacote de "está conectado?" (`connectivity_plus`): ter Wi-Fi não quer dizer que o servidor responde. O app descobre que está sem internet quando um pedido falha.
 
@@ -137,12 +137,13 @@ A segunda linha é a que mais importa aqui: dizer "deu erro" para quem acabou de
 | `/checkout/:holdId` | T7 | Logado |
 | `/pedidos`, `/pedidos/:id` | T12, T8 | Logado |
 | `/ingressos`, `/ingressos/:eventId` | T9, T10 | Logado; sem internet, abre do banco |
-| `/conta` | T11 | Todos |
+| `/conta`, `/conta/licencas` | T11 e as licenças | Todos |
 | `/portaria`, `/portaria/leitura` | T13, T14 | `gate` |
 
 - **Login não é uma rota.** A ação que precisa dele chama `SessionRepository.signIn()`, o navegador abre por cima e, na volta, a ação continua. A pessoa nunca sai da tela em que estava.
 - **Só `/portaria` tem guarda de rota**, pelo papel no token. As outras mostram "Entre para ver" no próprio lugar. A guarda é conforto: quem manda é o servidor, que confere o papel de novo.
-- **Os parâmetros são conferidos.** `:id` que não é UUID vai para Eventos. O link pode ter vindo de qualquer lugar.
+- **Os parâmetros são conferidos.** `:id` que não é UUID vai para Eventos, e endereço que não existe também. O link pode ter vindo de qualquer lugar.
+- **Nenhuma tela conhece endereço.** Ela recebe da rota o que fazer quando a pessoa pede (`onSeeEvents`), e só o `config/router.dart` sabe para onde isso leva.
 - **Depois do pedido, `go` e não `push`:** a pilha vira Eventos e Pedido, e voltar não cai num pagamento que já fechou.
 
 ## 6. Rede

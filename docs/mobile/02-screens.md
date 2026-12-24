@@ -38,7 +38,7 @@ ABAS     Eventos ───────────── Ingressos ────�
 - **Abas só nas telas de cima** (T1, T9, T11, T12 e T13). Do evento até o pedido a tela é inteira: ali o que importa é terminar.
 - **Voltar nunca perde nada.** Sair da fila, do mapa ou do pagamento não solta o lugar, a escolha nem a reserva; o que está correndo vai para a barra de pendência (§3). Por isso não existe "tem certeza que quer sair?".
 - **Depois de fechar o pedido, voltar não cai no pagamento**, que já não vale. Vai para Eventos.
-- **Cada aba guarda onde a pessoa estava.** Tocar na aba já aberta volta ao topo dela.
+- **Cada aba guarda onde a pessoa estava.** Tocar na aba já aberta volta ao topo dela. No Android, voltar numa aba que não é Eventos leva para Eventos, e só dali sai do app.
 - **Os endereços são os do site** onde o site tem a mesma tela (`/eventos/:id`, `/eventos/:id/fila`, `/checkout/:holdId`, `/pedidos/:id`, `/ingressos`), para o link do e-mail abrir no app um dia (RFM29).
 
 ## 3. A barra de pendência

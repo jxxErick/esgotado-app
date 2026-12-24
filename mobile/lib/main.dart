@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
-import 'package:soldout/app.dart';
+import 'package:soldout/config/app_config.dart';
+import 'package:soldout/config/start_app.dart';
 
-void main() => runApp(const SoldoutApp());
+Future<void> main() => startApp(AppConfig.fromEnvironment());

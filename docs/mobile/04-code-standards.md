@@ -201,7 +201,7 @@ Só o `config/` conhece a coluna da direita.
 - **Cor, letra, espaço e tempo saem do tema** (`ui/core/theme/`), com os nomes do [DESIGN.md](DESIGN.md). Número solto na tela não passa na revisão.
 - **O que muda entre iPhone e Android mora em `ui/core/widgets/`**, em peças `Adaptive*`. Nenhuma tela pergunta em que sistema está.
 - **Todo toque tem nome e tamanho:** `Semantics` e o alvo mínimo do sistema.
-- **Texto em pt-BR direto na View**, como no site. O `flutter_localizations` entra só para os textos do próprio Flutter.
+- **Texto em pt-BR direto na View**, como no site. Os textos do próprio Flutter ("Voltar", "Guia 1 de 3") vêm em português do `material_ui`.
 - **O Material e o Cupertino vêm de `material_ui` e `cupertino_ui`.** Os de dentro do Flutter estão obsoletos, e o lint acusa.
 
 ## 6. Testes
