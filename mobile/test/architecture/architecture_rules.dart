@@ -37,7 +37,7 @@ class SourceFile(final String path, String text) {
   /// The code alone: no comment, and every string emptied.
   final String code = text.replaceAllMapped(
     _stringOrComment,
-    (match) => match[0]!.startsWith('/') ? '' : "''",
+    (match) => (match[0] ?? '').startsWith('/') ? '' : "''",
   );
 
   /// Files of this app, as paths inside lib/.

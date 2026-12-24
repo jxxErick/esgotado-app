@@ -62,7 +62,7 @@ mobile/
 | `ui/features/*/view_models/` | O ViewModel e o estado dele | `*ViewModel`, `*State` |
 | `ui/features/*/views/` | A tela, as folhas e as peças que só ela usa | `*Screen`, `*Sheet`, ou o nome da peça |
 | `ui/core/widgets/` | Peça usada por duas funcionalidades ou mais | O nome da peça (`TicketStub`) |
-| `config/` | Quem monta o app: `AppConfig`, dependências, rotas | |
+| `config/` | Quem monta o app: `AppConfig`, a cadeia HTTP (`network.dart`), dependências, rotas | |
 
 Em `data/` e `domain/` cada pasta guarda **todas** as classes daquele tipo, sem subpasta por assunto. As exceções são as duas famílias de `services/`. **Não existem** `utils/`, `helpers/`, `common/` nem `shared/`.
 
@@ -125,9 +125,9 @@ http.Client buildClient({
       inner: DeadlineClient(answerWithin: answerWithin, inner: network),
     ),
     retries: retries,
-    when: isBusy,
-    whenError: isNetworkError,
-    retryDelay: waitWhatTheServerAsked,
+    when: _isBusy,
+    whenError: (error, _) => isNetworkError(error),
+    ...
   ),
 );
 ```
@@ -160,7 +160,7 @@ abstract interface class SessionReader {
 }
 
 abstract interface class AccessTokenSource {
-  Future<String?> freshToken();
+  Future<String?> freshToken({String? refused});
 }
 
 abstract interface class SessionRepository implements SessionReader {

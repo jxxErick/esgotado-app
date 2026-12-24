@@ -119,7 +119,7 @@ O ViewModel nasce na rota, dentro de um `ChangeNotifierProvider`, e morre com el
 |---|---|---|
 | `OfflineFailure` | Uma leitura não chegou ao servidor | Diz "sem internet" e mostra o que tem guardado |
 | `NoAnswerFailure` | Uma **escrita** ficou sem resposta. Pode ter acontecido ou não | Pergunta ao servidor antes de tentar de novo (§10, §12) |
-| `ServerFailure` | O servidor respondeu com Problem Details | Mostra o `title` e o `detail`, que já vêm em pt-BR; o `type` decide o próximo passo |
+| `ServerFailure` | O servidor respondeu com Problem Details | Mostra o `title` e o `detail`, que já vêm em pt-BR; o `type` decide o próximo passo. Traz também o erro de cada campo e o que veio junto, como o `holdId` da reserva aberta |
 | `SessionEndedFailure` | O login acabou de vez | Pede para entrar e volta para o mesmo lugar |
 
 A segunda linha é a que mais importa aqui: dizer "deu erro" para quem acabou de comprar é pior que esperar.
@@ -158,7 +158,7 @@ ApiHttpClient            JSON, e Problem Details virando as falhas do §4
                  └─ IOClient     a rede de verdade, ou o DemoHttpClient
 ```
 
-**O que se repete sozinho**, até 2 vezes, em queda de rede, 429 ou 503. Espera o que o `Retry-After` manda mais um sorteio de até 1 s, para os celulares não voltarem todos no mesmo instante:
+**O que se repete sozinho**, até 2 vezes, em queda de rede, 429 ou 503. Espera o que o `Retry-After` manda (sem ele, 1 s e depois 2 s) mais um sorteio de até 1 s, para os celulares não voltarem todos no mesmo instante. Se o servidor pedir mais de 30 s, o app não repete e mostra a resposta:
 
 | Pedido | Repete? | Por quê |
 |---|---|---|
@@ -169,9 +169,11 @@ ApiHttpClient            JSON, e Problem Details virando as falhas do §4
 | `DELETE /holds/{id}` | Sim | Se a primeira já soltou, vem um 409; o app lê a reserva e vê que ela acabou |
 | `POST /check-ins` | **Nunca** | A segunda leitura diz JÁ USADO (§12). A portaria recebe a mesma cadeia com zero repetições |
 
-**Prazos:** 5 s para conectar e 35 s pela resposta. Parece muito, e é de propósito: na abertura das vendas o booking deixa um pedido esperando na porta por até 30 s antes de recusar ([design, §14](../02-design.md#14-prova-de-carga)). Desistir antes só mandaria o mesmo pedido de volta para o fim da fila. Passados 5 s, a tela avisa que está demorando. O stream do mapa não tem prazo total: o servidor manda sinal a cada 15 s, e 40 s de silêncio contam como queda.
+**Prazos:** 5 s para conectar e 35 s pela resposta. Parece muito, e é de propósito: na abertura das vendas o booking deixa um pedido esperando na porta por até 30 s antes de recusar ([design, §14](../02-design.md#14-prova-de-carga)). Desistir antes só mandaria o mesmo pedido de volta para o fim da fila. Passados 5 s, a tela avisa que está demorando. O prazo vale até o primeiro sinal da resposta. Depois disso, 40 s de silêncio contam como queda: o stream do mapa não tem fim, mas o servidor manda sinal a cada 15 s.
 
-**O relógio é o do servidor.** O celular pode estar minutos adiantado, e aqui minuto é dinheiro. O app compara o cabeçalho `Date` de cada resposta com a hora local e guarda a diferença. Todo prazo (reserva, passe, Pix) é contado na hora do servidor, e o aviso é agendado como "daqui a tanto tempo". O `ServerClock` mora em `domain/models`, porque todas as camadas usam.
+**Escrita com 502 ou 504 também ficou sem resposta** (`NoAnswerFailure`): o gateway desistiu de um serviço que pode ter terminado o trabalho. E nenhum pedido segue redirecionamento, porque o token iria junto.
+
+**O relógio é o do servidor.** O celular pode estar minutos adiantado, e aqui minuto é dinheiro. O app compara o cabeçalho `Date` de cada resposta com a hora local e guarda a diferença. A data vem sem fração de segundo e com a viagem no meio, então ela diz uma faixa, e não uma hora: o relógio só anda quando está fora da faixa, e só até a borda. Assim a contagem na tela nunca treme. Todo prazo (reserva, passe, Pix) é contado na hora do servidor, e o aviso é agendado como "daqui a tanto tempo". O `ServerClock` mora em `domain/models`, porque todas as camadas usam.
 
 **Modelos da API** (`*ApiModel`) espelham o JSON. O repositório converte para o modelo do app. Campo novo no JSON é ignorado; valor novo num enum vira `unknown`, e a tela mostra o texto neutro em vez de quebrar.
 
