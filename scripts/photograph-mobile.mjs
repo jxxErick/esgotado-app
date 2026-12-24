@@ -104,7 +104,7 @@ for (const screen of SCREENS) {
   const photo = keepPhoto(screen.name);
   for (const [name, other] of photos) {
     if (other.equals(photo)) {
-      fail(`${screen.name} saiu igual a ${name}: a tela não abriu`);
+      fail(`${screen.name} saiu igual a ${name}: a tela não abriu\n${phone.log()}`);
     }
   }
   photos.set(screen.name, photo);
