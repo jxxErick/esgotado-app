@@ -8,11 +8,13 @@ environment:
   flutter: 3.50.4
 
 dependencies:
+  cupertino_ui: ^1.1.8
   flutter:
     sdk: flutter
   material_ui: ^1.14.0
 
 dev_dependencies:
+  alchemist: ^0.15.0
   flutter_test:
     sdk: flutter
   very_good_analysis: ^11.1.0

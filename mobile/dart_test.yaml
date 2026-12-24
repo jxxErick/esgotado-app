@@ -1,0 +1,3 @@
+tags:
+  # The image tests, so that they can be run alone: flutter test --tags golden
+  golden:
