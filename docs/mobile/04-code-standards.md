@@ -260,9 +260,9 @@ O `.github/workflows/mobile.yml` tem três jobs:
 
 Roda quando `mobile/` muda. O `ci.yml` do backend ignora o app e os documentos dele.
 
-O Mac é um Intel porque faltam no GitHub os com processador Apple: o job esperava 15 minutos por um e era cancelado, sem rodar nada ([relato de outros projetos](https://github.com/actions/runner-images/issues/15291)). O Xcode e o iPhone simulado são os mesmos nos dois, e para voltar basta trocar o nome da máquina no `mobile.yml`.
+O Mac é um Intel porque faltam no GitHub os com processador Apple: o job esperava 15 minutos por um e era cancelado, sem rodar nada ([relato de outros projetos](https://github.com/actions/runner-images/issues/15291)). O Xcode e o iPhone simulado são os mesmos nos dois, e para voltar basta trocar o nome da máquina no `mobile.yml`. Vai ser preciso: o Flutter avisa que uma versão futura não compila mais em Mac com Intel.
 
-**Quem fotografa** é o `scripts/photograph-mobile.mjs`, que também roda no PC, com um emulador ligado. No Android ele acha cada coisa pelo nome, como o TalkBack, e toca nela. No simulador ninguém toca de fora, então o app abre de novo em cada endereço. A foto só sai com a tela parada.
+**Quem fotografa** é o `scripts/photograph-mobile.mjs`, que também roda no PC, com um emulador ligado. No Android ele acha cada coisa pelo nome, como o TalkBack, e toca nela. No simulador ninguém toca de fora, então o app abre de novo em cada endereço, e a versão de desenvolvimento conta o que um leitor de tela diria. A foto só sai com o texto certo na tela, e a tela parada.
 
 O CI fica vermelho se uma tela não abre, sai em branco ou igual a outra, e se o app fecha sozinho ou reclama no log. O que estava na tela quando o script desistiu fica em `erro.png`. O que é do emulador, e não do app, ele contorna: um aviso do sistema por cima, a tela travada, um comando sem resposta. Nada espera para sempre.
 

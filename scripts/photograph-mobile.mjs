@@ -5,7 +5,7 @@
 // node scripts/photograph-mobile.mjs iphone mobile/build/ios/iphonesimulator/Runner.app photos
 //
 // On Android it finds each thing by its name, as TalkBack does, and touches it. Nothing outside the simulator can touch
-// an iPhone, so there the app opens again at each address.
+// an iPhone, so there the app opens again at each address, and the debug build tells what a screen reader would say.
 //
 // It ends in error if a screen does not come up, if it comes up blank, if two of them look the same, if the app closes by
 // itself or if it complains in the log. What was on the screen when it gave up waiting stays in erro.png.
@@ -22,6 +22,7 @@ const SCREENS = [
   { name: "conta", route: "/conta", touch: "Conta", says: "Isto é uma demonstração" },
   { name: "licencas", route: "/conta/licencas", touch: "Licenças", says: "1 licença" },
 ];
+const SERVICE = new URL("http://127.0.0.1:8181");
 // Who draws each thing on Android, and what opens it
 const THE_APP = { from: APP, open: `-n ${APP}/br.dev.erick.soldout.MainActivity` };
 const ITS_SETTINGS = {
@@ -84,21 +85,40 @@ const android = {
 const iphone = {
   async start(app) {
     simctl("install", "booted", app);
-    simctl("status_bar", "booted", "override", "--time", "21:00", "--batteryState", "charged", "--batteryLevel", "100");
-    // The first opening of all is a slow one, and there is no asking the simulator what is on the screen
-    await this.goTo(SCREENS[0]);
+    // The time has to fit a clock of 12 hours
+    simctl("status_bar", "booted", "override", "--time", "9:41", "--batteryState", "charged", "--batteryLevel", "100");
   },
 
-  async goTo({ route }) {
-    simctl("launch", "--terminate-running-process", "booted", APP, `--route=${route}`);
-    await sleep(15_000);
+  async goTo({ route, says }) {
+    const service = [`--vm-service-port=${SERVICE.port}`, "--disable-service-auth-codes"];
+    simctl("launch", "--terminate-running-process", "booted", APP, `--route=${route}`, ...service);
+    await until(says, async () => (await this.names()).some((name) => name.includes(says)));
   },
 
   /** The home screen. */
-  showIcon() {
+  async showIcon() {
     simctl("terminate", "booted", APP);
   },
 
+  /** Through the port that a debug build opens to the tools of Dart. None until the first frame is on the screen. */
+  async names() {
+    const ask = async (question) => {
+      const answer = await fetch(new URL(question, SERVICE), { signal: AbortSignal.timeout(10_000) });
+      return (await answer.json()).result;
+    };
+    try {
+      const [{ id }] = (await ask("getVM")).isolates;
+      const { enabled } = await ask(`ext.flutter.didSendFirstFrameRasterizedEvent?isolateId=${id}`);
+      if (enabled !== "true") {
+        return [];
+      }
+      const { data } = await ask(`ext.flutter.debugDumpSemanticsTreeInTraversalOrder?isolateId=${id}`);
+      // Each name comes broken into lines, between the branches of a tree
+      return [...data.replace(/[\s│├└─]+/g, " ").matchAll(/label: "([^"]*)"/g)].map(([, name]) => name);
+    } catch {
+      return []; // Still opening
+    }
+  },
   photo: () => simctl("io", "booted", "screenshot", "--type=png", "-"),
   /** What is running has a number at the start of its line. */
   isOpen: () =>
