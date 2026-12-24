@@ -32,7 +32,12 @@ void main() {
       AccountScreen(isDemo: false, onSeeLicenses: () => asked++),
     );
 
-    await tester.tap(find.text('Licenças'));
+    final row = find.text('Licenças');
+    expect(
+      tester.getSemantics(row),
+      isSemantics(label: 'Licenças', isButton: true, hasTapAction: true),
+    );
+    await tester.tap(row);
 
     expect(asked, 1);
   });

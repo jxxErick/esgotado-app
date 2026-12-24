@@ -104,6 +104,20 @@ Future<void> main() async {
     expect(touches, 0);
   });
 
+  testWidgets('a screen reader tells by itself that the work began', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      ActionButton(label: 'Pagar', working: 'Pagando…', onPressed: touch),
+    );
+
+    expect(
+      tester.getSemantics(find.text('Pagando…')),
+      isSemantics(label: 'Pagando…', isLiveRegion: true),
+    );
+  });
+
   testWidgets('says what is missing only when it is off', (tester) async {
     const missing = 'Escolha até 4 assentos.';
     await pump(

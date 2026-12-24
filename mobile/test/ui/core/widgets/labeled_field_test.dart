@@ -67,6 +67,8 @@ Future<void> main() async {
         value: 'ROCK10',
         isTextField: true,
         hasTapAction: true,
+        // Told as soon as it comes up.
+        isLiveRegion: true,
       ),
     );
   });
