@@ -310,3 +310,90 @@ câmera ──► mesmo QR nos últimos 3 s? ignora
 - **A tela não apaga** enquanto a leitura está aberta, e a câmera desliga em segundo plano.
 - **Só o formato QR**, para a câmera não perder tempo com código de barras.
 - **403** quer dizer que a conta perdeu o papel: a tela diz isso e volta para a Conta.
+
+## 13. Segurança
+
+Os grupos são os do [OWASP MASVS](https://mas.owasp.org/MASVS/), a lista que o mercado usa para apps. O de resistência a engenharia reversa fica de fora: o app não tem segredo que valha esconder.
+
+| Grupo | Regra | Teste |
+|---|---|---|
+| Rede | Só HTTPS. `http://` vale para `localhost` e mais nada: ali o pedido não sai do cabo. O próprio app confere, porque as conexões do Dart não passam pelo bloqueio que o Android e o iOS fazem | `AppConfig` recusa cada combinação proibida |
+| Login | Navegador do sistema e PKCE. Outro app pode registrar o mesmo endereço de volta e receber o código, mas sem o verificador do PKCE ele não serve ([RFC 8252](https://www.rfc-editor.org/rfc/rfc8252#section-8.1)) | Testes do `SessionRepository`; o login de verdade é conferido no emulador, com a stack no ar |
+| Armazenamento | Renovação do login e chave do banco no cofre; ingressos no banco cifrado; o resto do login e o passe só na memória | O arquivo do banco não contém o texto do QR |
+| Criptografia | Nada escrito à mão: AES do Keystore e do Keychain, cifra do SQLite3MultipleCiphers | O `PRAGMA cipher` conferido na partida |
+| Privacidade | Log nunca leva token, e-mail, Pix ou QR, e não existe na versão final. Nenhum pacote de análise ou propaganda | Um interceptador nos testes procura esses textos no log |
+| Plataforma | O link que abre o app só navega: nunca compra, reserva ou sai da conta sozinho | Rota com `:id` inválido vai para Eventos |
+| Código | Versões travadas no `pubspec.lock`, com o Dependabot olhando toda semana | CI |
+
+**O app não tem segredo.** Tudo que vai dentro de um APK pode ser lido, então o cliente do Keycloak é público, e o endereço do servidor também.
+
+**O papel no app é conforto.** Mostrar a aba Portaria depende do token; ler um ingresso depende do servidor, que confere o papel de novo.
+
+## 14. Ciclo de vida e ambientes
+
+O sistema tira o app da frente a qualquer hora, e o Android ainda o mata sem avisar.
+
+| Tela | Em segundo plano | De volta | Depois de morto |
+|---|---|---|---|
+| Mapa | Fecha o stream | Reabre e busca a foto | Assento só escolhido se perde; reservado, não |
+| Fila | Para de perguntar | Pergunta na hora | A barra de pendência e o aviso continuam |
+| Pedido | Para de perguntar | Pergunta na hora | Pela barra, no mesmo pedido |
+| Ingresso | Devolve o brilho | Brilho no máximo | Abre do banco |
+| Portaria | Desliga a câmera | Liga | Evento e portão lembrados |
+
+São dois apps do mesmo código (*flavors*), para caberem juntos no celular:
+
+| | Esgotado | Esgotado Demo |
+|---|---|---|
+| Entrada | `lib/main.dart` | `lib/main_demo.dart` |
+| Identificador | `br.dev.erick.soldout` | `br.dev.erick.soldout.demo` |
+| Fala com | O servidor em `SITE_URL` | Ninguém: um servidor de mentira dentro do app |
+| Serve para | Uso de verdade | APK público, jornadas do CI e prints das telas |
+
+**No celular ligado ao PC**, a stack roda no computador e o celular a alcança com `adb reverse tcp:8040 tcp:8040`. O endereço precisa ser `http://localhost:8040` dos dois lados, porque é o emissor que o Keycloak escreve no token, e o servidor recusa outro.
+
+**A demonstração troca duas peças só:** o `http.Client` de dentro (§6) e o serviço de login. Tela, regra, repositório, repetição de pedido, leitura do SSE e banco são os mesmos. O `DemoHttpClient` responde às mesmas rotas, com os mesmos JSON que a API de verdade devolveu, e simula a fila andando, alguém pegando o seu assento, o Pix aprovado e o ingresso já usado. O teste de contrato compara os dois formatos, para a demonstração não virar ficção.
+
+## 15. O que o backend precisa
+
+| O quê | Para quê | Quando |
+|---|---|---|
+| Cliente `soldout-mobile` no Keycloak: público, PKCE S256, volta para `br.dev.erick.soldout:/login`, com `offline_access` | Login do app | **v1** |
+| Um script que põe esse cliente num realm que já existe | O Keycloak só importa o `realm-soldout.json` quando o realm ainda não existe, e o seu já existe | **v1** |
+| `SITE_URL` pública no `docker-compose.yml` | Hoje `http://localhost` está fixo em quatro lugares. Celular fora do cabo precisa de um endereço com HTTPS | Com um servidor de verdade |
+| A duração do passe na resposta da fila | O texto do aviso ([ADR 0009](../adr/0009-local-turn-notice.md)) | Depois |
+| Um id por leitura no `POST /check-ins` | Repetir a mesma leitura devolveria a mesma resposta, e o CONFIRA (§12) deixaria de existir | Depois |
+| Aparelhos cadastrados e a mensagem "o lote entrou" | Push (RFM28) | Backlog |
+| Chave pública dos ingressos e entrada de check-ins atrasados | Portaria sem internet (RFM23) | Backlog |
+| Excluir a conta | RFM30 | Se for para as lojas |
+
+Nenhum microsserviço muda na v1.
+
+## 16. Se um dia for para as lojas
+
+Não está no plano. Fica escrito para ninguém descobrir no fim.
+
+| | App Store | Google Play |
+|---|---|---|
+| Conta | US$ 99 por ano | Conta de desenvolvedor, com identidade verificada |
+| Antes de publicar | Revisão da Apple. TestFlight para os testes | Conta pessoal nova: 12 pessoas testando por 14 dias seguidos ([regra](https://support.google.com/googleplay/android-developer/answer/14151465)) |
+| Excluir a conta (RFM30) | Dentro do app ([5.1.1](https://developer.apple.com/app-store/review/guidelines/#5.1.1)) | Dentro do app e também num endereço na web ([regra](https://support.google.com/googleplay/android-developer/answer/13327111)) |
+| Pagamento | Pix e cartão direto, sem a comissão da loja: ingresso é serviço usado fora do app ([3.1.3(e)](https://developer.apple.com/app-store/review/guidelines/#3.1.3)) | Igual: a cobrança da loja é proibida para ingresso de evento ([regra](https://support.google.com/googleplay/android-developer/answer/9858738)) |
+| Também pede | Política de privacidade no app e na loja; uma conta que o revisor consiga usar | Política de privacidade e o formulário de dados |
+
+E, antes de tudo isso, um servidor de verdade: domínio com HTTPS, o Keycloak exigindo HTTPS (`sslRequired`) e uma chave própria para assinar o app, fora do repositório.
+
+**APK fora da loja.** Desde 30/09/2026 o Android confere, no Brasil, se quem fez o app é um desenvolvedor verificado, começando pelas lojas grandes. Em 2027 isso vale para todo app em aparelho certificado ([calendário](https://developer.android.com/developer-verification/guides)). Instalar pelo cabo continua igual. Para mais gente baixar a demonstração pelo GitHub, o caminho é a distribuição limitada, de até 50 aparelhos.
+
+## 17. Riscos e limites
+
+| Risco | O que fazer |
+|---|---|
+| Problema que só aparece no iPhone, sem iPhone nem Mac na mesa | Jornadas e prints no simulador a cada push. Nenhum código em Swift nosso, só configuração |
+| O mapa de 5.000 lugares não chegar a 16 ms num celular mediano | Medir no marco do mapa, antes de construir por cima dele. O plano B está no §8 |
+| Fabricante que mata alarmes para poupar bateria | A tela da fila diz a hora da vez e não promete o que não controla |
+| Pacote que ainda usa o Material antigo | O Flutter tem uma ponte para isso (`MaterialUiCompatibilityBridge`). A lista de pacotes é curta de propósito |
+| App antigo instalado e API nova | Campo novo é ignorado e valor desconhecido tem texto neutro. A API só ganha campos; não tira nem muda os que existem |
+| Emulador do CI lento ou instável | Só quatro jornadas rodam nele. O resto é teste de unidade e de tela, sem aparelho |
+| O login de verdade não roda no CI, porque a stack inteira não cabe ao lado do emulador | Conferir no PC, no fim de cada marco que mexe nele. As jornadas do CI usam a demonstração |
+| A demonstração se afastar da API | As respostas dela são gravadas da stack de verdade e comparadas no teste de contrato |
