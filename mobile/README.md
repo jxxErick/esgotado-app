@@ -22,3 +22,27 @@ São dois apps do mesmo código, e cabem juntos no celular:
 |---|---|---|
 | Fala com | O servidor em `SITE_URL` | Ninguém: o servidor de mentira vai dentro |
 | Rodar | `fvm flutter run` | `fvm flutter run --flavor demo -t lib/main_demo.dart` |
+
+## Conferir
+
+O que o CI confere em todo push que mexe no app:
+
+```powershell
+fvm dart format .
+fvm flutter analyze
+fvm flutter test --coverage
+fvm dart run tool/check_coverage.dart
+```
+
+Quando uma peça muda de cara de propósito, `fvm flutter test --update-goldens` desenha de novo as imagens que os testes comparam.
+
+Para ver o app andando, com um emulador ligado, rode da raiz do repositório. O script instala a demonstração, passa pelas abas e deixa uma foto de cada tela em `photos/`:
+
+```powershell
+cd mobile
+fvm flutter build apk --release --flavor demo -t lib/main_demo.dart
+cd ..
+node scripts/photograph-mobile.mjs android mobile/build/app/outputs/flutter-apk/app-demo-release.apk photos
+```
+
+O iPhone só compila num Mac. Quem não tem um olha as fotos que o CI guarda em cada execução do workflow `Mobile`, ao lado das do Android 7 e do 16 e do APK da demonstração.

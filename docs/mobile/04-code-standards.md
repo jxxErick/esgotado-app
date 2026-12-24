@@ -46,6 +46,7 @@ mobile/
 │   ├── fakes/                  um repositório falso para cada interface
 │   └── fixtures/               respostas gravadas da API
 ├── patrol_test/                as quatro jornadas
+├── tool/                       o que só o CI roda: o piso de cobertura
 └── android/  ios/              só configuração
 ```
 

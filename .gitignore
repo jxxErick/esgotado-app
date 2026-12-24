@@ -28,6 +28,7 @@ frontend/dist/
 frontend/.angular/
 frontend/coverage/
 load-tests/results/
+/photos/
 
 # --- IDE and OS ---
 .idea/
