@@ -160,7 +160,7 @@ ApiHttpClient            JSON, prazos, Problem Details → falhas do §4
              └─ IOClient        a rede de verdade (ou o DemoClient)
 ```
 
-**O que se repete sozinho**, até 2 vezes, em queda de rede, 429 ou 503, esperando o que o `Retry-After` manda:
+**O que se repete sozinho**, até 2 vezes, em queda de rede, 429 ou 503. Espera o que o `Retry-After` manda mais um sorteio de até 1 s, para os celulares não voltarem todos no mesmo instante:
 
 | Pedido | Repete? | Por quê |
 |---|---|---|
@@ -171,7 +171,7 @@ ApiHttpClient            JSON, prazos, Problem Details → falhas do §4
 | `DELETE /holds/{id}` | Sim | Se a primeira já soltou, vem um 409; o app lê a reserva e vê que ela acabou |
 | `POST /check-ins` | **Nunca** | A segunda leitura diz JÁ USADO (§12) |
 
-**Prazos:** 5 s para conectar, 10 s para ler, 15 s para escrever. O stream do mapa não tem prazo total; o servidor manda sinal a cada 15 s, e 40 s de silêncio contam como queda.
+**Prazos:** 5 s para conectar e 35 s pela resposta. Parece muito, e é de propósito: na abertura das vendas o booking deixa um pedido esperando na porta por até 30 s antes de recusar ([design, §14](../02-design.md#14-prova-de-carga)). Desistir antes só mandaria o mesmo pedido de volta para o fim da fila. Passados 5 s, a tela avisa que está demorando. O stream do mapa não tem prazo total: o servidor manda sinal a cada 15 s, e 40 s de silêncio contam como queda.
 
 **O relógio é o do servidor.** O celular pode estar minutos adiantado, e aqui minuto é dinheiro. O app compara o cabeçalho `Date` de cada resposta com a hora local e guarda a diferença. Todo prazo (reserva, passe, Pix) é contado na hora do servidor, e o aviso é agendado como "daqui a tanto tempo".
 

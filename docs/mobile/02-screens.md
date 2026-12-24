@@ -62,6 +62,8 @@ Ela é gravada no aparelho. Se o sistema fechar o app, ela volta na próxima abe
 
 ![Eventos, evento e mapa de assentos no iPhone](img/escolher.png)
 
+**Vale para todas as telas:** a espera só aparece depois de 300 ms. Passados 5 segundos, a tela diz "Está demorando mais que o normal. Seu pedido continua de pé." e segue esperando, porque na abertura das vendas o servidor pode levar até 30 segundos para responder. Tentar de novo não faria andar mais rápido.
+
 ### T1 Eventos · `/eventos` · RFM01
 
 **Para quê:** achar o show.
@@ -139,7 +141,7 @@ O caminho do aviso, na primeira vez:
 
 1. A pessoa toca em "Avise quando for a minha vez".
 2. O sistema pede para mandar notificações (iPhone, e Android 13 em diante).
-3. No Android 12 em diante falta uma permissão, "Alarmes e lembretes". Uma folha explica antes de abrir os ajustes: "Sem ela, o Android pode atrasar o aviso em até 1 hora, e o seu passe vale 15 minutos."
+3. No Android 14 em diante falta mais uma permissão, "Alarmes e lembretes", que vem desligada. Uma folha explica antes de abrir os ajustes: "Sem ela, o Android pode atrasar o aviso em 1 hora ou mais, e o seu passe vale 15 minutos."
 4. O botão vira "Aviso ligado para as 10:20", com "Desligar" ao lado.
 
 | Estado | O que aparece |
