@@ -8,7 +8,7 @@
 // an iPhone, so there the app opens again at each address.
 //
 // It ends in error if a screen does not come up, if two of them look the same, if the app closes by itself or if it
-// complains in the log.
+// complains in the log. What was on the screen when it gave up stays in erro.png.
 
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
@@ -31,6 +31,8 @@ const simctl = (...args) => run("xcrun", ["simctl", ...args]);
 const android = {
   async start(apk) {
     adb("install", "-r", apk);
+    // On a slow machine a service of the emulator may stop, and Android would tell it in a window over the app
+    adb("shell", "settings put global hide_error_dialogs 1");
     // The status bar stands still, so that two photos only differ in what the app drew
     adb("shell", "settings put global sysui_demo_allowed 1");
     for (const command of [
@@ -44,6 +46,7 @@ const android = {
     }
     adb("logcat", "-c");
     adb("shell", `am start -W -n ${APP}/br.dev.erick.soldout.MainActivity`);
+    this.pid = pidOnAndroid();
   },
 
   async goTo({ touch, says }) {
@@ -61,8 +64,15 @@ const android = {
   },
 
   photo: () => adb("exec-out", "screencap", "-p"),
-  isOpen: () => `${adb("shell", `pidof ${APP} || true`)}`.trim() !== "",
+  /** The same one from the start, and not another that Android opened in its place. */
+  isOpen() {
+    return this.pid !== "" && this.pid === pidOnAndroid();
+  },
+  /** With whatever else broke in the phone, for it may explain what happened to the app. */
   log: () => `${adb("logcat", "-d", "-s", "flutter:V", "AndroidRuntime:E", "DEBUG:F", "libc:F")}`,
+  isFromApp(line) {
+    return line.split(/ +/)[2] === this.pid;
+  },
 };
 
 const iphone = {
@@ -86,8 +96,11 @@ const iphone = {
   photo: () => simctl("io", "booted", "screenshot", "--type=png", "-"),
   /** What is running has a number at the start of its line. */
   isOpen: () =>
-    `${simctl("spawn", "booted", "launchctl", "list")}`.split("\n").some((line) => /^\d/.test(line) && line.includes(APP)),
+    `${simctl("spawn", "booted", "launchctl", "list")}`
+      .split("\n")
+      .some((line) => /^\d/.test(line) && line.includes(APP)),
   log: () => `${simctl("spawn", "booted", "log", "show", "--last", "5m", "--predicate", 'process == "Runner"')}`,
+  isFromApp: () => true,
 };
 
 const [system, app, folder] = process.argv.slice(2);
@@ -111,7 +124,7 @@ for (const screen of SCREENS) {
 }
 
 const log = phone.log();
-const complaints = log.split("\n").filter((line) => COMPLAINT.test(line));
+const complaints = log.split("\n").filter((line) => COMPLAINT.test(line) && phone.isFromApp(line));
 if (complaints.length > 0) {
   fail(`o app reclamou:\n${log}`);
 }
@@ -132,22 +145,42 @@ function keepPhoto(name) {
 
 /** The middle of the thing with that name; the last one, since the tabs come after what is on the page. */
 async function whereIs(what, matches) {
-  const screen = "/data/local/tmp/screen.xml";
+  let things = [];
   for (let attempt = 0; attempt < 30; attempt++) {
-    const xml = `${adb("exec-out", `uiautomator dump ${screen} > /dev/null 2>&1 && cat ${screen} || true`)}`;
-    const node = [...xml.matchAll(/<node [^>]*>/g)]
-      .map(([tag]) =>
-        Object.fromEntries([...tag.matchAll(/([a-z-]+)="([^"]*)"/g)].map(([, key, value]) => [key, value])),
-      )
-      // Before Android 9 the name goes as the text
-      .findLast((one) => [one["content-desc"], one.text].some((name) => name && matches(name)));
-    if (node) {
-      const [left, top, right, bottom] = node.bounds.match(/\d+/g).map(Number);
-      return [Math.round((left + right) / 2), Math.round((top + bottom) / 2)];
+    things = thingsOnTheScreen();
+    const thing = things.findLast(({ names }) => names.some(matches));
+    if (thing) {
+      return thing.middle;
+    }
+    // "System UI isn't responding", from when the emulator was still turning on: wait, as a person would
+    const wait = things.find(({ id }) => id === "android:id/aerr_wait");
+    if (wait) {
+      adb("shell", `input tap ${wait.middle.join(" ")}`);
     }
     await sleep(1_000);
   }
-  return fail(`"${what}" não apareceu na tela:\n${phone.log()}`);
+  keepPhoto("erro");
+  const names = things.flatMap((thing) => thing.names).join(" | ");
+  return fail(`"${what}" não apareceu na tela, que mostrava: ${names || "nada"}\n${phone.log()}`);
+}
+
+function thingsOnTheScreen() {
+  const file = "/data/local/tmp/screen.xml";
+  const xml = `${adb("exec-out", `rm -f ${file}; uiautomator dump ${file} > /dev/null 2>&1; cat ${file} || true`)}`;
+  return [...xml.matchAll(/<node [^>]*>/g)].map(([tag]) => {
+    const node = Object.fromEntries([...tag.matchAll(/([a-z-]+)="([^"]*)"/g)].map(([, key, value]) => [key, value]));
+    const [left, top, right, bottom] = node.bounds.match(/\d+/g).map(Number);
+    return {
+      id: node["resource-id"],
+      // Before Android 9 the name goes as the text
+      names: [node["content-desc"], node.text].filter(Boolean),
+      middle: [Math.round((left + right) / 2), Math.round((top + bottom) / 2)],
+    };
+  });
+}
+
+function pidOnAndroid() {
+  return `${adb("shell", `pidof ${APP} || true`)}`.trim();
 }
 
 function run(command, args) {

@@ -260,7 +260,7 @@ O `.github/workflows/mobile.yml` tem três jobs:
 
 Roda quando `mobile/` muda. O `ci.yml` do backend ignora o app e os documentos dele.
 
-**Quem fotografa** é o `scripts/photograph-mobile.mjs`, que também roda no PC, com um emulador ligado. No Android ele acha cada coisa pelo nome, como o TalkBack, e toca nela. No simulador ninguém toca de fora, então o app abre de novo em cada endereço. Se uma tela não abre, sai igual a outra, o app fecha sozinho ou reclama no log, o CI fica vermelho.
+**Quem fotografa** é o `scripts/photograph-mobile.mjs`, que também roda no PC, com um emulador ligado. No Android ele acha cada coisa pelo nome, como o TalkBack, e toca nela. No simulador ninguém toca de fora, então o app abre de novo em cada endereço. Se uma tela não abre, sai igual a outra, o app fecha sozinho ou reclama no log, o CI fica vermelho, e o que estava na tela fica guardado em `erro.png`.
 
 ## 8. Pronto quer dizer
 
