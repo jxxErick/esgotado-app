@@ -42,6 +42,7 @@ mobile/
 │   └── demo/                   só o main_demo.dart enxerga
 ├── test/                       a mesma árvore de lib/, mais:
 │   ├── architecture/           as regras do §2
+│   ├── contract/               o que o app espera da API, cobrado dela e da demonstração
 │   ├── fakes/                  um repositório falso para cada interface
 │   └── fixtures/               respostas gravadas da API
 ├── patrol_test/                as quatro jornadas
@@ -226,7 +227,7 @@ Só o `config/` conhece a coluna da direita.
 
 **Falso, não mock.** Cada interface de repositório tem um falso em `test/fakes/`, com comportamento de verdade e memória. `mocktail` só para classe de pacote que não dá para trocar de outro jeito.
 
-**As respostas gravadas** saem da stack local, por um script, com os dados de demonstração. Campo novo na API aparece no diff do arquivo.
+**As respostas gravadas** saem da stack local, com `node scripts/record-mobile-fixtures.mjs`. Ele publica uns eventos em João Pessoa, faz ao servidor os pedidos que o app faz e guarda cada resposta em `test/fixtures/`. Os ids são renumerados, então gravar de novo só muda o que mudou na API, e isso aparece no diff.
 
 **O contraste é medido por um teste nosso** (`ReadableText`). O do `flutter_test` procura na tela o texto do leitor de tela, então pula os títulos em maiúsculas, e mede a borda cinza das letras finas.
 

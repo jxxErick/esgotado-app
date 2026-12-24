@@ -1,0 +1,11 @@
+targets:
+  $default:
+    builders:
+      json_serializable:
+        generate_for:
+          - lib/data/models/*.dart
+        options:
+          # A bad answer is told by the name of the field, never by its value
+          checked: true
+          # The app reads these models; what it sends is written by the services
+          create_to_json: false

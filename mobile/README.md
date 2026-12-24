@@ -11,7 +11,10 @@ O Flutter é o 3.50.4, fixado em `.fvmrc`. Com o [`fvm`](https://fvm.app) instal
 ```powershell
 fvm install
 fvm flutter pub get
+fvm dart run build_runner build
 ```
+
+O último comando gera o código que lê o JSON da API. Ele não vai para o Git, então repita quando mudar um arquivo de `lib/data/models/`.
 
 São dois apps do mesmo código, e cabem juntos no celular:
 
