@@ -1,0 +1,30 @@
+# --- Dart and Flutter ---
+.dart_tool/
+.flutter-plugins-dependencies
+.build/
+.swiftpm/
+.widget_preview/
+/build/
+/coverage/
+app.*.symbols
+app.*.map.json
+
+# The SDK that fvm links here; the version itself is in .fvmrc
+.fvm/
+
+# Made by build_runner, like target/ in Maven
+*.g.dart
+*.freezed.dart
+
+# Image tests: what differed, and the readable pictures each system draws its own way
+test/**/failures/
+test/**/goldens/windows/
+test/**/goldens/macos/
+test/**/goldens/linux/
+
+# --- IDE and OS ---
+*.iml
+.idea/
+.vscode/
+.DS_Store
+*.log

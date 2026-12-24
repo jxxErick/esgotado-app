@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Names and values of docs/mobile/DESIGN.md -->
+<resources>
+    <color name="paper">#F3F2ED</color>
+    <color name="ticket">#D4311A</color>
+</resources>

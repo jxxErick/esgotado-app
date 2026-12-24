@@ -1,0 +1,22 @@
+name: soldout
+description: "Esgotado no celular: ingressos com fila virtual, para iPhone e Android."
+publish_to: none
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.14.4
+  flutter: 3.50.4
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.14.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  very_good_analysis: ^11.1.0
+
+flutter:
+  default-flavor: soldout
+  uses-material-design: true
