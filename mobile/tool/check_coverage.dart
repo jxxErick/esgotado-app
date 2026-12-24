@@ -14,27 +14,36 @@ const layers = {
 };
 
 void main() {
-  final files = _read(File('coverage/lcov.info'));
+  final report = _read(File('coverage/lcov.info'));
+  final opened = _openedByTests();
+  final written = _dartFiles('lib').where((path) => !_generated.hasMatch(path));
   for (final MapEntry(key: name, value: place) in layers.entries) {
-    final mine = files.where((file) => file.path.contains(place));
-    final lines = mine.fold(0, (sum, file) => sum + file.lines);
-    if (lines == 0) continue;
-    final tested = mine.fold(0, (sum, file) => sum + file.tested);
-    final share = tested / lines;
+    final files = written.where((path) => path.contains(place)).toList();
+    if (files.isEmpty) continue;
+
+    files
+        .where((path) => !opened.contains(path))
+        .forEach((path) => _fail('no test opens $path'));
+
+    final counts = files.map((path) => report[path]).nonNulls;
+    final lines = counts.fold(0, (sum, count) => sum + count.lines);
+    final tested = counts.fold(0, (sum, count) => sum + count.tested);
+    final share = lines == 0 ? 0.0 : tested / lines;
     final percent = (share * 100).toStringAsFixed(1);
     stdout.writeln('$name: $percent% ($tested of $lines lines)');
-    if (share < floor) {
-      stderr.writeln('$name is below ${(floor * 100).round()}%');
-      exitCode = 1;
-    }
+    if (share < floor) _fail('$name is below ${(floor * 100).round()}%');
   }
 }
 
-typedef _Covered = ({String path, int lines, int tested});
+void _fail(String reason) {
+  stderr.writeln(reason);
+  exitCode = 1;
+}
 
-/// The records of the file, without the code that build_runner wrote.
-List<_Covered> _read(File lcov) {
-  final files = <_Covered>[];
+/// The lines of each file that can run, and the ones that ran. A file with
+/// nothing to run is not in the report.
+Map<String, ({int lines, int tested})> _read(File lcov) {
+  final report = <String, ({int lines, int tested})>{};
   var path = '';
   var lines = 0;
   for (final line in lcov.readAsLinesSync()) {
@@ -43,10 +52,44 @@ List<_Covered> _read(File lcov) {
         path = file.replaceAll(r'\', '/');
       case ['LF', final count]:
         lines = int.parse(count);
-      case ['LH', final count]
-          when !path.endsWith('.g.dart') && !path.endsWith('.freezed.dart'):
-        files.add((path: path, lines: lines, tested: int.parse(count)));
+      case ['LH', final count]:
+        report[path] = (lines: lines, tested: int.parse(count));
     }
   }
-  return files;
+  return report;
 }
+
+/// What the tests open, by themselves or through what they open. The report is
+/// silent about any other file, as if it had nothing to run.
+Set<String> _openedByTests() {
+  final opened = <String>{};
+  final waiting = [
+    for (final path in _dartFiles('test'))
+      if (path.endsWith('_test.dart')) path,
+  ];
+  while (waiting.isNotEmpty) {
+    final path = waiting.removeLast();
+    if (opened.add(path)) waiting.addAll(_openedBy(path));
+  }
+  return opened;
+}
+
+Iterable<String> _openedBy(String path) => _directive
+    .allMatches(File(path).readAsStringSync())
+    .map((match) => (match[1] ?? '').replaceFirst(_self, '/lib/'))
+    .map(Uri.parse('/$path').resolve)
+    .where((target) => !target.hasScheme)
+    .map((target) => target.path.substring(1));
+
+Iterable<String> _dartFiles(String folder) =>
+    Directory(folder)
+        .listSync(recursive: true)
+        .map((entry) => entry.path.replaceAll(r'\', '/'))
+        .where((path) => path.endsWith('.dart'));
+
+const _self = 'package:soldout/';
+final _directive = RegExp(
+  r"^(?:import|export|part)\s+'([^']+)'",
+  multiLine: true,
+);
+final _generated = RegExp(r'\.(?:g|freezed)\.dart$');

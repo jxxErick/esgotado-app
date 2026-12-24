@@ -238,7 +238,7 @@ Só o `config/` conhece a coluna da direita.
 
 **Nome do teste conta o comportamento**, em inglês: `keeps the same key until an answer arrives`.
 
-**Cobertura** é piso, não meta: 80% em `data/`, `domain/` e nos view models, sem contar arquivo gerado. Quem cobra é o `tool/check_coverage.dart`, no CI.
+**Cobertura** é piso, não meta: 80% em `data/`, `domain/` e nos view models, sem contar arquivo gerado. Quem cobra é o `tool/check_coverage.dart`, no CI. O relatório do Flutter se cala sobre o arquivo que nenhum teste abre, então o script procura esses e acusa pelo nome.
 
 ## 7. Ferramentas e CI
 
