@@ -34,7 +34,42 @@ void main() {
     expect(find.byType(NavigationBar), findsNothing);
   });
 
+  testWidgets('beside the rail, the screen has no notch to dodge', (
+    tester,
+  ) async {
+    tester.view.padding = const FakeViewPadding(left: 44);
+    await pumpScreen(tester, opening(0), size: const Size(800, 360));
+
+    final screen = tester.element(find.text('a tela da aba'));
+    expect(MediaQuery.paddingOf(screen).left, 0);
+    expect(tester.getRect(find.text('Eventos')).left, greaterThan(44));
+  });
+
+  testWidgets('a rail that does not fit rolls', (tester) async {
+    final touched = <int>[];
+    await pumpScreen(
+      tester,
+      opening(0, onSelected: touched.add),
+      size: const Size(640, 200),
+      scale: 2,
+    );
+
+    await tester.ensureVisible(find.text('Conta'));
+    await tester.tap(find.text('Conta'));
+
+    expect(touched, [2]);
+  });
+
   for (final platform in const <TargetPlatform>[.android, .iOS]) {
+    testWidgets('the names on the bar of ${platform.name} grow only to 130%', (
+      tester,
+    ) async {
+      await pumpScreen(tester, opening(0), platform: platform, scale: 2);
+
+      final name = tester.renderObject<RenderParagraph>(find.text('Eventos'));
+      expect(name.textScaler.scale(10), 13);
+    });
+
     testWidgets('a wide ${platform.name} has a rail instead', (tester) async {
       await pumpScreen(
         tester,
