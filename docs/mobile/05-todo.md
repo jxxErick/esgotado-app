@@ -1,6 +1,6 @@
 # Esgotado no celular — Plano de tarefas
 
-> **Versão:** 0.1 · **Data:** 24/12/2026 · **Status:** marco A0 pronto em 24/12/2026
+> **Versão:** 0.1 · **Data:** 24/12/2026 · **Status:** marcos A0 (24/12/2026) e A1 (25/12/2026) prontos
 > **Base:** [01-requirements.md](01-requirements.md) · [02-screens.md](02-screens.md) · [03-architecture.md](03-architecture.md) · [04-code-standards.md](04-code-standards.md)
 >
 > Legenda: `[ ]` a fazer · `[~]` em andamento · `[x]` feito · **(RFMxx)** = requisito atendido
@@ -25,11 +25,13 @@ A ordem segue a compra. O mapa vem cedo (A3) porque é a parte com mais chance d
 ## Marco A1 — Eventos
 *Pronto quando:* no celular ligado ao PC, busco um evento da stack local, abro o cartaz e vejo os setores com os lugares livres mudando.
 
-- [ ] **TA1.1** A rede e a demonstração ligadas ao app, com o log só no desenvolvimento; lista com busca, categorias, cidade, puxar e carregar mais; tocar na aba já aberta sobe a lista **(RFM01)**
-- [ ] **TA1.2** Banco cifrado com a chave no cofre e fora de qualquer cópia do celular, e a última lista guardada para quando não há internet **(RNFM03 parte)**
-- [ ] **TA1.3** O cartaz: título que ocupa a largura do papel, com teste para título curto, comprido e com letra em 200%
-- [ ] **TA1.4** Página do evento com a ação de baixo por situação **(RFM02)**
-- [ ] **TA1.5** Compartilhar e ver no mapa **(RFM03)**
+- [x] **TA1.1** A rede e a demonstração ligadas ao app, com o log só no desenvolvimento; lista com busca, categorias, cidade, puxar e carregar mais; tocar na aba já aberta sobe a lista **(RFM01)**
+- [x] **TA1.2** Banco cifrado com a chave no cofre e fora de qualquer cópia do celular, e a última lista guardada para quando não há internet **(RNFM03 parte)**
+- [x] **TA1.3** O cartaz: título que ocupa a largura do papel, com teste para título curto, comprido e com letra em 200%
+- [x] **TA1.4** Página do evento com a ação de baixo por situação e os lugares livres ao vivo: leitura do SSE, foto e stream juntos, reconexão e segundo plano **(RFM02, RNFM08 parte)**
+- [x] **TA1.5** Compartilhar e ver no mapa **(RFM03)**
+
+A leitura do SSE era do A3 e veio antes, porque a página do evento já conta os lugares ao vivo. Até o A3 e o A6 ficarem prontos, "Escolher assentos" e "Entrar na fila" só avisam: "Por enquanto a compra é pelo site. No app, ela chega em breve."
 
 ## Marco A2 — Login
 *Pronto quando:* entro pela página do Keycloak, fecho o app, volto no dia seguinte e continuo logado; saio, e o aparelho não guarda nada.
@@ -42,7 +44,7 @@ A ordem segue a compra. O mapa vem cedo (A3) porque é a parte com mais chance d
 ## Marco A3 — Assentos
 *Pronto quando:* escolho dois assentos com o polegar num mapa de 5.000 lugares, vejo um deles ser tomado por outra pessoa, e a medida do RNFM06 está escrita, batendo ou não.
 
-- [ ] **TA3.1** Leitura do SSE e o mapa que junta foto e stream, com reconexão e segundo plano **(RFM04, RNFM08)**
+- [ ] **TA3.1** A tela do mapa em cima dos lugares ao vivo do A1, um setor por vez; o assento escolhido que outra pessoa pegou sai da escolha com aviso **(RFM04, RNFM08)**
 - [ ] **TA3.2** Desenho do setor: fileiras fixas, miniatura, toque que aproxima e toque que escolhe **(RFM04)**
 - [ ] **TA3.3** Medir num Android de verdade com 5.000 lugares; se não passar, `drawRawAtlas` **(RNFM06)**
 - [ ] **TA3.4** Escolha por lista, que abre primeiro com o leitor de tela **(RFM05)**
@@ -88,7 +90,7 @@ A ordem segue a compra. O mapa vem cedo (A3) porque é a parte com mais chance d
 
 - [ ] **TA8.1** Demonstração completa: fila acelerada, assento tomado, banco de mentira e portaria **(RFM27)**
 - [ ] **TA8.2** Auditoria com a `impeccable`, TalkBack em todas as telas, letra em 200% e revisão dos textos **(RNFM05, RNFM11)**
-- [ ] **TA8.3** Telas largas: 600 e 840 dp **(RNFM01)**
+- [ ] **TA8.3** Telas largas em duas colunas: 600 e 840 dp **(RNFM01)**
 - [ ] **TA8.4** Medir a partida e o mapa em modo final, e escrever os números **(RNFM06, RNFM07)**
 - [ ] **TA8.5** README com prints de iPhone e Android, vídeo curto e como rodar
 - [ ] **TA8.6** APK da demonstração numa release do GitHub

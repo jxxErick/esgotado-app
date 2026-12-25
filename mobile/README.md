@@ -16,7 +16,7 @@ fvm flutter pub get
 fvm dart run build_runner build
 ```
 
-O último comando gera o código que lê o JSON da API. Ele não vai para o Git, então repita quando mudar um arquivo de `lib/data/models/`.
+O último comando gera o código que lê o JSON da API, o do banco e o dos estados das telas. Ele não vai para o Git, então repita quando mudar um modelo, uma tabela ou um estado.
 
 São dois apps do mesmo código, e cabem juntos no celular:
 
@@ -24,6 +24,15 @@ São dois apps do mesmo código, e cabem juntos no celular:
 |---|---|---|
 | Fala com | O servidor em `SITE_URL` | Ninguém: o servidor de mentira vai dentro |
 | Rodar | `fvm flutter run` | `fvm flutter run --flavor demo -t lib/main_demo.dart` |
+
+Sem `SITE_URL`, o servidor é `http://localhost:8040`, a stack deste PC. O `localhost` do celular é ele mesmo, então ligue-o no cabo, com a depuração USB ativada, e mande essa porta para o PC. Num emulador é igual:
+
+```powershell
+adb reverse tcp:8040 tcp:8040
+fvm flutter run
+```
+
+Outro servidor vai na compilação e precisa ser HTTPS: `fvm flutter run --dart-define=SITE_URL=https://…`.
 
 ## Conferir
 
@@ -38,7 +47,7 @@ fvm dart run tool/check_coverage.dart
 
 Quando uma peça muda de cara de propósito, `fvm flutter test --update-goldens` desenha de novo as imagens que os testes comparam.
 
-Para ver o app andando, com um emulador ligado, rode da raiz do repositório. O script instala a demonstração, passa pelas abas e deixa uma foto de cada tela em `photos/`:
+Para ver o app andando, com um emulador ligado, rode da raiz do repositório. O script instala a demonstração, passa pelas telas e deixa uma foto de cada uma em `photos/`:
 
 ```powershell
 cd mobile
