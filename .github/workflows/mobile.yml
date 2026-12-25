@@ -113,10 +113,10 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
+      # with no cache: here it takes three times as long to keep Flutter as to download it
       - uses: subosito/flutter-action@v2
         with:
           flutter-version-file: mobile/.fvmrc
-          cache: true
       - run: flutter pub get --enforce-lockfile
       - run: dart run build_runner build
       - run: flutter build ios --simulator --debug --flavor demo -t lib/main_demo.dart
