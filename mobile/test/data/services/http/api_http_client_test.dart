@@ -55,6 +55,12 @@ void main() {
     expect(sent.headers['accept'], contains('application/problem+json'));
   });
 
+  test('an answer may have nothing to tell', () async {
+    final result = await saying(200, '{}').get('/', read: title);
+
+    expect((result as Ok<Object?>).value, isNull);
+  });
+
   test('writes JSON', () async {
     await saying(
       201,
@@ -256,6 +262,28 @@ void main() {
     });
   });
 
+  group('a large answer, read away from the screen,', () {
+    // Outside of the test, or the other isolate would get all that is around.
+    test('comes out the same', () async {
+      final result = await saying(
+        200,
+        _large({'title': 'Sarau de São João'}),
+      ).get('/', read: _titleOf);
+
+      expect((result as Ok<String>).value, 'Sarau de São João');
+    });
+
+    test('still tells the log what is wrong with it', () async {
+      final log = <String>[];
+      final records = Logger.root.onRecord.listen((it) => log.add(it.message));
+      addTearDown(records.cancel);
+
+      await failureOf(saying(200, _large({})).get('/', read: _titleOf));
+
+      expect(log, ['The answer to GET / has a bad EventApiModel.title']);
+    });
+  });
+
   test('a bug is not a failure: it goes up', () async {
     await expectLater(
       saying(200, '{}').get<void>('/', read: (_) => throw StateError('bug')),
@@ -263,6 +291,14 @@ void main() {
     );
   });
 }
+
+String _large(Json json) =>
+    jsonEncode({...json, 'seats': List.filled(20000, 'A1')});
+
+String _titleOf(Json json) => switch (json['title']) {
+  final String title => title,
+  _ => throw CheckedFromJsonException(json, 'title', 'EventApiModel', 'None'),
+};
 
 Stream<List<int>> _halfAnAnswer() async* {
   yield utf8.encode('{"tit');
