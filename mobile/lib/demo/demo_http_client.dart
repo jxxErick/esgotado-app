@@ -3,9 +3,9 @@ import 'dart:io';
 
 import 'package:clock/clock.dart';
 import 'package:http/http.dart' as http;
+import 'package:soldout/demo/demo_event.dart';
 import 'package:soldout/demo/demo_events.dart';
-
-typedef _Answer = ({int status, Map<String, Object?> body});
+import 'package:soldout/demo/demo_seats.dart';
 
 /// The server of the demo, which lives inside the app: the routes and the JSON
 /// of the API, and nothing ever leaves the phone.
@@ -21,26 +21,39 @@ class DemoHttpClient extends http.BaseClient {
     'OTHER',
   };
 
+  /// Slow enough to be read, and fast enough to be noticed.
+  static const _pace = Duration(seconds: 5);
+
+  final Map<String, DemoEvent> _events = {
+    for (final event in demoEvents) event.id: event,
+  };
+  final _seats = <String, DemoSeats>{};
+
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
-    final answer = switch ((request.method, request.url.path)) {
-      ('GET', '/api/catalog/events') => _showcase(request.url.queryParameters),
-      _ => _problem(
-        HttpStatus.notFound,
-        type: 'not-found',
-        title: 'Não encontrado',
-        detail: 'Esse endereço não existe.',
+    final http.BaseRequest(:method, :url) = request;
+    final answer = switch ((method, url.pathSegments)) {
+      ('GET', ['api', 'catalog', 'events']) => _showcase(url.queryParameters),
+      ('GET', ['api', 'catalog', 'events', final id]) => _of(
+        id,
+        (event) => _ok(event.toDetailsJson(clock.now())),
       ),
+      ('GET', ['api', 'booking', 'events', final id, 'seats']) => _of(
+        id,
+        (event) => _ok(_seatsOf(event).toMapJson(clock.now())),
+      ),
+      ('GET', ['api', 'booking', 'events', final id, 'seats', 'stream']) => _of(
+        id,
+        (event) => _live(_seatsOf(event)),
+      ),
+      _ => _notFound('Esse endereço não existe.'),
     };
-    final isProblem = answer.status >= 400;
     return http.StreamedResponse(
-      Stream.value(utf8.encode(jsonEncode(answer.body))),
+      answer.body,
       answer.status,
       request: request,
       headers: {
-        HttpHeaders.contentTypeHeader: isProblem
-            ? 'application/problem+json'
-            : 'application/json',
+        HttpHeaders.contentTypeHeader: answer.type,
         HttpHeaders.dateHeader: HttpDate.format(clock.now()),
       },
     );
@@ -60,68 +73,76 @@ class DemoHttpClient extends http.BaseClient {
     final today = clock.now();
     final found = [
       for (final event in demoEvents)
-        if ((category == null || event.category == category) &&
-            (city.isEmpty || _plain(event.city) == _plain(city)) &&
-            _plain('${event.title} ${event.venueName} ${event.city}')
-                .contains(_plain(text)))
-          event,
+        if (event.isFoundBy(text: text, city: city, category: category)) event,
     ]..sort((a, b) => a.startsAt(today).compareTo(b.startsAt(today)));
-    return (
-      status: HttpStatus.ok,
-      body: {
-        'events': [
-          for (final event in found.skip(page * size).take(size))
-            event.toShowcaseJson(today),
-        ],
-        'page': page,
-        'size': size,
-        'totalEvents': found.length,
-        'totalPages': (found.length / size).ceil(),
-      },
-    );
+    return _ok({
+      'events': [
+        for (final event in found.skip(page * size).take(size))
+          event.toShowcaseJson(today),
+      ],
+      'page': page,
+      'size': size,
+      'totalEvents': found.length,
+      'totalPages': (found.length / size).ceil(),
+    });
   }
 
-  static final _Answer _refused = _problem(
+  _Answer _of(String eventId, _Answer Function(DemoEvent event) answer) =>
+      switch (_events[eventId]) {
+        final event? => answer(event),
+        null => _notFound('Evento não encontrado.'),
+      };
+
+  DemoSeats _seatsOf(DemoEvent event) =>
+      _seats.putIfAbsent(event.id, () => DemoSeats(event));
+
+  /// Things only happen while there is somebody to see them.
+  _Answer _live(DemoSeats seats) => (
+    status: HttpStatus.ok,
+    type: 'text/event-stream',
+    body: Stream.periodic(
+      _pace,
+      (_) => utf8.encode(switch (seats.change()) {
+        final change? => 'event:seats-changed\ndata: ${jsonEncode(change)}\n\n',
+        null => ':keep-alive\n\n',
+      }),
+    ),
+  );
+
+  _Answer _ok(Map<String, Object?> json) =>
+      _say(HttpStatus.ok, 'application/json', json);
+
+  _Answer _notFound(String detail) => _problem(
+    HttpStatus.notFound,
+    type: 'not-found',
+    title: 'Não encontrado',
+    detail: detail,
+  );
+
+  _Answer get _refused => _problem(
     HttpStatus.badRequest,
     type: 'bad-request',
     title: 'Dados inválidos',
     detail: 'Confira os dados enviados.',
   );
 
-  static _Answer _problem(
+  _Answer _problem(
     int status, {
     required String type,
     required String title,
     required String detail,
-  }) => (
+  }) => _say(status, 'application/problem+json', {
+    'type': 'urn:soldout:problem:$type',
+    'title': title,
+    'status': status,
+    'detail': detail,
+  });
+
+  _Answer _say(int status, String type, Map<String, Object?> json) => (
     status: status,
-    body: {
-      'type': 'urn:soldout:problem:$type',
-      'title': title,
-      'status': status,
-      'detail': detail,
-    },
-  );
-
-  static const _accents = {
-    'á': 'a',
-    'à': 'a',
-    'â': 'a',
-    'ã': 'a',
-    'é': 'e',
-    'ê': 'e',
-    'í': 'i',
-    'ó': 'o',
-    'ô': 'o',
-    'õ': 'o',
-    'ú': 'u',
-    'ü': 'u',
-    'ç': 'c',
-  };
-
-  /// "João" and "joao" are the same to the search, as in the catalog.
-  static String _plain(String text) => text.toLowerCase().replaceAllMapped(
-    RegExp('[áàâãéêíóôõúüç]'),
-    (letter) => _accents[letter[0]] ?? '',
+    type: type,
+    body: Stream.value(utf8.encode(jsonEncode(json))),
   );
 }
+
+typedef _Answer = ({int status, String type, Stream<List<int>> body});
