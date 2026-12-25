@@ -1,0 +1,26 @@
+{
+  "request": "GET /api/catalog/events/00000000-0000-4000-8000-000000000001",
+  "status": 200,
+  "contentType": "application/json",
+  "body": {
+    "id": "00000000-0000-4000-8000-000000000001",
+    "title": "Forró do Sertão",
+    "description": null,
+    "category": "SHOW",
+    "startsAt": "2035-03-18T01:00:00Z",
+    "venueName": "Casa do Baião",
+    "city": "João Pessoa",
+    "address": "Rua Chile, 3",
+    "maxSeatsPerOrder": 4,
+    "waitingRoomEnabled": false,
+    "sectors": [
+      {
+        "id": "00000000-0000-4000-8000-000000000004",
+        "name": "Plateia",
+        "rowCount": 2,
+        "seatsPerRow": 5,
+        "price": 50.00
+      }
+    ]
+  }
+}

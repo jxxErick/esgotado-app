@@ -1,0 +1,6 @@
+{
+  "request": "GET /api/booking/events/00000000-0000-4000-8000-000000000001/seats/stream",
+  "status": 200,
+  "contentType": "text/event-stream",
+  "body": ":keep-alive\n\nevent:seats-changed\ndata: {\"eventId\":\"00000000-0000-4000-8000-000000000001\",\"seats\":[{\"seatId\":\"00000000-0000-4000-8000-000000000005\",\"status\":\"HELD\"}]}\n\nevent:seats-changed\ndata: {\"eventId\":\"00000000-0000-4000-8000-000000000001\",\"seats\":[{\"seatId\":\"00000000-0000-4000-8000-000000000005\",\"status\":\"AVAILABLE\"}]}\n\n"
+}

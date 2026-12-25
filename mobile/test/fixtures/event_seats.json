@@ -1,0 +1,83 @@
+{
+  "request": "GET /api/booking/events/00000000-0000-4000-8000-000000000001/seats",
+  "status": 200,
+  "contentType": "application/json",
+  "body": {
+    "eventId": "00000000-0000-4000-8000-000000000001",
+    "title": "Forró do Sertão",
+    "venueName": "Casa do Baião",
+    "city": "João Pessoa",
+    "startsAt": "2035-03-18T01:00:00Z",
+    "maxSeatsPerOrder": 4,
+    "sectors": [
+      {
+        "sectorId": "00000000-0000-4000-8000-000000000004",
+        "name": "Plateia",
+        "price": 50.00,
+        "availableSeats": 10,
+        "seats": [
+          {
+            "seatId": "00000000-0000-4000-8000-000000000005",
+            "row": "A",
+            "number": 1,
+            "status": "AVAILABLE"
+          },
+          {
+            "seatId": "00000000-0000-4000-8000-000000000006",
+            "row": "A",
+            "number": 2,
+            "status": "AVAILABLE"
+          },
+          {
+            "seatId": "00000000-0000-4000-8000-000000000007",
+            "row": "A",
+            "number": 3,
+            "status": "AVAILABLE"
+          },
+          {
+            "seatId": "00000000-0000-4000-8000-000000000008",
+            "row": "A",
+            "number": 4,
+            "status": "AVAILABLE"
+          },
+          {
+            "seatId": "00000000-0000-4000-8000-000000000009",
+            "row": "A",
+            "number": 5,
+            "status": "AVAILABLE"
+          },
+          {
+            "seatId": "00000000-0000-4000-8000-000000000010",
+            "row": "B",
+            "number": 1,
+            "status": "AVAILABLE"
+          },
+          {
+            "seatId": "00000000-0000-4000-8000-000000000011",
+            "row": "B",
+            "number": 2,
+            "status": "AVAILABLE"
+          },
+          {
+            "seatId": "00000000-0000-4000-8000-000000000012",
+            "row": "B",
+            "number": 3,
+            "status": "AVAILABLE"
+          },
+          {
+            "seatId": "00000000-0000-4000-8000-000000000013",
+            "row": "B",
+            "number": 4,
+            "status": "AVAILABLE"
+          },
+          {
+            "seatId": "00000000-0000-4000-8000-000000000014",
+            "row": "B",
+            "number": 5,
+            "status": "AVAILABLE"
+          }
+        ]
+      }
+    ]
+  }
+}
