@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:soldout/config/app_config.dart';
 import 'package:soldout/config/start_app.dart';
 import 'package:soldout/demo/demo_http_client.dart';
-import 'package:soldout/ui/features/events/views/events_screen.dart';
+import 'package:soldout/ui/features/events/views/event_ticket.dart';
 
 import '../fakes/fake_phone.dart';
 import 'real_time.dart';
@@ -25,7 +25,7 @@ void main() {
       await emptyPhone();
       await startApp(AppConfig.demo(), network: DemoHttpClient());
     });
-    await waitFor(tester, find.byType(EventsScreen));
+    await waitFor(tester, find.byType(EventTicket));
     return asked;
   }
 
@@ -35,10 +35,12 @@ void main() {
     await settleForReal(tester);
   }
 
-  testWidgets('opens the app from edge to edge', (tester) async {
+  testWidgets('opens the app from edge to edge, with its events', (
+    tester,
+  ) async {
     final asked = await start(tester);
 
-    expect(find.byType(EventsScreen), findsOneWidget);
+    expect(find.byType(EventTicket), findsWidgets);
     expect(
       asked,
       contains(

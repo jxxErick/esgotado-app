@@ -1,36 +1,89 @@
+import 'dart:io';
+
+import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:soldout/app.dart';
 import 'package:soldout/config/app_config.dart';
+import 'package:soldout/config/dependencies.dart';
 import 'package:soldout/config/router.dart';
+import 'package:soldout/data/services/database/app_database.dart';
+import 'package:soldout/data/services/link_service.dart';
+import 'package:soldout/data/services/share_service.dart';
+import 'package:soldout/demo/demo_events.dart';
+import 'package:soldout/demo/demo_http_client.dart';
 import 'package:soldout/ui/features/account/views/account_screen.dart';
 import 'package:soldout/ui/features/account/views/demo_note.dart';
+import 'package:soldout/ui/features/events/views/event_screen.dart';
 import 'package:soldout/ui/features/events/views/events_screen.dart';
 import 'package:soldout/ui/features/tickets/views/tickets_screen.dart';
 
+import 'real_time.dart';
+
 void main() {
   const systems = TargetPlatformVariant({.android, .iOS});
+  final rock = '/eventos/${demoEvents.first.id}';
+  late List<ShareParams> shared;
+  late List<Uri> visited;
+
+  setUp(() {
+    shared = [];
+    visited = [];
+  });
 
   /// What the phone does when somebody touches the icon, or a link.
   Future<GoRouter> open(
     WidgetTester tester, {
     String address = '/',
     AppConfig? config,
+    http.Client? network,
   }) async {
     tester.platformDispatcher.defaultRouteNameTestValue = address;
     addTearDown(tester.platformDispatcher.clearDefaultRouteNameTestValue);
-    final router = buildRouter(config ?? AppConfig.demo());
+    final about = config ?? AppConfig.demo();
+    final router = buildRouter(about);
     addTearDown(router.dispose);
-    await tester.pumpWidget(SoldoutApp(router: router));
-    await tester.pumpAndSettle();
+    await tester.pumpWidget(
+      MultiProvider(
+        providers: [
+          ...buildDependencies(
+            config: about,
+            network: network ?? DemoHttpClient(),
+            database: AppDatabase(NativeDatabase.memory()),
+          ),
+          Provider.value(
+            value: ShareService(
+              share: (what) async {
+                shared.add(what);
+                return ShareResult.unavailable;
+              },
+            ),
+          ),
+          Provider.value(
+            value: LinkService(
+              launch: (address, {mode = .platformDefault}) async {
+                visited.add(address);
+                return true;
+              },
+            ),
+          ),
+        ],
+        child: SoldoutApp(router: router),
+      ),
+    );
+    await settleForReal(tester);
     return router;
   }
 
   Future<void> touch(WidgetTester tester, String words) async {
     await tester.tap(find.text(words));
-    await tester.pumpAndSettle();
+    await settleForReal(tester);
   }
 
   testWidgets('opens on the events', (tester) async {
@@ -81,6 +134,132 @@ void main() {
     expect(find.byType(EventsScreen), findsOneWidget);
   }, variant: systems);
 
+  testWidgets('touching the open tab goes back to its start', (tester) async {
+    await open(tester);
+    final list = find.byType(CustomScrollView);
+    final scrolls = find.descendant(
+      of: list,
+      matching: find.byType(Scrollable),
+    );
+    double howFar() =>
+        tester.state<ScrollableState>(scrolls.first).position.pixels;
+    await tester.drag(list, const Offset(0, -900));
+    await settleForReal(tester);
+    expect(howFar(), greaterThan(0));
+
+    await touch(tester, 'Eventos');
+
+    expect(howFar(), 0);
+  }, variant: systems);
+
+  group('an event', () {
+    testWidgets('opens over the tabs, and goes back to the list', (
+      tester,
+    ) async {
+      await open(tester);
+
+      await tester.tap(find.bySemanticsLabel(RegExp('^Noite do Rock,')));
+      await settleForReal(tester);
+      expect(find.byType(EventScreen), findsOneWidget);
+      expect(find.text('Ingressos').hitTestable(), findsNothing);
+
+      await tester.tap(find.byTooltip('Voltar'));
+      await settleForReal(tester);
+      expect(find.byType(EventScreen), findsNothing);
+      expect(find.byType(EventsScreen), findsOneWidget);
+    }, variant: systems);
+
+    testWidgets('opens from a link, with the list behind it', (tester) async {
+      await open(tester, address: rock);
+      expect(find.byType(EventScreen), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Voltar'));
+      await settleForReal(tester);
+      expect(find.byType(EventsScreen), findsOneWidget);
+    });
+
+    testWidgets('another link opens another event over it', (tester) async {
+      final router = await open(tester, address: rock);
+
+      router.go('/eventos/${demoEvents[1].id}');
+      await settleForReal(tester);
+
+      expect(find.byType(EventScreen), findsOneWidget);
+      expect(find.bySemanticsLabel(demoEvents[1].title), findsOneWidget);
+    });
+
+    testWidgets('an address with no event in it opens the list', (
+      tester,
+    ) async {
+      await open(tester, address: '/eventos/%2e%2e%2fconta');
+
+      expect(find.byType(EventScreen), findsNothing);
+      expect(find.byType(EventsScreen), findsOneWidget);
+    });
+
+    testWidgets('that is gone leads to the others', (tester) async {
+      await open(
+        tester,
+        address: '/eventos/00000000-0000-4000-8000-000000000000',
+      );
+
+      await touch(tester, 'Ver eventos');
+
+      expect(find.byType(EventsScreen), findsOneWidget);
+    });
+
+    for (final (app, config, ending) in [
+      (
+        'the real app',
+        AppConfig(site: 'https://esgotado.test'),
+        'https://esgotado.test$rock',
+      ),
+      ('the demo', AppConfig.demo(), 'Arena Recife, Recife'),
+    ]) {
+      testWidgets('is shared from $app', (tester) async {
+        await open(tester, address: rock, config: config);
+
+        await tester.tap(find.byTooltip('Compartilhar'));
+
+        expect(shared.single.subject, 'Noite do Rock');
+        expect(shared.single.text, startsWith('Noite do Rock\n'));
+        expect(shared.single.text, endsWith('\n$ending'));
+      });
+    }
+
+    testWidgets('has its place on the map of the phone', (tester) async {
+      await open(tester, address: rock);
+
+      await touch(tester, 'Ver no mapa');
+
+      expect(visited.single.queryParameters['q'], startsWith('Arena Recife, '));
+    });
+
+    testWidgets('cannot be bought here yet, and says so', (tester) async {
+      await open(tester, address: rock);
+
+      await touch(tester, 'Entrar na fila');
+
+      expect(find.textContaining('Por enquanto a compra'), findsOneWidget);
+    });
+  });
+
+  testWidgets('with no internet, the list leads to the tickets', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      network: MockClient((_) => throw const SocketException('No network')),
+    );
+    // It tries again by itself, twice, before giving up.
+    await tester.pump(const Duration(seconds: 10));
+    await settleForReal(tester);
+
+    await touch(tester, 'Ver ingressos');
+
+    expect(find.byType(TicketsScreen), findsOneWidget);
+  });
+
   testWidgets('an address that leads nowhere opens the events', (tester) async {
     await open(tester, address: '/pedidos-antigos?de=2019');
 
@@ -91,7 +270,7 @@ void main() {
     final router = await open(tester, address: '/conta');
 
     router.go('/pedidos-antigos?de=2019');
-    await tester.pumpAndSettle();
+    await settleForReal(tester);
 
     expect(find.byType(EventsScreen), findsOneWidget);
   });
@@ -115,7 +294,7 @@ void main() {
     await open(tester, address: '/conta/licencas');
 
     tester.view.physicalSize = const Size(800, 360);
-    await tester.pumpAndSettle();
+    await settleForReal(tester);
 
     expect(find.byType(NavigationRail), findsOneWidget);
     expect(find.byType(LicensePage), findsOneWidget);
@@ -140,7 +319,7 @@ void main() {
     );
     Future<void> back() async {
       await tester.binding.handlePopRoute();
-      await tester.pumpAndSettle();
+      await settleForReal(tester);
     }
 
     await open(tester, address: '/conta/licencas');

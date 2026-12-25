@@ -1,17 +1,511 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:soldout/domain/models/event.dart';
+import 'package:soldout/domain/models/event_category.dart';
+import 'package:soldout/domain/models/event_filter.dart';
+import 'package:soldout/domain/models/failure.dart';
+import 'package:soldout/domain/models/server_clock.dart';
+import 'package:soldout/domain/models/showcase.dart';
+import 'package:soldout/ui/core/widgets/action_button.dart';
+import 'package:soldout/ui/core/widgets/adaptive_spinner.dart';
+import 'package:soldout/ui/core/widgets/long_wait_note.dart';
+import 'package:soldout/ui/core/widgets/search_field.dart';
+import 'package:soldout/ui/features/events/view_models/events_view_model.dart';
+import 'package:soldout/ui/features/events/views/event_ticket.dart';
 import 'package:soldout/ui/features/events/views/events_screen.dart';
 
+import '../../../../fakes/fake_event_repository.dart';
+import '../../../../fakes/fake_settings_repository.dart';
+import '../../../../fakes/some_events.dart';
 import '../../../for_everyone.dart';
 
+const _busy = ServerFailure(
+  status: 503,
+  type: 'urn:soldout:problem:busy',
+  title: 'Muita gente ao mesmo tempo',
+  detail: 'Tente de novo em alguns segundos.',
+);
+
 void main() {
-  testForEveryone('with nothing on sale', () => const EventsScreen());
+  late FakeEventRepository events;
+  late FakeSettingsRepository settings;
+  late List<String> opened;
+  late int askedForTickets;
+
+  final some = [
+    someEvent(1, title: 'Noite do Rock', hasWaitingRoom: true),
+    someEvent(2, title: 'Rock de Garagem', city: 'Olinda'),
+    someEvent(3, title: 'Encontro Nacional de Contadores de Histórias'),
+  ];
+
+  setUp(() {
+    settings = FakeSettingsRepository();
+    opened = [];
+    askedForTickets = 0;
+  });
+
+  /// The screen as the router opens it, on January 10th, 2027.
+  Widget screenOf(FakeEventRepository repository) {
+    events = repository;
+    final viewModel = EventsViewModel(
+      events: repository,
+      settings: settings,
+      clock: ServerClock()
+        ..learn(DateTime(2027, 1, 10, 20, 9), trip: Duration.zero),
+    );
+    addTearDown(viewModel.dispose);
+    unawaited(viewModel.open.execute());
+    return EventsScreen(
+      viewModel: viewModel,
+      onOpenEvent: opened.add,
+      onSeeTickets: () => askedForTickets++,
+    );
+  }
+
+  FakeEventRepository catalog([List<Event>? list]) =>
+      FakeEventRepository(events: list ?? some);
+  FakeEventRepository offline({bool hasKept = true}) => FakeEventRepository()
+    ..failure = const OfflineFailure()
+    ..kept = hasKept
+        ? Showcase(
+            filter: const EventFilter(),
+            events: some,
+            listedAt: DateTime(2027, 1, 10, 18, 2),
+          )
+        : null;
+  Future<void> never() => Completer<void>().future;
+
+  group('for everyone:', () {
+    testForEveryone('the list', () => screenOf(catalog()));
+    testForEveryone(
+      'the wait',
+      isMoving: true,
+      () => screenOf(catalog()..delay = never()),
+    );
+    testForEveryone('nothing on sale', () => screenOf(catalog([])));
+    testForEveryone('nothing found', () {
+      settings = FakeSettingsRepository(city: 'Caruaru');
+      return screenOf(catalog());
+    });
+    testForEveryone('no internet', () => screenOf(offline()));
+    testForEveryone(
+      'no internet, and nothing kept',
+      () => screenOf(offline(hasKept: false)),
+    );
+    testForEveryone(
+      'a problem of the server',
+      () => screenOf(catalog()..failure = _busy),
+    );
+  });
+
+  Future<void> open(WidgetTester tester, FakeEventRepository repository) =>
+      pumpScreen(tester, screenOf(repository));
+
+  Future<void> touch(WidgetTester tester, String words) async {
+    await tester.tap(find.text(words));
+    await tester.pumpAndSettle();
+  }
+
+  Finder ticketOf(String title) => find.bySemanticsLabel(RegExp('^$title,'));
+
+  Future<void> goDown(WidgetTester tester, double distance) async {
+    await tester.drag(find.byType(CustomScrollView), Offset(0, -distance));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('opens the event that was touched', (tester) async {
+    await open(tester, catalog());
+
+    await tester.tap(ticketOf('Noite do Rock'));
+
+    expect(opened, ['event-1']);
+  });
 
   testWidgets('says that nothing is on sale', (tester) async {
-    await pumpScreen(tester, const EventsScreen());
+    await open(tester, catalog([]));
 
     expect(
       find.text('Nenhum evento à venda por enquanto. Volte daqui a pouco!'),
       findsOneWidget,
     );
+    expect(find.text('Limpar filtros'), findsNothing);
+  });
+
+  group('searching', () {
+    testWidgets('shows only what was found', (tester) async {
+      await open(tester, catalog());
+
+      await tester.enterText(find.byType(TextField), 'garagem');
+      await tester.pumpAndSettle(const Duration(milliseconds: 300));
+
+      expect(find.byType(EventTicket), findsOneWidget);
+      expect(ticketOf('Rock de Garagem'), findsOneWidget);
+    });
+
+    testWidgets('a touch wipes what was written', (tester) async {
+      await open(tester, catalog());
+      expect(find.byTooltip('Limpar'), findsNothing);
+      await tester.enterText(find.byType(TextField), 'garagem');
+      await tester.pumpAndSettle(const Duration(milliseconds: 300));
+
+      await tester.tap(find.byTooltip('Limpar'));
+      await tester.pumpAndSettle(const Duration(milliseconds: 300));
+
+      expect(find.text('garagem'), findsNothing);
+      expect(events.asked.last.filter, const EventFilter());
+    });
+
+    testWidgets('with nothing found, the filters can be cleared', (
+      tester,
+    ) async {
+      settings = FakeSettingsRepository(city: 'Recife');
+      await open(tester, catalog());
+      await tester.enterText(find.byType(TextField), 'xaxado');
+      await tester.pumpAndSettle(const Duration(milliseconds: 300));
+      expect(find.text('Nenhum evento encontrado.'), findsOneWidget);
+
+      await touch(tester, 'Limpar filtros');
+
+      expect(find.text('xaxado'), findsNothing);
+      expect(find.byType(EventTicket), findsWidgets);
+      expect(events.asked.last.filter, const EventFilter());
+    });
+
+    testWidgets('a category narrows the list, and is marked', (tester) async {
+      await open(tester, catalog());
+
+      await touch(tester, 'Show');
+
+      expect(events.asked.last.filter, const EventFilter(category: .show));
+      expect(
+        tester.getSemantics(find.text('Show')),
+        isSemantics(hasSelectedState: true, isSelected: true),
+      );
+      expect(
+        tester.getSemantics(find.text('Tudo')),
+        isSemantics(hasSelectedState: true, isSelected: false),
+      );
+
+      await touch(tester, 'Tudo');
+
+      expect(events.asked.last.filter, const EventFilter());
+    });
+
+    testWidgets('every category has a name', (tester) async {
+      await open(tester, catalog());
+
+      for (final name in ['Show', 'Festival', 'Teatro', 'Comédia', 'Esporte']) {
+        expect(find.text(name), findsOneWidget);
+      }
+      expect(find.text('Outros'), findsOneWidget);
+      expect(EventCategory.values, hasLength(6));
+    });
+  });
+
+  group('the city', () {
+    testWidgets('is chosen among the ones that have events', (tester) async {
+      await open(tester, catalog());
+
+      await touch(tester, 'Cidade');
+      await touch(tester, 'Olinda');
+
+      expect(events.asked.last.filter, const EventFilter(city: 'Olinda'));
+      expect(find.byType(EventTicket), findsOneWidget);
+      expect(await settings.city(), 'Olinda');
+      expect(
+        tester.getSemantics(find.text('Olinda')),
+        isSemantics(label: 'Cidade\nOlinda', isButton: true),
+      );
+    });
+
+    testWidgets('is marked, and can be let go', (tester) async {
+      settings = FakeSettingsRepository(city: 'Olinda');
+      await open(tester, catalog());
+
+      await touch(tester, 'Olinda');
+      expect(
+        tester.getSemantics(find.text('Olinda').last),
+        isSemantics(isSelected: true),
+      );
+      await touch(tester, 'Qualquer cidade');
+
+      expect(events.asked.last.filter, const EventFilter());
+      expect(await settings.city(), isEmpty);
+    });
+
+    testWidgets('is found with no accent, by a piece of the name', (
+      tester,
+    ) async {
+      await open(tester, catalog([...some, someEvent(4, city: 'Jaboatão')]));
+      await touch(tester, 'Cidade');
+
+      await tester.enterText(find.byType(TextField).last, 'boatao');
+      await tester.pumpAndSettle();
+      expect(find.text('Olinda'), findsNothing);
+      await touch(tester, 'Jaboatão');
+
+      expect(events.asked.last.filter, const EventFilter(city: 'Jaboatão'));
+    });
+
+    testWidgets('the key of the keyboard takes the only one left', (
+      tester,
+    ) async {
+      await open(tester, catalog());
+      await touch(tester, 'Cidade');
+
+      await tester.enterText(find.byType(TextField).last, 'oli');
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+
+      expect(events.asked.last.filter, const EventFilter(city: 'Olinda'));
+    });
+
+    testWidgets('and with nothing written, takes them all', (tester) async {
+      settings = FakeSettingsRepository(city: 'Olinda');
+      await open(tester, catalog([someEvent(1, city: 'Olinda')]));
+      await touch(tester, 'Olinda');
+
+      await tester.showKeyboard(find.byType(TextField).last);
+      await tester.testTextInput.receiveAction(TextInputAction.search);
+      await tester.pumpAndSettle();
+
+      expect(events.asked.last.filter, const EventFilter());
+    });
+
+    testWidgets('may be one that the app does not know', (tester) async {
+      await open(tester, catalog());
+      await touch(tester, 'Cidade');
+
+      await tester.enterText(find.byType(TextField).last, 'Caruaru');
+      await tester.pumpAndSettle();
+      await touch(tester, 'Procurar em “Caruaru”');
+
+      expect(events.asked.last.filter, const EventFilter(city: 'Caruaru'));
+      expect(find.text('Nenhum evento encontrado.'), findsOneWidget);
+    });
+
+    testWidgets('can be left as it was', (tester) async {
+      await open(tester, catalog());
+      await touch(tester, 'Cidade');
+      final before = events.asked.length;
+
+      await tester.tap(find.byTooltip('Fechar'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Qualquer cidade'), findsNothing);
+      expect(events.asked, hasLength(before));
+    });
+
+    testWidgets('while the answer does not come, the ones on the list do', (
+      tester,
+    ) async {
+      await open(tester, catalog());
+      events.delay = never();
+
+      await touch(tester, 'Cidade');
+
+      expect(find.text('Recife'), findsOneWidget);
+      expect(find.text('Olinda'), findsOneWidget);
+    });
+  });
+
+  group('waiting', () {
+    testWidgets('says nothing of a quick answer', (tester) async {
+      final answer = Completer<void>();
+      await open(tester, catalog());
+      events.delay = answer.future;
+
+      await tester.tap(find.text('Show'));
+      await tester.pump(const Duration(milliseconds: 200));
+
+      expect(find.byType(EventTicket), findsWidgets);
+      expect(find.byType(BlankTickets), findsNothing);
+      answer.complete();
+    });
+
+    testWidgets('after a while there are blank tickets, and then a word', (
+      tester,
+    ) async {
+      await pumpScreen(
+        tester,
+        screenOf(catalog()..delay = never()),
+        isMoving: true,
+      );
+
+      expect(find.byType(BlankTickets), findsOneWidget);
+      expect(find.byType(LongWaitNote), findsNothing);
+
+      await tester.pump(const Duration(seconds: 4));
+
+      expect(find.byType(LongWaitNote), findsOneWidget);
+      expect(find.byType(BlankTickets), findsOneWidget);
+    });
+  });
+
+  group('the list', () {
+    final long = [for (var i = 0; i < 30; i++) someEvent(i)];
+
+    testWidgets('grows when its end comes close', (tester) async {
+      await open(tester, catalog(long));
+      expect(events.asked.map((it) => it.page), [0]);
+
+      await goDown(tester, 2000);
+
+      expect(events.asked.map((it) => it.page), containsAllInOrder([0, 1]));
+    });
+
+    testWidgets('grows by itself when it does not fill the screen', (
+      tester,
+    ) async {
+      await pumpScreen(
+        tester,
+        screenOf(catalog(long)),
+        size: const Size(360, 2400),
+      );
+
+      expect(events.asked.map((it) => it.page), [0, 1]);
+    });
+
+    testWidgets('tells when it could not grow, and tries when asked', (
+      tester,
+    ) async {
+      await open(tester, catalog(long));
+      events.failure = const OfflineFailure();
+      await goDown(tester, 2500);
+      await goDown(tester, 2500);
+      expect(find.text('Não deu para carregar mais eventos.'), findsOneWidget);
+      final asked = events.asked.length;
+
+      events.failure = null;
+      await touch(tester, 'Tentar de novo');
+
+      expect(events.asked.length, greaterThan(asked));
+      expect(find.text('Não deu para carregar mais eventos.'), findsNothing);
+    });
+
+    testWidgets('shows that it is growing only when it takes long', (
+      tester,
+    ) async {
+      final answer = Completer<void>();
+      await open(tester, catalog(long));
+      events.delay = answer.future;
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -2500));
+      await tester.pump();
+      expect(find.byType(AdaptiveSpinner), findsNothing);
+
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(find.byType(AdaptiveSpinner), findsOneWidget);
+      answer.complete();
+      await tester.pumpAndSettle();
+      expect(find.byType(AdaptiveSpinner), findsNothing);
+    });
+
+    testWidgets('is asked for again when pulled', (tester) async {
+      await open(tester, catalog());
+      expect(events.asked, hasLength(1));
+
+      await tester.fling(
+        find.byType(CustomScrollView),
+        const Offset(0, 400),
+        1000,
+      );
+      await tester.pumpAndSettle();
+
+      expect(events.asked, hasLength(2));
+    });
+
+    testWidgets('goes back to its start with another filter', (tester) async {
+      await open(tester, catalog(long));
+      await goDown(tester, 1500);
+      await goDown(tester, -200);
+
+      await touch(tester, 'Show');
+
+      final scroll = tester.state<ScrollableState>(
+        find.byType(Scrollable).first,
+      );
+      expect(scroll.position.pixels, 0);
+    });
+
+    testWidgets('takes the filters away, and brings them back', (tester) async {
+      await open(tester, catalog(long));
+      expect(find.byType(SearchField).hitTestable(), findsOneWidget);
+
+      await goDown(tester, 600);
+      expect(find.byType(SearchField).hitTestable(), findsNothing);
+
+      await goDown(tester, -100);
+      expect(find.byType(SearchField).hitTestable(), findsOneWidget);
+    });
+  });
+
+  group('with no internet', () {
+    testWidgets('shows the last list, and its hour', (tester) async {
+      await open(tester, offline());
+
+      expect(find.text('Sem internet'), findsOneWidget);
+      expect(find.text('Última lista, de hoje às 18:02'), findsOneWidget);
+      expect(ticketOf('Noite do Rock'), findsOneWidget);
+      expect(find.byType(SearchField), findsNothing);
+    });
+
+    testWidgets('leads to the tickets, that still open', (tester) async {
+      await open(tester, offline());
+
+      await touch(tester, 'Ver ingressos');
+
+      expect(askedForTickets, 1);
+    });
+
+    testWidgets('tries again, and says so', (tester) async {
+      await open(tester, offline());
+      final answer = Completer<void>();
+      events
+        ..failure = null
+        ..delay = answer.future;
+
+      await tester.tap(find.text('Tentar de novo'));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('Tentando…'), findsOneWidget);
+      expect(find.text('Sem internet'), findsOneWidget);
+
+      answer.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Sem internet'), findsNothing);
+      expect(find.byType(SearchField), findsOneWidget);
+    });
+
+    testWidgets('who was searching can still change the search', (
+      tester,
+    ) async {
+      await open(tester, catalog());
+      events.failure = const OfflineFailure();
+
+      await tester.enterText(find.byType(TextField), 'garagem');
+      await tester.pumpAndSettle(const Duration(milliseconds: 300));
+
+      expect(find.text('Sem internet'), findsOneWidget);
+      expect(find.byType(SearchField), findsOneWidget);
+      expect(find.byType(EventTicket), findsNothing);
+    });
+  });
+
+  testWidgets('a problem of the server is told in its own words', (
+    tester,
+  ) async {
+    await open(tester, catalog()..failure = _busy);
+
+    expect(find.text(_busy.title), findsOneWidget);
+    expect(find.text(_busy.detail), findsOneWidget);
+    expect(find.text('Ver ingressos'), findsNothing);
+
+    events.failure = null;
+    await touch(tester, 'Tentar de novo');
+
+    expect(find.byType(ActionButton), findsNothing);
+    expect(find.byType(EventTicket), findsWidgets);
   });
 }
