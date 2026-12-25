@@ -33,6 +33,19 @@ void main() {
     });
   }
 
+  testWidgets('on a phone lying down, dodges the camera', (tester) async {
+    tester.view.padding = const FakeViewPadding(left: 44);
+    await pumpScreen(
+      tester,
+      const TabPage(title: 'Conta', children: [Placeholder()]),
+      size: const Size(640, 360),
+    );
+
+    final piece = tester.getRect(find.byType(Placeholder));
+    expect(piece.left, 44 + 24);
+    expect(piece.right, 640 - 24);
+  });
+
   testWidgets('its end rolls up to above the bar of the system', (
     tester,
   ) async {
