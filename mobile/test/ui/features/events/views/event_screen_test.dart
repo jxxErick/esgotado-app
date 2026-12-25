@@ -1,0 +1,374 @@
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:soldout/domain/models/event_details.dart';
+import 'package:soldout/domain/models/failure.dart';
+import 'package:soldout/domain/models/live_seats.dart';
+import 'package:soldout/domain/models/seat_map.dart';
+import 'package:soldout/domain/models/server_clock.dart';
+import 'package:soldout/ui/core/theme/app_colors.dart';
+import 'package:soldout/ui/core/widgets/action_button.dart';
+import 'package:soldout/ui/core/widgets/adaptive_bar.dart';
+import 'package:soldout/ui/core/widgets/long_wait_note.dart';
+import 'package:soldout/ui/core/widgets/poster_title.dart';
+import 'package:soldout/ui/features/events/view_models/event_view_model.dart';
+import 'package:soldout/ui/features/events/views/event_page.dart';
+import 'package:soldout/ui/features/events/views/event_screen.dart';
+
+import '../../../../fakes/fake_event_repository.dart';
+import '../../../../fakes/fake_seat_repository.dart';
+import '../../../../fakes/some_events.dart';
+import '../../../../fakes/some_seats.dart';
+import '../../../for_everyone.dart';
+
+const _notFound = ServerFailure(
+  status: 404,
+  type: 'urn:soldout:problem:not-found',
+  title: 'Não encontrado',
+  detail: 'Evento não encontrado.',
+);
+
+void main() {
+  late FakeEventRepository events;
+  late FakeSeatRepository seats;
+  late List<Object?> asked;
+  late bool hasMap;
+
+  setUp(() {
+    events = FakeEventRepository();
+    seats = FakeSeatRepository();
+    asked = [];
+    hasMap = true;
+  });
+
+  final startsAt = DateTime(2027, 1, 16, 21);
+  Future<void> never() => Completer<void>().future;
+
+  /// The screen as the router opens it, some days before the event.
+  Widget screenOf({EventDetails? event, DateTime? now, SeatMap? map}) {
+    events.event = event ?? someDetails(startsAt: startsAt);
+    final viewModel = EventViewModel(
+      eventId: 'event-1',
+      events: events,
+      seats: seats,
+      clock: ServerClock()
+        ..learn(now ?? DateTime(2027, 1, 10, 20), trip: Duration.zero),
+    );
+    addTearDown(viewModel.dispose);
+    unawaited(viewModel.load.execute());
+    if (map != null) seats.say(LiveSeats(isLive: true, map: map));
+    return EventScreen(
+      viewModel: viewModel,
+      onBack: () => asked.add('back'),
+      onShare: (event, from) => asked.add((event.title, from)),
+      onSeeOnMap: (event) async {
+        asked.add('map of ${event.venueName}');
+        return hasMap;
+      },
+      onChooseSeats: (sector) => asked.add('seats of $sector'),
+      onJoinLine: () => asked.add('line'),
+    );
+  }
+
+  group('for everyone:', () {
+    testForEveryone('with seats left', () => screenOf(map: someSeats()));
+    testForEveryone(
+      'with a line, and a lot to say',
+      () => screenOf(
+        map: someSeats(box: 1, stalls: 0),
+        event: someDetails(
+          startsAt: startsAt,
+          title: 'Encontro Nacional de Contadores de Histórias do Sertão',
+          description: 'Três palcos. ' * 30,
+          hasWaitingRoom: true,
+        ),
+      ),
+    );
+    testForEveryone(
+      'with no seat left',
+      () => screenOf(map: someSeats(box: 0, stalls: 0)),
+    );
+    testForEveryone(
+      'after it began',
+      () => screenOf(now: startsAt, map: someSeats()),
+    );
+    testForEveryone('before the seats', isMoving: true, screenOf);
+    testForEveryone('the wait', isMoving: true, () {
+      events.delay = never();
+      return screenOf();
+    });
+    testForEveryone('no internet', () {
+      events.failure = const OfflineFailure();
+      return screenOf();
+    });
+    testForEveryone('an event that does not exist', () {
+      events.failure = _notFound;
+      return screenOf();
+    });
+  });
+
+  Future<void> open(
+    WidgetTester tester, {
+    EventDetails? event,
+    DateTime? now,
+    SeatMap? map,
+  }) => pumpScreen(
+    tester,
+    screenOf(event: event, now: now, map: map ?? someSeats()),
+  );
+
+  Future<void> touch(WidgetTester tester, String words) async {
+    await tester.tap(find.text(words));
+    await tester.pumpAndSettle();
+  }
+
+  /// The first frame brings the news to the screen, that shows it on the next.
+  Future<void> hear(WidgetTester tester, LiveSeats news) async {
+    seats.say(news);
+    await tester.pump();
+    await tester.pump();
+  }
+
+  Future<void> change(WidgetTester tester, List<AppLifecycleState> states) {
+    states.forEach(tester.binding.handleAppLifecycleStateChanged);
+    return tester.pump();
+  }
+
+  bool isOff(WidgetTester tester) =>
+      tester.widget<ActionButton>(find.byType(ActionButton)).onPressed == null;
+
+  testWidgets('tells what, when and where', (tester) async {
+    await open(
+      tester,
+      event: someDetails(
+        startsAt: startsAt,
+        description: 'Três bandas e um palco.',
+      ),
+    );
+
+    expect(find.byType(PosterTitle), findsOneWidget);
+    expect(
+      find.bySemanticsLabel('Sábado, 16 de janeiro, às 21:00'),
+      findsOneWidget,
+    );
+    expect(find.text('Arena Recife'), findsOneWidget);
+    expect(find.text('Av. do Cais, 500, Recife'), findsOneWidget);
+    expect(find.text('Três bandas e um palco.'), findsOneWidget);
+  });
+
+  testWidgets('goes back', (tester) async {
+    await open(tester);
+
+    await tester.tap(find.byTooltip('Voltar'));
+
+    expect(asked, ['back']);
+  });
+
+  testWidgets('shares it from where the button is', (tester) async {
+    await open(tester);
+    final button = tester.getRect(find.byTooltip('Compartilhar'));
+
+    await tester.tap(find.byTooltip('Compartilhar'));
+
+    final (title, from) = asked.single! as (String, Rect);
+    expect(title, 'Noite do Rock');
+    expect(from.overlaps(button), isTrue);
+  });
+
+  testWidgets('the name goes to the bar when the poster leaves', (
+    tester,
+  ) async {
+    bool isInTheBar() =>
+        tester.widget<AdaptiveBar>(find.byType(AdaptiveBar)).showsTitle;
+    await open(
+      tester,
+      event: someDetails(startsAt: startsAt, description: 'Um palco. ' * 80),
+    );
+    expect(isInTheBar(), isFalse);
+
+    await tester.drag(find.byType(ListView), const Offset(0, -500));
+    await tester.pumpAndSettle();
+    expect(isInTheBar(), isTrue);
+
+    await tester.drag(find.byType(ListView), const Offset(0, 500));
+    await tester.pumpAndSettle();
+    expect(isInTheBar(), isFalse);
+  });
+
+  group('the map of the phone', () {
+    testWidgets('opens where it is', (tester) async {
+      await open(tester);
+
+      await touch(tester, 'Ver no mapa');
+
+      expect(asked, ['map of Arena Recife']);
+      expect(find.byType(SnackBar), findsNothing);
+    });
+
+    testWidgets('says so when there is none', (tester) async {
+      hasMap = false;
+      await open(tester);
+
+      await touch(tester, 'Ver no mapa');
+
+      expect(
+        find.text('Não deu para abrir o mapa neste aparelho.'),
+        findsOneWidget,
+      );
+    });
+  });
+
+  group('what there is to do', () {
+    testWidgets('with no line, choose the seats', (tester) async {
+      await open(tester);
+
+      expect(find.text('Até 4 por pedido'), findsOneWidget);
+      await touch(tester, 'Escolher assentos');
+
+      expect(asked, ['seats of null']);
+    });
+
+    testWidgets('with a line, join it', (tester) async {
+      await open(
+        tester,
+        event: someDetails(startsAt: startsAt, hasWaitingRoom: true),
+      );
+
+      expect(find.text('Você escolhe os assentos na sua vez.'), findsOneWidget);
+      await touch(tester, 'Entrar na fila');
+
+      expect(asked, ['line']);
+    });
+
+    testWidgets('with no seat left, wait for one', (tester) async {
+      await open(tester, map: someSeats(box: 0, stalls: 0));
+
+      expect(isOff(tester), isTrue);
+      expect(
+        find.text('Se alguém desistir, o lugar volta a aparecer aqui.'),
+        findsOneWidget,
+      );
+
+      seats.say(LiveSeats(isLive: true, map: someSeats(box: 1, stalls: 0)));
+      await tester.pumpAndSettle();
+
+      expect(isOff(tester), isFalse);
+      expect(find.text('1 livre'), findsOneWidget);
+    });
+
+    testWidgets('after it began, nothing', (tester) async {
+      await open(tester, now: startsAt);
+
+      expect(isOff(tester), isTrue);
+      expect(find.text('Este evento já começou.'), findsOneWidget);
+      await touch(tester, 'Camarote');
+      expect(asked, isEmpty);
+    });
+  });
+
+  group('the sectors', () {
+    testWidgets('tell the seats left as they change', (tester) async {
+      await open(tester);
+      expect(find.text('14 livres'), findsOneWidget);
+      expect(find.text('132 livres'), findsOneWidget);
+
+      seats.say(LiveSeats(isLive: true, map: someSeats(box: 0)));
+      await tester.pumpAndSettle();
+
+      expect(find.text('14 livres'), findsNothing);
+      expect(find.text('Esgotado'), findsOneWidget);
+    });
+
+    testWidgets('lead to their seats', (tester) async {
+      await open(tester);
+
+      await touch(tester, 'Camarote');
+
+      expect(asked, ['seats of box']);
+    });
+
+    testWidgets('say when the numbers are not from now', (tester) async {
+      await open(tester);
+      expect(find.text('Reconectando…'), findsNothing);
+
+      await hear(tester, LiveSeats(isLive: false, map: someSeats()));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.text('Reconectando…'), findsNothing);
+
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(find.text('Reconectando…'), findsOneWidget);
+      expect(find.text('14 livres'), findsOneWidget);
+    });
+
+    testWidgets('say when nobody knows yet, and do not grow after', (
+      tester,
+    ) async {
+      await pumpScreen(tester, screenOf(), isMoving: true);
+      expect(find.text('Buscando os lugares livres…'), findsOneWidget);
+      double between(String one, String other) =>
+          tester.getTopLeft(find.text(other)).dy -
+          tester.getTopLeft(find.text(one)).dy;
+      final before = between('Camarote', 'Cadeira Inferior');
+
+      seats.say(LiveSeats(isLive: true, map: someSeats()));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Buscando os lugares livres…'), findsNothing);
+      expect(between('Camarote', 'Cadeira Inferior'), before);
+    });
+  });
+
+  testWidgets('watches the seats only while somebody looks', (tester) async {
+    await open(tester);
+    expect(seats.watched, ['event-1']);
+
+    await change(tester, [.inactive, .hidden, .paused]);
+    expect(seats.watched, isEmpty);
+
+    await change(tester, [.hidden, .inactive, .resumed]);
+    expect(seats.watched, ['event-1']);
+  });
+
+  group('while it does not come', () {
+    testWidgets('the poster is there, and then the rest', (tester) async {
+      events.delay = never();
+      await pumpScreen(tester, screenOf(), isMoving: true);
+
+      expect(find.byType(BlankEventPage), findsOneWidget);
+      expect(find.byType(ActionButton), findsNothing);
+      expect(find.byType(LongWaitNote), findsNothing);
+      await tester.pump(const Duration(seconds: 4));
+      expect(find.byType(LongWaitNote), findsOneWidget);
+    });
+
+    testWidgets('with no internet, tries again when asked', (tester) async {
+      events.failure = const OfflineFailure();
+      await open(tester);
+      expect(find.text('Sem internet'), findsOneWidget);
+      expect(
+        tester.widget<AppBar>(find.byType(AppBar)).foregroundColor,
+        AppColors.ink,
+      );
+
+      events.failure = null;
+      await tester.tap(find.text('Tentar de novo'));
+      await hear(tester, LiveSeats(isLive: true, map: someSeats()));
+
+      expect(find.text('Sem internet'), findsNothing);
+      expect(find.text('Escolher assentos'), findsOneWidget);
+      expect(find.text('14 livres'), findsOneWidget);
+    });
+
+    testWidgets('one that does not exist leads to the others', (tester) async {
+      events.failure = _notFound;
+      await open(tester);
+      expect(find.text('Evento não encontrado.'), findsOneWidget);
+      expect(find.text('Tentar de novo'), findsNothing);
+
+      await touch(tester, 'Ver eventos');
+
+      expect(asked, ['back']);
+    });
+  });
+}
