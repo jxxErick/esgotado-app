@@ -22,7 +22,7 @@ void main() {
   );
 
   for (final (index, tab) in tabs.indexed) {
-    testForEveryone('on ${tab.label}', opening(index));
+    testForEveryone('on ${tab.label}', () => opening(index));
   }
 
   testWidgets('each phone has its own bar', (tester) async {

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:alchemist/alchemist.dart';
+import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,7 +14,9 @@ import 'ui/rounding_comparator.dart';
 /// `flutter test` runs every test of this folder through here.
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   TestWidgetsFlutterBinding.ensureInitialized();
-  await _loadLettersOfThePhones();
+  // Each test opens a database of its own.
+  driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+  await _loadLetters();
   if (goldenFileComparator case LocalFileComparator(:final basedir)) {
     goldenFileComparator = RoundingComparator(basedir.resolve('a_test.dart'));
   }
@@ -37,14 +40,23 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   );
 }
 
-/// A test has none of the letters that come with a phone, and would draw
-/// squares. Roboto stands for both.
-Future<void> _loadLettersOfThePhones() async {
-  const fonts = 'packages/alchemist/assets/fonts/Roboto';
-  for (final family in ['sans-serif', 'CupertinoSystemText']) {
+/// A test has no letters, and would draw squares, much wider than them. Roboto
+/// stands for the ones that come with the phones.
+Future<void> _loadLetters() async {
+  const roboto = [
+    'packages/alchemist/assets/fonts/Roboto/Roboto-Regular.ttf',
+    'packages/alchemist/assets/fonts/Roboto/Roboto-Medium.ttf',
+    'packages/alchemist/assets/fonts/Roboto/Roboto-Bold.ttf',
+  ];
+  const files = {
+    'Archivo': ['assets/fonts/Archivo.ttf'],
+    'sans-serif': roboto,
+    'CupertinoSystemText': roboto,
+  };
+  for (final MapEntry(key: family, value: names) in files.entries) {
     final loader = FontLoader(family);
-    for (final weight in ['Regular', 'Medium', 'Bold']) {
-      loader.addFont(rootBundle.load('$fonts/Roboto-$weight.ttf'));
+    for (final name in names) {
+      loader.addFont(rootBundle.load(name));
     }
     await loader.load();
   }

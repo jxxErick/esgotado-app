@@ -7,11 +7,11 @@ import '../../../for_everyone.dart';
 void main() {
   testForEveryone(
     'in the app',
-    AccountScreen(isDemo: false, onSeeLicenses: () {}),
+    () => AccountScreen(isDemo: false, onSeeLicenses: () {}),
   );
   testForEveryone(
     'in the demo',
-    AccountScreen(isDemo: true, onSeeLicenses: () {}),
+    () => AccountScreen(isDemo: true, onSeeLicenses: () {}),
   );
 
   testWidgets('only the demo says that it is one', (tester) async {

@@ -4,7 +4,7 @@ import 'package:soldout/ui/features/events/views/events_screen.dart';
 import '../../../for_everyone.dart';
 
 void main() {
-  testForEveryone('with nothing on sale', const EventsScreen());
+  testForEveryone('with nothing on sale', () => const EventsScreen());
 
   testWidgets('says that nothing is on sale', (tester) async {
     await pumpScreen(tester, const EventsScreen());

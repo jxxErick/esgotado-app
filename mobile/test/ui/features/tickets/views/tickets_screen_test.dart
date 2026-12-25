@@ -4,7 +4,7 @@ import 'package:soldout/ui/features/tickets/views/tickets_screen.dart';
 import '../../../for_everyone.dart';
 
 void main() {
-  testForEveryone('with no ticket', TicketsScreen(onSeeEvents: () {}));
+  testForEveryone('with no ticket', () => TicketsScreen(onSeeEvents: () {}));
 
   testWidgets('with no ticket, leads to the events', (tester) async {
     var asked = 0;

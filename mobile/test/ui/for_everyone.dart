@@ -7,7 +7,13 @@ import 'readable_text.dart';
 /// What every state of every screen has to do: fit, from a small phone to a
 /// tablet, with letters up to twice the size, and let anyone read, hear and
 /// touch it. What does not fit is an exception, and fails the test by itself.
-void testForEveryone(String state, Widget screen) => group(state, () {
+///
+/// With something that never stops, like a spinner, the screen [isMoving].
+void testForEveryone(
+  String state,
+  Widget Function() screen, {
+  bool isMoving = false,
+}) => group(state, () {
   for (final platform in const <TargetPlatform>[.android, .iOS]) {
     for (final width in const [360.0, 600.0, 840.0]) {
       for (final scale in const [1.0, 2.0]) {
@@ -16,10 +22,11 @@ void testForEveryone(String state, Widget screen) => group(state, () {
           final semantics = tester.ensureSemantics();
           await pumpScreen(
             tester,
-            screen,
+            screen(),
             platform: platform,
             size: Size(width, 640),
             scale: scale,
+            isMoving: isMoving,
           );
 
           await expectLater(tester, meetsGuideline(const ReadableText()));
@@ -45,6 +52,7 @@ Future<void> pumpScreen(
   TargetPlatform platform = .android,
   Size size = const Size(360, 640),
   double scale = 1,
+  bool isMoving = false,
 }) async {
   tester.view
     ..physicalSize = size
@@ -61,5 +69,11 @@ Future<void> pumpScreen(
       home: screen,
     ),
   );
-  await tester.pumpAndSettle();
+  if (isMoving) {
+    // Long enough for any wait to have been noticed.
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+  } else {
+    await tester.pumpAndSettle();
+  }
 }
