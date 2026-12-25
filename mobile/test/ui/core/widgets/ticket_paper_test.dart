@@ -36,6 +36,7 @@ Future<void> main() async {
         body: _Body('Noite do Rock'),
         stub: _Words('2 ingressos'),
       ),
+      'a page': const PosterPaper(child: _Body('Noite do Rock')),
     }),
   );
 

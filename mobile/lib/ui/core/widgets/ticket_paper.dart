@@ -1,12 +1,28 @@
 import 'package:flutter/widgets.dart';
 import 'package:soldout/ui/core/theme/app_colors.dart';
 import 'package:soldout/ui/core/theme/app_metrics.dart';
+import 'package:soldout/ui/core/theme/app_motion.dart';
 
 /// What each half is printed on, and the inks that can be read there.
-enum TicketColor(final Color paper, final Color words, final Color dashes) {
-  white(AppColors.card, AppColors.ink, AppColors.fieldLine),
-  vermilion(AppColors.vermilion, AppColors.card, AppColors.vermilionDashes),
-  black(AppColors.ink, AppColors.card, AppColors.fieldLine),
+enum TicketColor(
+  final Color paper,
+
+  /// The same paper under a finger.
+  final Color pressed,
+  final Color words,
+  final Color dashes,
+) {
+  white(AppColors.card, AppColors.sand, AppColors.ink, AppColors.fieldLine),
+  vermilion(
+    AppColors.vermilion,
+    AppColors.vermilionDeep,
+    AppColors.card,
+    AppColors.vermilionDashes,
+  ),
+  black(AppColors.ink, AppColors.ink, AppColors.card, AppColors.fieldLine),
+
+  /// The place of a ticket that is still coming.
+  blank(AppColors.sand, AppColors.sand, AppColors.sand, AppColors.ruleSoft),
 }
 
 /// A ticket: two halves of paper, half a hole on each side of the line where
@@ -20,6 +36,9 @@ class const TicketPaper({
   final TicketColor bodyColor = .white,
   final TicketColor stubColor = .vermilion,
   final bool tearsDown = false,
+
+  /// There is a finger on it.
+  final bool isPressed = false,
   super.key,
 }) extends StatelessWidget {
   // The stub is always painted first: it goes a little under the body, so that
@@ -31,8 +50,19 @@ class const TicketPaper({
           mainAxisSize: .min,
           crossAxisAlignment: .stretch,
           children: [
-            _Half(color: stubColor, tear: .up, isStub: true, child: stub),
-            _Half(color: bodyColor, tear: .down, child: body),
+            _Half(
+              color: stubColor,
+              tear: .up,
+              hasDashes: true,
+              isPressed: isPressed,
+              child: stub,
+            ),
+            _Half(
+              color: bodyColor,
+              tear: .down,
+              isPressed: isPressed,
+              child: body,
+            ),
           ],
         )
       : Stack(
@@ -45,7 +75,8 @@ class const TicketPaper({
               child: _Half(
                 color: stubColor,
                 tear: .left,
-                isStub: true,
+                hasDashes: true,
+                isPressed: isPressed,
                 child: stub,
               ),
             ),
@@ -53,11 +84,24 @@ class const TicketPaper({
               padding: const .only(right: AppSizes.stub),
               child: SizedBox(
                 width: .infinity,
-                child: _Half(color: bodyColor, tear: .right, child: body),
+                child: _Half(
+                  color: bodyColor,
+                  tear: .right,
+                  isPressed: isPressed,
+                  child: body,
+                ),
               ),
             ),
           ],
         );
+}
+
+/// The poster on top of a page: the page itself is the half that tears off.
+class const PosterPaper({required final Widget child, super.key})
+    extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) =>
+      _Half(color: .vermilion, tear: .down, hasDashes: true, child: child);
 }
 
 class const _Half({
@@ -66,11 +110,24 @@ class const _Half({
   /// The side that touches the other half.
   required final AxisDirection tear,
   required final Widget child,
-  final bool isStub = false,
+
+  /// The line to tear along is drawn on one of the halves only.
+  final bool hasDashes = false,
+  final bool isPressed = false,
 }) extends StatelessWidget {
   @override
-  Widget build(BuildContext context) => CustomPaint(
-    painter: _HalfPainter(color: color, tear: tear, isStub: isStub),
+  Widget build(BuildContext context) => TweenAnimationBuilder<Color?>(
+    tween: ColorTween(end: isPressed ? color.pressed : color.paper),
+    duration: AppMotion.touch,
+    builder: (_, paper, child) => CustomPaint(
+      painter: _HalfPainter(
+        color: color,
+        paper: paper ?? color.paper,
+        tear: tear,
+        hasDashes: hasDashes,
+      ),
+      child: child,
+    ),
     child: DefaultTextStyle.merge(
       style: TextStyle(color: color.words),
       child: IconTheme.merge(
@@ -83,8 +140,11 @@ class const _Half({
 
 class const _HalfPainter({
   required final TicketColor color,
+
+  /// The color of now: between that of the paper and that of the finger.
+  required final Color paper,
   required final AxisDirection tear,
-  required final bool isStub,
+  required final bool hasDashes,
 }) extends CustomPainter {
   static const _dash = 6.0;
   static const _gap = 4.0;
@@ -96,11 +156,11 @@ class const _HalfPainter({
   @override
   void paint(Canvas canvas, Size size) {
     final outline = _outline(size);
-    final paper = Path.from(outline)..close();
-    final ink = Paint()..color = color.paper;
-    canvas.drawPath(paper, ink);
-    if (!_isLarge) _paintOutline(canvas, outline, paper);
-    if (isStub) {
+    final shape = Path.from(outline)..close();
+    final ink = Paint()..color = paper;
+    canvas.drawPath(shape, ink);
+    if (!_isLarge && color != .blank) _paintOutline(canvas, outline, shape);
+    if (hasDashes) {
       canvas.drawRect(_strip(size, margin: _hole, from: -1, to: 1), ink);
       _paintDashes(canvas, _strip(size, margin: _dashMargin, from: 0, to: 2));
     }
@@ -139,19 +199,26 @@ class const _HalfPainter({
     return path;
   }
 
-  /// A strip along the tear, [margin] away from both ends of it.
+  /// A strip along the tear, [margin] away from both ends of it. It goes
+  /// [from] a distance of the tear [to] another, into the paper.
   Rect _strip(
     Size size, {
     required double margin,
     required double from,
     required double to,
-  }) => _isLarge
-      ? .fromLTRB(margin, from, size.width - margin, to)
-      : .fromLTRB(from, margin, to, size.height - margin);
+  }) {
+    final Size(:width, :height) = size;
+    return switch (tear) {
+      .up => .fromLTRB(margin, from, width - margin, to),
+      .down => .fromLTRB(margin, height - to, width - margin, height - from),
+      .left => .fromLTRB(from, margin, to, height - margin),
+      .right => .fromLTRB(width - to, margin, width - from, height - margin),
+    };
+  }
 
-  void _paintOutline(Canvas canvas, Path outline, Path paper) => canvas
+  void _paintOutline(Canvas canvas, Path outline, Path shape) => canvas
     ..save()
-    ..clipPath(paper)
+    ..clipPath(shape)
     ..drawPath(
       outline,
       Paint()
@@ -180,5 +247,8 @@ class const _HalfPainter({
 
   @override
   bool shouldRepaint(_HalfPainter old) =>
-      color != old.color || tear != old.tear || isStub != old.isStub;
+      color != old.color ||
+      paper != old.paper ||
+      tear != old.tear ||
+      hasDashes != old.hasDashes;
 }
