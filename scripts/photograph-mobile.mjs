@@ -17,11 +17,13 @@ import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
 const APP = "br.dev.erick.soldout.demo";
+const ROCK = "/eventos/de300000-0000-4000-8000-000000000001";
 const SCREENS = [
-  { name: "eventos", route: "/eventos", says: "Nenhum evento à venda" },
-  { name: "ingressos", route: "/ingressos", touch: "Ingressos", says: "Você ainda não tem ingressos" },
-  { name: "conta", route: "/conta", touch: "Conta", says: "Isto é uma demonstração" },
-  { name: "licencas", route: "/conta/licencas", touch: "Licenças", says: "1 licença" },
+  { name: "eventos", route: "/eventos", touch: [], says: "Noite do Rock" },
+  { name: "evento", route: ROCK, touch: ["Noite do Rock"], says: "livres" },
+  { name: "ingressos", route: "/ingressos", touch: ["Voltar", "Ingressos"], says: "Você ainda não tem ingressos" },
+  { name: "conta", route: "/conta", touch: ["Conta"], says: "Isto é uma demonstração" },
+  { name: "licencas", route: "/conta/licencas", touch: ["Licenças"], says: "1 licença" },
 ];
 const SERVICE = new URL("http://127.0.0.1:8181");
 // Who draws each thing on Android, and what opens it
@@ -50,8 +52,9 @@ const android = {
   },
 
   async goTo({ touch, says }) {
-    if (touch) {
-      touchOnAndroid(await find(THE_APP, (name) => name === touch || name.startsWith(`${touch}&#10;`), touch));
+    for (const wanted of touch) {
+      // After its own name, a thing tells what else is written on it
+      touchOnAndroid(await find(THE_APP, (name) => name.split(/,|&#10;/)[0] === wanted, wanted));
     }
     await find(THE_APP, (name) => name.includes(says), says);
     holdTheStatusBar();
