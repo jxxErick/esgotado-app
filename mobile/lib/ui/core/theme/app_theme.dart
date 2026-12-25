@@ -44,6 +44,19 @@ abstract final class AppTheme {
         selectionHandleColor: AppColors.vermilion,
         selectionColor: AppColors.vermilionDashes,
       ),
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: AppColors.ink,
+        contentTextStyle: body.copyWith(color: AppColors.card),
+        elevation: 0,
+        behavior: .fixed,
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: AppColors.card,
+        elevation: 0,
+        modalBarrierColor: Color(0x66000000),
+        shape: Border(top: AppLines.ink),
+        constraints: BoxConstraints(maxWidth: AppSizes.column),
+      ),
       navigationBarTheme: _bar(AppText.tab(platform)),
       navigationRailTheme: _rail(platform),
       cupertinoOverrideTheme: NoDefaultCupertinoThemeData(
