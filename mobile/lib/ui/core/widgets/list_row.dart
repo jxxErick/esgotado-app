@@ -1,0 +1,71 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:soldout/ui/core/theme/app_colors.dart';
+import 'package:soldout/ui/core/theme/app_metrics.dart';
+import 'package:soldout/ui/core/theme/app_text.dart';
+import 'package:soldout/ui/core/widgets/adaptive_icon.dart';
+
+/// A line of a list: what it is, a detail below, a value at the end.
+class const ListRow({
+  required final String label,
+
+  /// Without it the row only tells something.
+  required final VoidCallback? onTap,
+  final String? support,
+  final String? value,
+
+  /// At the end, saying what a touch does.
+  final AppIcon? icon,
+
+  /// One of many, and this is the one. Null when it is not a choice.
+  final bool? isSelected,
+  super.key,
+}) extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) => MergeSemantics(
+    child: Semantics(
+      button: onTap != null,
+      selected: isSelected,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const .symmetric(vertical: AppSpacing.lg),
+          child: Row(
+            spacing: AppSpacing.md,
+            children: [
+              Expanded(child: _words(context)),
+              if (icon case final icon?)
+                AdaptiveIcon(icon, color: AppColors.inkSoft),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Widget _words(BuildContext context) {
+    final strong = AppText.bodyOf(context).strong;
+    final isAlone = support == null && value == null;
+    final isLarge = AppText.isLargeOf(context);
+    final atTheEnd = switch (value) {
+      final value? => Text(value, style: strong),
+      null => null,
+    };
+    return Row(
+      spacing: AppSpacing.md,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: .start,
+            children: [
+              Text(label, style: isAlone ? null : strong),
+              if (support case final support?)
+                Text(support, style: AppText.supportOf(context)),
+              if (isLarge) ?atTheEnd,
+            ],
+          ),
+        ),
+        if (!isLarge) ?atTheEnd,
+      ],
+    );
+  }
+}

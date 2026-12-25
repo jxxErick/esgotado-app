@@ -4,9 +4,18 @@ import 'package:material_ui/material_ui.dart';
 /// What an icon says. Each system has its own drawing of it.
 enum AppIcon(final IconData _android, final IconData _iPhone) {
   account(Icons.person_outline, CupertinoIcons.person),
+  back(Icons.arrow_back, CupertinoIcons.back),
+  chosen(Icons.check, CupertinoIcons.check_mark),
+  close(Icons.close, CupertinoIcons.xmark),
   events(Icons.article_outlined, CupertinoIcons.doc_plaintext),
   info(Icons.info_outline, CupertinoIcons.info_circle),
   next(Icons.chevron_right, CupertinoIcons.chevron_right),
+  offline(Icons.cloud_off_outlined, CupertinoIcons.wifi_slash),
+  options(Icons.expand_more, CupertinoIcons.chevron_down),
+  place(Icons.place_outlined, CupertinoIcons.placemark),
+  problem(Icons.error_outline, CupertinoIcons.exclamationmark_circle),
+  search(Icons.search, CupertinoIcons.search),
+  share(Icons.share_outlined, CupertinoIcons.share),
   tickets(Icons.confirmation_number_outlined, CupertinoIcons.ticket);
 
   IconData on(TargetPlatform platform) => switch (platform) {

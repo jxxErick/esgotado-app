@@ -30,6 +30,12 @@ typography:
     fontWeight: 900
     lineHeight: 0.86
     fontVariation: "'wdth' 62"
+  poster-date:
+    fontFamily: "Archivo"
+    fontSize: "25px"
+    fontWeight: 800
+    lineHeight: 1
+    fontVariation: "'wdth' 74"
   screen-title:
     fontFamily: "Archivo"
     fontSize: "38px"
@@ -285,6 +291,7 @@ A Archivo estreita e pesada é a voz do cartaz. Ela nunca escreve um parágrafo:
 ### Hierarchy
 
 - **Poster** (900, largura 62%, altura de linha 0,86, maiúsculas): título do evento, posição na fila, fileira e assento no ingresso, resposta da portaria. O tamanho é a largura do papel.
+- **Poster date** (800, largura 74%, 25 px, maiúsculas): o dia e a hora no pé do cartaz, um em cada ponta.
 - **Screen title** (850, largura 68%, 38 px, maiúsculas): o título das telas de aba e do pedido.
 - **Section** (800, largura 72%, 21 px, maiúsculas): blocos dentro da tela.
 - **Clock** (850, largura 78%, 23 a 30 px, algarismos de largura fixa): tempo que corre e total a pagar.
@@ -294,7 +301,13 @@ A Archivo estreita e pesada é a voz do cartaz. Ela nunca escreve um parágrafo:
 
 ### Named Rules
 
-**The Poster Rule.** O título do evento ocupa a largura do papel e nunca termina em reticências. O app usa o menor número de linhas em que a letra fica com 44 px ou mais; na tela do evento cada linha ocupa a largura inteira, com teto de 260 px. Título que nem em 3 linhas chega a 28 px vira texto normal, com 28 px e quantas linhas precisar.
+**The Poster Rule.** O título do evento ocupa a largura do papel e nunca termina em reticências.
+
+- **Na lista**, todas as linhas têm o mesmo tamanho, no menor número delas em que a letra fica com 44 px ou mais. O teto é 58 px.
+- **Na tela do evento**, cada linha tem o seu tamanho e vai de um lado ao outro. São até 3, quantas couberem sem o cartaz ficar mais alto que largo nem passar de meia tela. O teto é 260 px.
+- **A quebra** é a que deixa maior a menor das letras. Assim o "A" de "A Moça do Farol" não fica sozinho em cima, gigante.
+- **O acento e a cedilha** ganham um espaço de 12% da letra, para não encostar na linha vizinha.
+- **Título que nem em 3 linhas chega a 28 px** fica com 28 px e quantas linhas precisar.
 
 **The Reader's Size Rule.** O texto obedece ao tamanho escolhido no sistema, até 200%, e a tela rola em vez de cortar. A letra do cartaz já está na largura máxima e não cresce; os outros usos da Archivo crescem até 130%.
 
@@ -351,11 +364,25 @@ Um retângulo de papel com fio, de 52 px, com a largura da coluna.
 
 ### Chips
 
-Filtros e setores, com 36 px de desenho e 48 px de toque. O selecionado inverte: fundo preto e texto branco. A fila rola de lado e o último aparece cortado, para mostrar que há mais.
+Filtros, com 36 px de desenho e 48 px de toque. O selecionado inverte: fundo preto e texto branco. A fila rola de lado e o último aparece cortado, para mostrar que há mais. O que abre uma folha, como o da cidade, tem ícone nas duas pontas.
+
+### Lists
+
+Linhas de papel separadas pelo fio suave, a largura toda para o toque: nome, detalhe embaixo em letra de apoio, valor na ponta e, se leva a algum lugar, uma seta. Numa escolha, a de agora tem um ✓ desenhado. Com a letra em 150% ou mais, o valor desce para baixo do nome.
+
+### Sheets
+
+Folha branca com fio preto em cima. O título e o X ficam parados, e o que há embaixo rola. Fecha com o X, com um toque fora ou arrastando para baixo. A que tem busca já abre alta, para não pular de tamanho a cada letra.
 
 ### Event ticket (assinatura)
 
-O item da lista de eventos. Corpo branco com o título do cartaz, a data, o local e o preço, e canhoto vermelhão de 82 px com dia, mês e hora. O cartão inteiro é um botão só. Etiqueta vem depois do conteúdo, nunca em cima do título. Esgotado: o canhoto vira `ink`, com a palavra.
+O item da lista de eventos. Corpo branco com o título do cartaz, a data, o local e o preço, e canhoto vermelhão de 82 px com dia, mês e hora. O cartão inteiro é um botão só, e com o dedo em cima o papel escurece (`sand` no corpo, `vermilion-deep` no canhoto). Etiqueta vem depois do conteúdo, nunca em cima do título. Enquanto a lista não chega, o lugar dela são ingressos em `sand`, com o picote.
+
+Esgotado: o canhoto vira `ink`, com a palavra. Está desenhado, mas ainda não aparece: a lista de eventos do servidor não diz quando os lugares acabaram ([03 §15](03-architecture.md#15-o-que-o-backend-precisa)).
+
+### Event poster (assinatura)
+
+O alto da tela do evento é o cartaz: vermelhão da barra do sistema até o picote, com o título, o dia e a hora em branco. A própria tela é a metade de baixo do ingresso, e as meias-luas do picote mostram o papel dela. Puxado para baixo no iPhone, o cartaz continua para cima.
 
 ### Wallet ticket (assinatura)
 
@@ -383,6 +410,8 @@ As marcas são desenhadas pelo app, não são letras. Com o mapa afastado o núm
 
 Fundo branco, contorno `field-line` de 1,5 px, 48 px. O nome fica em cima e não some quando a pessoa digita. Com foco, o contorno vira preto com 2 px. Com erro, vira `red`, e a mensagem embaixo diz como resolver.
 
+O de busca é a exceção: no lugar do nome, uma lupa e um exemplo do que escrever. O leitor de tela ouve o nome do mesmo jeito. Com algo escrito, um X apaga tudo.
+
 ### Two-way choice
 
 Inteira ou Meia, Pix ou Cartão: dois retângulos colados, o escolhido em preto. Usado só com duas opções; de três em diante é lista.
@@ -401,7 +430,7 @@ Abas embaixo com ícone e nome. No iPhone, barra de abas com ícone e nome em `v
 
 ### Alerts
 
-Retângulo com o contorno da cor do estado, fundo lavado, ícone, o que aconteceu e o que fazer. Aviso curto que não pede nada usa a barra passageira do Android e, no iPhone, a mesma faixa entrando por cima das abas.
+Retângulo com o contorno da cor do estado, fundo lavado, ícone, o que aconteceu e o que fazer. Dois botões ficam lado a lado ou, se as palavras não couberem, um em cima do outro. Aviso curto que não pede nada usa a barra passageira do Android e, no iPhone, a mesma faixa entrando por cima das abas: preta, com texto branco.
 
 ### Gate answer (assinatura)
 

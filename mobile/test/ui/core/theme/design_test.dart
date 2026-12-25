@@ -42,6 +42,7 @@ void main() {
   test('the lettering', () {
     expect(design['typography'], {
       'poster': _lettering(AppText.poster),
+      'poster-date': _lettering(AppText.posterDate),
       'screen-title': _lettering(AppText.screenTitle),
       'section': _lettering(AppText.section),
       'clock': _lettering(AppText.clock),

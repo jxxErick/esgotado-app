@@ -4,6 +4,7 @@ import 'package:soldout/ui/core/theme/app_metrics.dart';
 import 'package:soldout/ui/core/theme/app_motion.dart';
 import 'package:soldout/ui/core/theme/app_text.dart';
 import 'package:soldout/ui/core/widgets/adaptive_spinner.dart';
+import 'package:soldout/ui/core/widgets/focus_ring.dart';
 
 enum ActionKind(
   final Color paper,
@@ -96,24 +97,7 @@ class const ActionButton({
         if (!isWorking) WidgetState.disabled: BorderSide.none,
         WidgetState.any: kind.outline,
       }),
-      backgroundBuilder: _focusRing,
+      backgroundBuilder: FocusRing.around,
     );
   }
-
-  static Widget _focusRing(
-    BuildContext context,
-    Set<WidgetState> states,
-    Widget? child,
-  ) => DecoratedBox(
-    position: .foreground,
-    decoration: ShapeDecoration(
-      shape: RoundedRectangleBorder(
-        borderRadius: const .all(AppRadii.md),
-        side: states.contains(WidgetState.focused)
-            ? AppLines.focus
-            : BorderSide.none,
-      ),
-    ),
-    child: child,
-  );
 }

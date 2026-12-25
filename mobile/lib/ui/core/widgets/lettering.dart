@@ -15,6 +15,8 @@ class const Lettering(
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
+    // What comes next is not a part of the title.
+    container: isTitle,
     header: isTitle,
     child: Text(
       words.toUpperCase(),

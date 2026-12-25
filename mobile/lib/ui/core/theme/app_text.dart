@@ -24,6 +24,9 @@ abstract final class AppText {
     height: 1,
   ).copyWith(fontFeatures: const [.tabularFigures()]);
 
+  /// The day and the hour at the bottom of a poster.
+  static final TextStyle posterDate = _archivo(25, .w800, width: 74, height: 1);
+
   static final TextStyle badge = _archivo(
     12.5,
     .w800,
@@ -61,6 +64,15 @@ abstract final class AppText {
     .iOS || .macOS => _iPhone(11, spacing: 0.06),
     _ => _android(12),
   }.copyWith(fontWeight: .w500);
+
+  /// How many times larger the reader asked the letters to be.
+  static double scaleOf(BuildContext context) {
+    const size = 16.0;
+    return MediaQuery.textScalerOf(context).scale(size) / size;
+  }
+
+  /// So large that two things side by side would not fit the phone.
+  static bool isLargeOf(BuildContext context) => scaleOf(context) >= 1.5;
 
   static TextStyle bodyOf(BuildContext context) =>
       body(Theme.of(context).platform);
