@@ -229,6 +229,8 @@ const _viewModelTools = <String>[
   'package:logging/',
 ];
 
+const _viewModelBases = {'ui/core/command.dart', 'ui/core/state_notifier.dart'};
+
 Iterable<String> _viewModelsKnowNoWidget(
   SourceFile file,
   SourceTree tree,
@@ -240,7 +242,7 @@ Iterable<String> _viewModelsKnowNoWidget(
   for (final target in file.own) {
     final allowed =
         _isIn(target, 'domain') ||
-        target == 'ui/core/command.dart' ||
+        _viewModelBases.contains(target) ||
         target.contains('/view_models/') ||
         (tree.at(target)?.isRepository ?? false);
     if (!allowed) yield 'imports $target';
