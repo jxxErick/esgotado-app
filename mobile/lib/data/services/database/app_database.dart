@@ -1,0 +1,60 @@
+import 'dart:io';
+import 'dart:isolate';
+
+import 'package:drift/drift.dart';
+import 'package:drift/native.dart';
+import 'package:soldout/data/services/database/cached_events.dart';
+import 'package:soldout/data/services/database/settings.dart';
+import 'package:sqlite3/sqlite3.dart';
+
+part 'app_database.g.dart';
+
+/// What the phone keeps for when there is no internet. On the disk it is all
+/// scrambled: without the key, nobody reads it.
+@DriftDatabase(tables: [CachedEvents, Settings])
+class AppDatabase extends _$AppDatabase {
+  new(super.e);
+
+  /// Opens the [file] with the [key], 32 bytes in hexadecimal. One that the key
+  /// does not open is of no use to anyone: it is replaced by an empty one.
+  static Future<AppDatabase> open(File file, {required String key}) async {
+    final path = file.path;
+    await Isolate.run(() => _deleteUnlessOpenedBy(key, path));
+    return AppDatabase(
+      NativeDatabase.createInBackground(
+        file,
+        setup: (database) => _unlock(database, key),
+      ),
+    );
+  }
+
+  @override
+  int get schemaVersion => 1;
+}
+
+void _deleteUnlessOpenedBy(String key, String path) {
+  final database = sqlite3.open(path);
+  try {
+    _unlock(database, key);
+    // A wrong key is only found out when something is read.
+    database.select('SELECT count(*) FROM sqlite_master');
+  } on SqliteException {
+    database.close();
+    for (final ending in const ['', '-journal', '-wal', '-shm']) {
+      final part = File('$path$ending');
+      if (part.existsSync()) part.deleteSync();
+    }
+  } finally {
+    database.close();
+  }
+}
+
+/// Without this check, a build that brought the wrong SQLite would write
+/// everything in the open, and nobody would notice.
+void _unlock(Database database, String key) {
+  if (database.select('PRAGMA cipher').isEmpty) {
+    throw StateError('This SQLite does not know how to encrypt');
+  }
+  // As it is, with no derivation: these are already 32 random bytes.
+  database.execute("PRAGMA key = 'raw:$key'");
+}
