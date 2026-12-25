@@ -9,3 +9,13 @@ targets:
           checked: true
           # The app reads these models; what it sends is written by the services
           create_to_json: false
+      freezed:
+        generate_for:
+          - lib/domain/models/*.dart
+          - lib/ui/features/*/view_models/*.dart
+      drift_dev:
+        generate_for:
+          - lib/data/services/database/*.dart
+        options:
+          # As text a date says that it is UTC; as a number it comes back local
+          store_date_time_values_as_text: true
