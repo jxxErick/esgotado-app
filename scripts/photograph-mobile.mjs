@@ -40,19 +40,8 @@ const android = {
     adb("install", "-r", apk);
     // On a slow machine a service of the emulator may stop, and Android would tell it in a window over the app
     adb("shell", "settings put global hide_error_dialogs 1");
-    // The status bar stands still, so that two photos only differ in what the app drew. Right after turning on it is
-    // still to come, and would not hear what to show
+    // Right after turning on, the status bar is still to come, and it changes how much room the app has
     await until("a barra de status", () => `${adb("shell", "dumpsys window windows")}`.includes(" StatusBar}"));
-    adb("shell", "settings put global sysui_demo_allowed 1");
-    for (const command of [
-      "enter",
-      "clock -e hhmm 0941",
-      "battery -e level 100 -e plugged false",
-      "network -e wifi show -e level 4 -e fully true -e mobile hide",
-      "notifications -e visible false",
-    ]) {
-      adb("shell", `am broadcast -a com.android.systemui.demo -e command ${command}`);
-    }
     adb("logcat", "-c");
     openOnAndroid(THE_APP);
     this.pid = await until("o app", pidOnAndroid);
@@ -63,6 +52,7 @@ const android = {
       touchOnAndroid(await find(THE_APP, (name) => name === touch || name.startsWith(`${touch}&#10;`), touch));
     }
     await find(THE_APP, (name) => name.includes(says), says);
+    holdTheStatusBar();
   },
 
   /** The page of the app in the settings: every Android has one, with the icon and the name. */
@@ -222,6 +212,21 @@ function find(place, isIt, what) {
     }
     return things.findLast(({ names }) => names.some(isIt));
   });
+}
+
+/**
+ * With the same time and icons, so that two photos only differ in what the app drew. Again on every screen, for the bar
+ * does not hear this while it is starting, and forgets it if it starts over.
+ */
+function holdTheStatusBar() {
+  const commands = [
+    "enter",
+    "clock -e hhmm 0941",
+    "battery -e level 100 -e plugged false",
+    "network -e wifi show -e level 4 -e fully true -e mobile hide",
+    "notifications -e visible false",
+  ].map((command) => `am broadcast -a com.android.systemui.demo -e command ${command}`);
+  adb("shell", ["settings put global sysui_demo_allowed 1", ...commands].join("; "));
 }
 
 function openOnAndroid({ open }) {
