@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Light only, on purpose (docs/mobile/DESIGN.md) -->
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <!-- From the touch on the icon to the first frame: the paper with the ticket -->
     <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">
         <item name="android:windowBackground">@drawable/launch_background</item>
@@ -8,5 +8,7 @@
     <!-- The window behind the app: paper too, so nothing flashes white -->
     <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">
         <item name="android:windowBackground">@color/paper</item>
+        <!-- With a keyboard, Android would draw a frame around the whole app. The app shows where the focus is by itself -->
+        <item name="android:defaultFocusHighlightEnabled" tools:targetApi="26">false</item>
     </style>
 </resources>
