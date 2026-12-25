@@ -240,7 +240,7 @@ Só o `config/` conhece a coluna da direita.
 
 **O aviso falado também** (`NewsOnItsOwn`). O que o leitor de tela diz sozinho, como "Reconectando…", precisa de `container: true` junto do `liveRegion`. Sem ele, o Flutter pode juntar o aviso à página inteira, e qualquer toque em volta o repete.
 
-**Os testes de imagem comparam blocos, não letras.** A letra sai diferente em cada computador, então as imagens do Git (`goldens/ci/`) trocam o texto por blocos. As legíveis saem junto com elas no `flutter test --update-goldens`, numa pasta com o nome do sistema (`goldens/windows/`). São só para olhar: o Git ignora e nenhum teste compara. A única diferença perdoada é o arredondamento: onde a borda de uma forma cai entre dois pixels, o Windows e o Linux saem com a cor até 3 de 255 diferente. Quem perdoa é o `RoundingComparator`, e um traço 0,1 pixel mais fino já não passa por ele.
+**Os testes de imagem comparam blocos, não letras.** A letra sai diferente em cada computador, então as imagens do Git (`goldens/ci/`) trocam o texto por blocos. As legíveis saem junto com elas no `flutter test --update-goldens`, numa pasta com o nome do sistema (`goldens/windows/`). São só para olhar: o Git ignora e nenhum teste compara. A única diferença perdoada é o arredondamento, que o Windows e o Linux fazem cada um do seu jeito. Onde uma borda cai entre dois pixels, a cor sai até 3 de 255 diferente. E o Flutter arredonda a largura do texto para cima, então uma letra um fio mais larga leva a borda um pixel para o lado. Quem perdoa os dois é o `RoundingComparator`, e nunca para cima nem para baixo: um traço 0,1 pixel mais fino já não passa por ele.
 
 **Nome do teste conta o comportamento**, em inglês: `keeps the same key until an answer arrives`.
 
