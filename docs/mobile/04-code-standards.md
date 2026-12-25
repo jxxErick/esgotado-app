@@ -28,7 +28,7 @@ mobile/
 │   │   ├── models/             o que as coisas são
 │   │   └── use_cases/          regra que junta repositórios
 │   ├── ui/
-│   │   ├── core/               theme/, widgets/ e o Command
+│   │   ├── core/               theme/, widgets/, o Command e o StateNotifier
 │   │   └── features/
 │   │       ├── events/         T1, T2, T3
 │   │       ├── seats/          T4, T5
@@ -64,7 +64,7 @@ mobile/
 | `ui/features/*/view_models/` | O ViewModel e o estado dele | `*ViewModel`, `*State` |
 | `ui/features/*/views/` | A tela, as folhas e as peças que só ela usa | `*Screen`, `*Sheet`, ou o nome da peça |
 | `ui/core/widgets/` | Peça usada por duas funcionalidades ou mais | O nome da peça (`TicketStub`) |
-| `config/` | Quem monta o app: `AppConfig`, a cadeia HTTP (`network.dart`), dependências, rotas | |
+| `config/` | Quem monta o app: `AppConfig`, a partida (`start_app.dart`), o banco e a chave dele (`storage.dart`), a cadeia HTTP (`network.dart`), dependências, rotas | |
 
 Em `data/` e `domain/` cada pasta guarda **todas** as classes daquele tipo, sem subpasta por assunto. As exceções são as duas famílias de `services/`. **Não existem** `utils/`, `helpers/`, `common/` nem `shared/`.
 
@@ -80,7 +80,7 @@ O `test/architecture/architecture_test.dart` lê os `import` e os nomes de todo 
 | M2 | O nome do arquivo e o da classe terminam como manda a tabela do §1.2 |
 | M3 | `domain/models` só importa Dart puro (e `clock`, `collection`, `freezed_annotation` e `meta`, que também são). `domain/use_cases` importa também as interfaces de repositório |
 | M4 | `views` importa o ViewModel da própria funcionalidade, `ui/core` e `domain/models`. Nunca `data/` |
-| M5 | `view_models` não importa widget, serviço nem implementação de repositório. Do Flutter, só o `foundation` |
+| M5 | `view_models` não importa widget, serviço nem implementação de repositório. Do Flutter, só o `foundation`; de `ui/core/`, só o `Command` e o `StateNotifier` |
 | M6 | Uma funcionalidade não importa outra. O que as duas usam vai para `ui/core/` |
 | M7 | Um repositório só importa outro para implementar a interface dele. Se precisa juntar dois, é um use case |
 | M8 | Implementação de repositório só é importada por `config/` |
@@ -193,7 +193,7 @@ Só o `config/` conhece a coluna da direita.
 4. **Enum que vem da API tem `unknown`.** O servidor pode ganhar um valor antes de o app ser atualizado.
 5. **Dinheiro é `Money`, em centavos inteiros.** O app soma só para mostrar a escolha no mapa; o total que vale vem do servidor.
 6. **Hora em UTC no modelo**, e na hora do aparelho só na tela, como no site.
-7. **Nada de `!` nem `dynamic`.** `late` só para os `Command`.
+7. **Nada de `!` nem `dynamic`.** `late` só para os `Command` e para o que nasce no `initState`.
 8. **Quem abre fecha:** assinatura, timer e controller acabam no `dispose`. Depois de um `await`, a View confere `context.mounted`.
 9. **Erro volta como `Result`.** `try` e `catch` ficam nos serviços e nos repositórios; `catch` sem tipo não entra.
 10. **Comentário** curto, em inglês, só o porquê.
@@ -213,8 +213,8 @@ Só o `config/` conhece a coluna da direita.
 | Tipo | O que prova | Onde roda |
 |---|---|---|
 | Unidade | View models, use cases, repositórios, leitura do SSE, relógio, prazos (`fake_async`) | Todo push |
-| Contrato | As respostas gravadas da API e as da demonstração viram os mesmos modelos (§3) | Todo push |
-| Tela | Cada estado que o [02-screens.md](02-screens.md) lista passa pelo `testForEveryone`: os dois sistemas, 360, 600 e 840 dp, letra em 200%, alvo, nome e contraste | Todo push |
+| Contrato | As respostas gravadas da API e as da demonstração, ao vivo incluído, viram os mesmos modelos (§3) | Todo push |
+| Tela | Cada estado que o [02-screens.md](02-screens.md) lista passa pelo `testForEveryone`: os dois sistemas, 360, 600 e 840 dp, letra em 200%, alvo, nome, contraste e aviso falado | Todo push |
 | Imagem (`alchemist`) | Canhoto, senha da fila, assentos e respostas da portaria | Todo push |
 | Banco | A migração de cada versão para a seguinte, e o arquivo ilegível sem a chave | Todo push |
 | Arquitetura | O §2 | Todo push |
@@ -230,9 +230,15 @@ Só o `config/` conhece a coluna da direita.
 
 **Falso, não mock.** Cada interface de repositório tem um falso em `test/fakes/`, com comportamento de verdade e memória. `mocktail` só para classe de pacote que não dá para trocar de outro jeito.
 
-**As respostas gravadas** saem da stack local, com `node scripts/record-mobile-fixtures.mjs`. Ele publica uns eventos em João Pessoa, faz ao servidor os pedidos que o app faz e guarda cada resposta em `test/fixtures/`. Os ids são renumerados, então gravar de novo só muda o que mudou na API, e isso aparece no diff.
+**As respostas gravadas** saem da stack local, com `node scripts/record-mobile-fixtures.mjs`. Ele publica uns eventos em João Pessoa, faz ao servidor os pedidos que o app faz e guarda cada resposta em `test/fixtures/`. Para ter o que ouvir no stream dos assentos, segura um lugar como o cliente de demonstração e solta logo depois. Os ids são renumerados, então gravar de novo só muda o que mudou na API, e isso aparece no diff.
+
+**Os testes usam letra de verdade.** Sem ela, o `flutter_test` desenha um quadrado no lugar de cada letra, bem mais largo, e um título que cabe no celular não caberia no teste. A Archivo sai dos `assets`, e a Roboto faz o papel da letra dos dois sistemas.
+
+**O banco, os isolates e a rede não seguem o relógio do teste.** Quem passa por eles espera com o `settleForReal` ou o `waitFor` (`test/config/real_time.dart`). Prazo e reconexão são testados com o relógio parado (`fake_async`), sem esperar de verdade.
 
 **O contraste é medido por um teste nosso** (`ReadableText`). O do `flutter_test` procura na tela o texto do leitor de tela, então pula os títulos em maiúsculas, e mede a borda cinza das letras finas.
+
+**O aviso falado também** (`NewsOnItsOwn`). O que o leitor de tela diz sozinho, como "Reconectando…", precisa de `container: true` junto do `liveRegion`. Sem ele, o Flutter pode juntar o aviso à página inteira, e qualquer toque em volta o repete.
 
 **Os testes de imagem comparam blocos, não letras.** A letra sai diferente em cada computador, então as imagens do Git (`goldens/ci/`) trocam o texto por blocos. As legíveis saem junto com elas no `flutter test --update-goldens`, numa pasta com o nome do sistema (`goldens/windows/`). São só para olhar: o Git ignora e nenhum teste compara. A única diferença perdoada é o arredondamento: onde a borda de uma forma cai entre dois pixels, o Windows e o Linux saem com a cor até 3 de 255 diferente. Quem perdoa é o `RoundingComparator`, e um traço 0,1 pixel mais fino já não passa por ele.
 

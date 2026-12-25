@@ -93,23 +93,22 @@ Cada ViewModel tem **um** estado imutável e um `Command` por ação (o construt
 class CheckoutViewModel({
   required final HoldRepository _holds,
   required final PlaceOrderUseCase _placeOrder,
-}) extends ChangeNotifier {
+}) extends StateNotifier<CheckoutState> {
+  this : super(const CheckoutState());
+
   late final load = Command1<void, String>(_load);
   late final submit = Command0<Order>(_submit);
 
-  CheckoutState get state => _state;
-  var _state = const CheckoutState();
-
-  void chooseType(String seatId, TicketType type) {
-    _state = _state.withType(seatId, type);
-    notifyListeners();
-  }
+  void chooseType(String seatId, TicketType type) =>
+      state = state.withType(seatId, type);
 
   Future<Result<void>> _load(String holdId) async { ... }
 
-  Future<Result<Order>> _submit() => _placeOrder(_state.toDraft());
+  Future<Result<Order>> _submit() => _placeOrder(state.toDraft());
 }
 ```
+
+O `StateNotifier` são poucas linhas nossas em cima do `ChangeNotifier`: guarda o estado, só avisa quando ele muda de verdade e ignora a resposta que chega depois de a tela fechar.
 
 O ViewModel nasce na rota, dentro de um `ChangeNotifierProvider`, e morre com ela. A View escuta com `ListenableBuilder`, e escuta só o pedaço que muda onde o quadro conta: o relógio e o mapa têm o próprio `Listenable`. O que aparece uma vez só, como "C7 acabou de ser reservado", é um campo do estado que a View mostra e devolve com `noticeShown()`.
 
@@ -207,11 +206,13 @@ O mapa são duas respostas: a foto (`GET …/seats`) e o stream do que muda (`GE
 3. Caiu, ou ficou 40 s calado: a tela diz "Reconectando…" e o app tenta em 1, 2, 4, 8 segundos, até 30, com um sorteio em cima. Quando volta, busca a foto de novo, porque o que mudou no meio não chega depois.
 4. App em segundo plano: fecha o stream. De volta: recomeça do passo 1.
 
+A tela do evento usa o mesmo `watch` para contar os lugares livres de cada setor.
+
 O servidor encerra toda conexão aos 30 minutos. Para o app é só mais uma reconexão.
 
 **O SSE é lido sem pacote.** O `SeatStreamService` lê a resposta linha a linha e junta os campos `event` e `data` até a linha vazia. São poucas linhas, com teste para o que costuma quebrar: pedaço cortado no meio de um acento, comentário de sinal de vida e duas mensagens no mesmo pacote.
 
-**A foto é grande.** Um evento de 5.000 lugares tem uns 440 KB de JSON (136 KB comprimidos na rede). Ela vira objeto fora da thread da tela (`Isolate.run`), para não travar a rolagem.
+**A foto é grande.** Um evento de 5.000 lugares tem uns 440 KB de JSON (136 KB comprimidos na rede). Ela vira objeto fora da thread da tela (`Isolate.run`), para não travar a rolagem. O `ApiHttpClient` faz isso com toda resposta a partir de 50 KB.
 
 **O desenho é uma tela só, não 5.000 widgets:**
 
@@ -278,7 +279,7 @@ A decisão está no [ADR 0008](../adr/0008-offline-tickets.md). Um banco só, co
 | Tabela | Guarda | Quem escreve |
 |---|---|---|
 | `cached_tickets` | Tudo que a tela do ingresso mostra, mais o texto do QR | `TicketRepository` |
-| `cached_events` | A última lista de eventos, para a tela de eventos sem internet | `EventRepository` |
+| `cached_events` | A primeira página da lista sem filtro, com a hora em que veio e a cidade que valia, para a tela de eventos sem internet. O que já passou não aparece | `EventRepository` |
 | `pending_items` | A barra de pendência (§10) | `PendingRepository` |
 | `settings` | Cidade, mapa ou lista, avisos ligados, evento e nome do portão, hora da última atualização | `SettingsRepository` |
 
@@ -290,7 +291,7 @@ A decisão está no [ADR 0008](../adr/0008-offline-tickets.md). Um banco só, co
 2. Confere o `PRAGMA cipher`. Vazio quer dizer que o SQLite sem cifra foi parar no app: a partida falha, em vez de gravar ingresso aberto.
 3. Passa a chave (`PRAGMA key`) e abre. Não abriu: apaga e começa vazio. Os ingressos voltam do servidor; o que se perde são as preferências.
 
-**Mudança de tabela** é migração do `drift`, com o esquema de cada versão guardado e testado de uma para a outra, como o Flyway faz no backend.
+**Mudança de tabela** é migração do `drift`, com o esquema de cada versão guardado (`test/data/services/database/schemas/`) e testado de uma para a outra, como o Flyway faz no backend.
 
 **O brilho e a tela acesa** são de quem abriu: a tela do ingresso guarda o valor de antes e devolve ao sair, ao ir para segundo plano e se der erro.
 
@@ -337,6 +338,7 @@ O sistema tira o app da frente a qualquer hora, e o Android ainda o mata sem avi
 
 | Tela | Em segundo plano | De volta | Depois de morto |
 |---|---|---|---|
+| Evento | Fecha o stream | Reabre e busca a foto | Abre na lista |
 | Mapa | Fecha o stream | Reabre e busca a foto | Assento só escolhido se perde; reservado, não |
 | Fila | Para de perguntar | Pergunta na hora | A barra de pendência e o aviso continuam |
 | Pedido | Para de perguntar | Pergunta na hora | Pela barra, no mesmo pedido |
@@ -363,6 +365,7 @@ São dois apps do mesmo código (*flavors*), para caberem juntos no celular:
 | Cliente `soldout-mobile` no Keycloak: público, PKCE S256, volta para `br.dev.erick.soldout:/login`, com `offline_access` | Login do app | **v1** |
 | Um script que põe esse cliente num realm que já existe | O Keycloak só importa o `realm-soldout.json` quando o realm ainda não existe | **v1** |
 | `SITE_URL` pública no `docker-compose.yml` | Hoje `http://localhost` está fixo em quatro lugares. Celular fora do cabo precisa de um endereço com HTTPS | Com um servidor de verdade |
+| Se ainda há lugar, na lista de eventos | O canhoto preto de esgotado, na T1. Hoje só a página do evento sabe: quem conta os lugares é o booking, e a lista vem do catálogo | Depois |
 | A duração do passe na resposta da fila | O texto do aviso ([ADR 0009](../adr/0009-local-turn-notice.md)) | Depois |
 | Um id por leitura no `POST /check-ins` | Repetir a mesma leitura devolveria a mesma resposta, e o CONFIRA (§12) deixaria de existir | Depois |
 | Aparelhos cadastrados e a mensagem "o lote entrou" | Push (RFM28) | Backlog |

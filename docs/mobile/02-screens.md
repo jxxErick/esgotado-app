@@ -68,25 +68,41 @@ Ela é gravada no aparelho. Se o sistema fechar o app, ela volta na próxima abe
 
 **Para quê:** achar o show.
 
-Nome do app, cidade, busca, categorias e os ingressos em lista, o mais próximo primeiro. A busca acontece enquanto a pessoa digita, 300 ms depois da última letra. O cabeçalho sai ao rolar para baixo e volta ao rolar para cima. Puxar atualiza; chegar ao fim carrega mais 12.
+Nome do app, cidade, busca, categorias e os ingressos em lista, o mais próximo primeiro. A busca acontece enquanto a pessoa digita, 300 ms depois da última letra. O cabeçalho sai ao rolar para baixo e volta ao rolar para cima. Puxar atualiza; perto do fim carrega mais 12.
 
 | Estado | O que aparece |
 |---|---|
-| Carregando | Três ingressos em `sand`, sem brilho passando, só depois de 300 ms |
+| Carregando | Três ingressos em `sand`, sem brilho passando, só depois de 300 ms. Antes disso, a lista que já estava |
 | Nada encontrado | "Nenhum evento encontrado." e o botão "Limpar filtros" |
 | Nada à venda | "Nenhum evento à venda por enquanto. Volte daqui a pouco!" |
-| Sem internet | Aviso âmbar com "Ver ingressos" e "Tentar de novo", e embaixo a última lista com a hora dela |
+| Carregando mais | Um giro pequeno no fim da lista, só depois de 300 ms |
+| O resto não veio | "Não deu para carregar mais eventos." e "Tentar de novo", embaixo do que já veio |
+| Sem internet | Aviso âmbar com "Ver ingressos" e "Tentar de novo", e embaixo a última lista com a hora dela: "Última lista, de hoje às 18:02" |
 | Erro do servidor | O texto que o servidor mandou, e "Tentar de novo" |
+| Tentando de novo | O aviso fica no lugar, e o botão diz "Tentando…" |
+
+Sem internet, a busca e as categorias somem, porque não teriam onde procurar. Só ficam se já havia um filtro ligado, para a pessoa poder tirar: a lista guardada é a de todos os eventos.
 
 ### T2 Cidade · folha sobre a T1 · RFM01
 
-Campo de texto, "Qualquer cidade", e embaixo as cidades dos eventos já carregados. A sugestão importa: o servidor compara o nome inteiro (sem ligar para acento ou maiúscula), então "Reci" não acha Recife. A última cidade escolhida fica para a próxima vez.
+Campo de texto, "Qualquer cidade", e embaixo as cidades dos próximos 50 eventos. Enquanto essa resposta não vem, as dos eventos que já estão na tela. A de agora tem um ✓.
+
+A sugestão importa: o servidor compara o nome inteiro (sem ligar para acento ou maiúscula), então "Reci" não acha Recife. Aqui, sim: o que a pessoa digita aperta a lista, e a tecla de busca do teclado escolhe a única que sobrou. Cidade fora da lista também vale, na linha "Procurar em “Caruaru”". A última escolhida fica para a próxima vez.
 
 ### T3 Evento · `/eventos/:id` · RFM02, RFM03
 
 **Para quê:** decidir e entrar.
 
-Em cima, o cartaz, com voltar e compartilhar na barra. Ao rolar, ele sai e o nome do evento aparece ali. Embaixo do picote: local, "Ver no mapa" (abre o app de mapas), descrição e os setores com preço e lugares livres ao vivo. Tocar num setor abre o mapa nele. Se há fila e a pessoa ainda não tem o passe, o mapa abre só para olhar, com "Entrar na fila" embaixo.
+Em cima, o cartaz, com voltar e compartilhar na barra. Ao rolar, ele sai e o nome do evento aparece ali. Embaixo do picote: local, "Ver no mapa" (abre o app de mapas), descrição e os setores com preço e lugares livres ao vivo. Tocar num setor abre o mapa nele. Se há fila e a pessoa ainda não tem o passe, o mapa abre só para olhar, com "Entrar na fila" embaixo. Compartilhar manda o nome, o dia, a hora, o lugar e o endereço da página no site.
+
+| Estado | O que aparece |
+|---|---|
+| Carregando | O cartaz vazio e, depois de 300 ms, linhas em `sand` no lugar do resto |
+| Contando os lugares | Os setores já com o preço e a altura certa, e em cima "Buscando os lugares livres…" |
+| Conexão caiu | Os últimos números, e em cima "Reconectando…", em âmbar |
+| Setor sem lugar | "Esgotado" no lugar do número |
+| Sem internet | Aviso âmbar e "Tentar de novo" |
+| O evento não existe | O texto que o servidor mandou, e "Ver eventos" |
 
 A ação de baixo é uma só, e muda com a situação:
 
@@ -98,6 +114,7 @@ A ação de baixo é uma só, e muda com a situação:
 | Tem o passe | Escolher assentos | Seu passe vale até as 10:35 |
 | Tem reserva aberta | Continuar o pagamento | Guardados até as 10:34 |
 | Nenhum lugar livre | Esgotado (desligado) | Se alguém desistir, o lugar volta a aparecer aqui. |
+| Já começou | Vendas encerradas (desligado) | Este evento já começou. |
 
 ### T4 Assentos no mapa · `/eventos/:id/assentos` · RFM04, RFM06
 
@@ -285,7 +302,7 @@ Com "reduzir movimento" ligado, tudo vira troca suave de 200 ms, e o canhoto já
 - **Tudo tem nome para o leitor de tela.** O assento é lido como "Fileira C, assento 7, 180 reais, livre". O cartão do evento é um botão só, lido na ordem título, data, local, preço.
 - **O mapa não é lido assento por assento.** São 5.000 botões invisíveis. Com o leitor ligado abre a lista (T5), e o mapa avisa que ela existe.
 - **O que muda sozinho é anunciado** sem roubar o foco: a posição na fila (só quando anda um lote), o assento perdido, o pagamento aprovado e a resposta da portaria. O relógio não é lido a cada segundo: avisa aos 5 minutos, a 1 minuto e no fim.
-- **Texto até 200%.** A área de baixo cresce até metade da tela; daí em diante ela rola junto com o resto.
+- **Texto até 200%.** A área de baixo cresce até metade da tela; daí em diante ela rola por dentro.
 - **Alvos** de 44 px no iPhone e 48 px no Android, com 8 px entre eles.
 - **Teclado e controle externo:** a ordem do foco segue a da tela, e o foco se vê.
 - **Nada depende de um gesto difícil.** No mapa, um toque aproxima, a miniatura leva para outro pedaço, e a lista faz tudo sem mapa. No ingresso, o toque em "1 de 2" faz o mesmo que deslizar.
