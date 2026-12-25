@@ -53,8 +53,8 @@ const android = {
 
   async goTo({ touch, says }) {
     for (const wanted of touch) {
-      // After its own name, a thing tells what else is written on it
-      touchOnAndroid(await find(THE_APP, (name) => name.split(/,|&#10;/)[0] === wanted, wanted));
+      // After its own name, a thing tells what else is written on it. Before Android 9, an icon starts with a new line
+      touchOnAndroid(await find(THE_APP, (name) => name.split(/,|&#10;/).find(Boolean) === wanted, wanted));
     }
     await find(THE_APP, (name) => name.includes(says), says);
     holdTheStatusBar();
