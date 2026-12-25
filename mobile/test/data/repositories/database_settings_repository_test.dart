@@ -1,0 +1,41 @@
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:soldout/data/repositories/database_settings_repository.dart';
+import 'package:soldout/data/services/database/app_database.dart';
+
+void main() {
+  late AppDatabase database;
+  late DatabaseSettingsRepository settings;
+
+  setUp(() {
+    database = AppDatabase(NativeDatabase.memory());
+    addTearDown(database.close);
+    settings = DatabaseSettingsRepository(database: database);
+  });
+
+  test('at first, no city was chosen', () async {
+    expect(await settings.city(), isEmpty);
+  });
+
+  test('remembers the last one', () async {
+    await settings.rememberCity('Recife');
+    await settings.rememberCity('Olinda');
+
+    expect(await settings.city(), 'Olinda');
+  });
+
+  test('forgets it when the person wants all of them', () async {
+    await settings.rememberCity('Recife');
+    await settings.rememberCity('');
+
+    expect(await settings.city(), isEmpty);
+  });
+
+  test('a database that does not work forgets, and nothing else', () async {
+    await database.customStatement('DROP TABLE settings');
+
+    await settings.rememberCity('Recife');
+
+    expect(await settings.city(), isEmpty);
+  });
+}
