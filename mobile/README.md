@@ -1,5 +1,7 @@
 # Esgotado no celular
 
+[![Mobile](https://github.com/jxxErick/esgotado-app/actions/workflows/mobile.yml/badge.svg?branch=develop)](https://github.com/jxxErick/esgotado-app/actions/workflows/mobile.yml)
+
 O app do Esgotado para iPhone e Android, em Flutter. É mais um cliente da mesma API do site: o que é dele é o aviso da vez na fila, o ingresso sem internet e a câmera da portaria.
 
 O que ele faz, como é por dentro e o que falta está em [docs/mobile](../docs/mobile/00-idea.md).
