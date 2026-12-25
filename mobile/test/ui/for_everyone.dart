@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:soldout/ui/core/theme/app_theme.dart';
 
+import 'news_on_its_own.dart';
 import 'readable_text.dart';
 
 /// What every state of every screen has to do: fit, from a small phone to a
@@ -30,6 +31,7 @@ void testForEveryone(
           );
 
           await expectLater(tester, meetsGuideline(const ReadableText()));
+          await expectLater(tester, meetsGuideline(const NewsOnItsOwn()));
           await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
           await expectLater(
             tester,
