@@ -33,9 +33,11 @@ const ITS_SETTINGS = {
 const COMPLAINT = /exception caught|unhandled exception|another exception|fatal exception|fatal signal|fatal error/i;
 
 const sdk = process.env.ANDROID_HOME ?? (process.env.LOCALAPPDATA && join(process.env.LOCALAPPDATA, "Android", "Sdk"));
-const simctl = (...args) => run("xcrun", ["simctl", ...args], 300);
+const simctl = (...args) => run("xcrun", ["simctl", ...args], 600);
 
 const android = {
+  patience: 180_000,
+
   async start(apk) {
     adb("install", "-r", apk);
     // On a slow machine a service of the emulator may stop, and Android would tell it in a window over the app
@@ -74,6 +76,9 @@ const android = {
 };
 
 const iphone = {
+  /** The Mac of the CI is slow: the first opening of all has taken six minutes. */
+  patience: 600_000,
+
   async start(app) {
     simctl("install", "booted", app);
     // The time has to fit a clock of 12 hours
@@ -133,6 +138,7 @@ if (!phone || !app || !folder) {
 mkdirSync(folder, { recursive: true });
 
 await phone.start(app);
+console.log("instalado");
 const photos = new Map();
 for (const screen of SCREENS) {
   await phone.goTo(screen);
@@ -187,7 +193,7 @@ function save(name, photo) {
 
 /** Looks for it until it is there, but not forever. */
 async function until(what, look) {
-  for (const end = Date.now() + 300_000; Date.now() < end; await sleep(1_000)) {
+  for (const end = Date.now() + phone.patience; Date.now() < end; await sleep(1_000)) {
     const found = await look();
     if (found) {
       return found;
