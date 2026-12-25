@@ -11,7 +11,8 @@
 // itself or if it complains in the log. What was on the screen when it gave up waiting stays in erro.png.
 
 import { execFileSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
@@ -119,7 +120,12 @@ const iphone = {
       return []; // Still opening
     }
   },
-  photo: () => simctl("io", "booted", "screenshot", "--type=png", "-"),
+  /** By way of a file: to simctl "-" is the name of one, and not the output. */
+  photo() {
+    const file = join(tmpdir(), "iphone.png");
+    simctl("io", "booted", "screenshot", "--type=png", file);
+    return readFileSync(file);
+  },
   /** What is running has a number at the start of its line. */
   isOpen: () =>
     `${simctl("spawn", "booted", "launchctl", "list")}`
@@ -191,7 +197,7 @@ function save(name, photo) {
 
 /** Looks for it until it is there, but not forever. */
 async function until(what, look) {
-  for (const end = Date.now() + 180_000; Date.now() < end; await sleep(1_000)) {
+  for (const end = Date.now() + 300_000; Date.now() < end; await sleep(1_000)) {
     const found = await look();
     if (found) {
       return found;
@@ -260,10 +266,11 @@ function adb(...args) {
   }
 }
 
+/** What the command complains about only shows up if it fails, in the error. */
 function run(command, args, seconds) {
   return execFileSync(command, args, {
     maxBuffer: 64 * 1024 * 1024,
-    stdio: ["ignore", "pipe", "inherit"],
+    stdio: ["ignore", "pipe", "pipe"],
     timeout: seconds * 1_000,
   });
 }
