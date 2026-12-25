@@ -11,6 +11,8 @@ class Recording({
   required final Uri address,
   required final int status,
   required final String contentType,
+
+  /// The JSON, or the text as it came if it was not one.
   required final Object? body,
 }) {
   /// All of them, from test/fixtures/.
@@ -40,6 +42,11 @@ class Recording({
     throw FormatException('$name is not a recording');
   }
 
+  String get text => switch (body) {
+    final String text => text,
+    final json => jsonEncode(json),
+  };
+
   bool isOf(http.BaseRequest request) =>
       request.method == method &&
       request.url.path == address.path &&
@@ -61,7 +68,7 @@ class RecordedHttpClient extends http.BaseClient {
       ),
     );
     return http.StreamedResponse(
-      Stream.value(utf8.encode(jsonEncode(recording.body))),
+      Stream.value(utf8.encode(recording.text)),
       recording.status,
       request: request,
       headers: {HttpHeaders.contentTypeHeader: recording.contentType},

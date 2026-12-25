@@ -1,4 +1,5 @@
 import 'package:soldout/data/models/event_category_api_model.dart';
+import 'package:soldout/data/models/event_details_api_model.dart';
 import 'package:soldout/data/models/showcase_page_api_model.dart';
 import 'package:soldout/data/services/http/api_http_client.dart';
 import 'package:soldout/domain/models/result.dart';
@@ -24,5 +25,10 @@ class const CatalogApiService({required final ApiHttpClient _http}) {
       'page': '$page',
       'size': '$size',
     },
+  );
+
+  Future<Result<EventDetailsApiModel>> details(String eventId) => _http.get(
+    '/api/catalog/events/$eventId',
+    read: EventDetailsApiModel.fromJson,
   );
 }
