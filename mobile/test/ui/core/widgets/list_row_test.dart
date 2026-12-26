@@ -44,9 +44,12 @@ Future<void> main() async {
           ListRow(label: 'Olinda', isSelected: false, onTap: touch),
         ],
       ),
-      'by itself': RuledList(
+      'with no detail': RuledList(
         isClosed: true,
-        children: [ListRow(label: 'Licenças', icon: .next, onTap: touch)],
+        children: [
+          const ListRow(label: 'Versão', value: '0.1.0', onTap: null),
+          ListRow(label: 'Licenças', icon: .next, onTap: touch),
+        ],
       ),
       'larger letters': MediaQuery.withClampedTextScaling(
         minScaleFactor: 2,

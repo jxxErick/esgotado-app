@@ -4,7 +4,8 @@ import 'package:soldout/ui/core/theme/app_metrics.dart';
 import 'package:soldout/ui/core/theme/app_text.dart';
 import 'package:soldout/ui/core/widgets/adaptive_icon.dart';
 
-/// A line of a list: what it is, a detail below, a value at the end.
+/// A line of a list: what it is, a detail below, a value at the end. The detail
+/// makes a heading of what is above it, and the value stands out as much.
 class const ListRow({
   required final String label,
 
@@ -43,11 +44,16 @@ class const ListRow({
   );
 
   Widget _words(BuildContext context) {
-    final strong = AppText.bodyOf(context).strong;
-    final isAlone = support == null && value == null;
+    final body = AppText.bodyOf(context);
+    final hasDetail = support != null;
     final isLarge = AppText.isLargeOf(context);
     final atTheEnd = switch (value) {
-      final value? => Text(value, style: strong),
+      final value? => Text(
+        value,
+        style: hasDetail
+            ? body.strong
+            : body.copyWith(color: AppColors.inkSoft),
+      ),
       null => null,
     };
     return Row(
@@ -57,7 +63,7 @@ class const ListRow({
           child: Column(
             crossAxisAlignment: .start,
             children: [
-              Text(label, style: isAlone ? null : strong),
+              Text(label, style: hasDetail ? body.strong : body),
               if (support case final support?)
                 Text(support, style: AppText.supportOf(context)),
               if (isLarge) ?atTheEnd,
