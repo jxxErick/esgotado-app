@@ -5,6 +5,7 @@ import 'package:clock/clock.dart';
 import 'package:http/http.dart' as http;
 import 'package:soldout/demo/demo_event.dart';
 import 'package:soldout/demo/demo_events.dart';
+import 'package:soldout/demo/demo_login.dart';
 import 'package:soldout/demo/demo_seats.dart';
 
 /// The server of the demo, which lives inside the app: the routes and the JSON
@@ -46,6 +47,10 @@ class DemoHttpClient extends http.BaseClient {
         id,
         (event) => _live(_seatsOf(event)),
       ),
+      ('POST', ['auth', 'realms', 'soldout', ..., 'token']) => _login(
+        Uri.splitQueryString(await request.finalize().bytesToString()),
+      ),
+      ('POST', ['auth', 'realms', 'soldout', ..., 'logout']) => _nothing,
       _ => _notFound('Esse endereço não existe.'),
     };
     return http.StreamedResponse(
@@ -53,7 +58,7 @@ class DemoHttpClient extends http.BaseClient {
       answer.status,
       request: request,
       headers: {
-        HttpHeaders.contentTypeHeader: answer.type,
+        HttpHeaders.contentTypeHeader: ?answer.type,
         HttpHeaders.dateHeader: HttpDate.format(clock.now()),
       },
     );
@@ -92,6 +97,21 @@ class DemoHttpClient extends http.BaseClient {
         final event? => answer(event),
         null => _notFound('Evento não encontrado.'),
       };
+
+  _Answer _login(Map<String, String> form) => switch (form) {
+    {'grant_type': 'authorization_code'} => _ok(
+      DemoLogin.toJson(isRenewal: false),
+    ),
+    {'grant_type': 'refresh_token', 'refresh_token': DemoLogin.refreshToken} =>
+      _ok(DemoLogin.toJson(isRenewal: true)),
+    _ => _say(HttpStatus.badRequest, 'application/json', {
+      'error': 'invalid_grant',
+      'error_description': 'Invalid refresh token',
+    }),
+  };
+
+  _Answer get _nothing =>
+      (status: HttpStatus.noContent, type: null, body: const Stream.empty());
 
   DemoSeats _seatsOf(DemoEvent event) =>
       _seats.putIfAbsent(event.id, () => DemoSeats(event));
@@ -145,4 +165,4 @@ class DemoHttpClient extends http.BaseClient {
   );
 }
 
-typedef _Answer = ({int status, String type, Stream<List<int>> body});
+typedef _Answer = ({int status, String? type, Stream<List<int>> body});
