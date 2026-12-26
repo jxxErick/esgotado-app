@@ -22,11 +22,15 @@ class const SignInArea({
     spacing: AppSpacing.md,
     children: [
       if (failure case final failure?) _why(failure),
-      Text(
-        isDemo
-            ? 'Aqui você entra como uma cliente de exemplo, sem senha.'
-            : 'A conta é a mesma do site. O login abre no navegador, e o app '
-                  'nunca vê a sua senha.',
+      // On its own, or a screen reader would take the doors for a part of it.
+      Semantics(
+        container: true,
+        child: Text(
+          isDemo
+              ? 'Aqui você entra como uma cliente de exemplo, sem senha.'
+              : 'A conta é a mesma do site. O login abre no navegador, e o app '
+                    'nunca vê a sua senha.',
+        ),
       ),
       const SizedBox(height: AppSpacing.xs),
       _door(.signIn, 'Entrar', kind: .primary),
