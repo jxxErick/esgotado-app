@@ -116,12 +116,11 @@ Cada cliente HTTP embrulha o próximo e cuida de uma coisa. Comportamento novo �
 http.Client buildClient({
   required http.Client network, // IOClient, or the demo's
   required ServerClock clock,
-  required AccessTokenSource tokens,
+  AccessTokenSource? tokens, // none for what is open to anyone
   int retries = 2,
   Duration answerWithin = const Duration(seconds: 35),
-}) => AuthenticatedClient(
-  tokens: tokens,
-  inner: RetryClient(
+}) {
+  final client = RetryClient(
     ServerClockClient(
       clock: clock,
       inner: DeadlineClient(answerWithin: answerWithin, inner: network),
@@ -130,8 +129,11 @@ http.Client buildClient({
     when: _isBusy,
     whenError: (error, _) => isNetworkError(error),
     ...
-  ),
-);
+  );
+  return tokens == null
+      ? client
+      : AuthenticatedClient(tokens: tokens, inner: client);
+}
 ```
 
 A portaria recebe a mesma cadeia com `retries: 0` e 8 segundos de prazo: uma leitura não pode se repetir escondida nem segurar a porta.
@@ -164,11 +166,11 @@ abstract interface class SessionReader {
 }
 
 abstract interface class AccessTokenSource {
-  Future<String?> freshToken({String? refused});
+  Future<Result<String>> freshToken({String? refused});
 }
 
 abstract interface class SessionRepository implements SessionReader {
-  Future<Result<void>> signIn(SignInPage page);
+  Future<Result<bool>> signIn(SignInPage page); // false: gave up
   Future<void> signOut();
 }
 
@@ -213,7 +215,7 @@ Só o `config/` conhece a coluna da direita.
 | Tipo | O que prova | Onde roda |
 |---|---|---|
 | Unidade | View models, use cases, repositórios, leitura do SSE, relógio, prazos (`fake_async`) | Todo push |
-| Contrato | As respostas gravadas da API e as da demonstração, ao vivo incluído, viram os mesmos modelos (§3) | Todo push |
+| Contrato | As respostas gravadas da API e as da demonstração, com o login e o ao vivo, viram os mesmos modelos (§3) | Todo push |
 | Tela | Cada estado que o [02-screens.md](02-screens.md) lista passa pelo `testForEveryone`: os dois sistemas, 360, 600 e 840 dp, letra em 200%, alvo, nome, contraste e aviso falado | Todo push |
 | Imagem (`alchemist`) | Canhoto, senha da fila, assentos e respostas da portaria | Todo push |
 | Banco | A migração de cada versão para a seguinte, e o arquivo ilegível sem a chave | Todo push |
@@ -230,7 +232,7 @@ Só o `config/` conhece a coluna da direita.
 
 **Falso, não mock.** Cada interface de repositório tem um falso em `test/fakes/`, com comportamento de verdade e memória. `mocktail` só para classe de pacote que não dá para trocar de outro jeito.
 
-**As respostas gravadas** saem da stack local, com `node scripts/record-mobile-fixtures.mjs`. Ele publica uns eventos em João Pessoa, faz ao servidor os pedidos que o app faz e guarda cada resposta em `test/fixtures/`. Para ter o que ouvir no stream dos assentos, segura um lugar como o cliente de demonstração e solta logo depois. Os ids são renumerados, então gravar de novo só muda o que mudou na API, e isso aparece no diff.
+**As respostas gravadas** saem da stack local, com `node scripts/record-mobile-fixtures.mjs`. Ele publica uns eventos em João Pessoa, faz ao servidor os pedidos que o app faz e guarda cada resposta em `test/fixtures/`. Para ter o que ouvir no stream dos assentos, segura um lugar como o cliente de demonstração e solta logo depois. Grava também o login desse cliente, a renovação, a saída e uma recusa do Keycloak. Nenhum token vai para o arquivo: cada um vira um nome (`refresh_token-1`), e do `id_token` fica o que ele diz, aberto. Os ids são renumerados, então gravar de novo só muda o que mudou na API, e isso aparece no diff.
 
 **Os testes usam letra de verdade.** Sem ela, o `flutter_test` desenha um quadrado no lugar de cada letra, bem mais largo, e um título que cabe no celular não caberia no teste. A Archivo sai dos `assets`, e a Roboto faz o papel da letra dos dois sistemas.
 
@@ -268,7 +270,7 @@ Roda quando `mobile/` muda. O `ci.yml` do backend ignora o app e os documentos d
 
 O Mac é um Intel porque faltam no GitHub os com processador Apple: o job esperava 15 minutos por um e era cancelado, sem rodar nada ([relato de outros projetos](https://github.com/actions/runner-images/issues/15291)). O Xcode e o iPhone simulado são os mesmos nos dois, e para voltar basta trocar o nome da máquina no `mobile.yml`. Vai ser preciso: o Flutter avisa que uma versão futura não compila mais em Mac com Intel.
 
-**Quem fotografa** é o `scripts/photograph-mobile.mjs`, que também roda no PC, com um emulador ligado. No Android ele acha cada coisa pelo nome, como o TalkBack, e toca nela. No simulador ninguém toca de fora, então o app abre de novo em cada endereço, e a versão de desenvolvimento conta o que um leitor de tela diria. A foto só sai com o texto certo na tela, e a tela parada.
+**Quem fotografa** é o `scripts/photograph-mobile.mjs`, que também roda no PC, com um emulador ligado. No Android ele acha cada coisa pelo nome, como o TalkBack, e toca nela. No simulador ninguém toca de fora, então o app abre de novo em cada endereço, e a versão de desenvolvimento conta o que um leitor de tela diria. A conta de quem já entrou não tem endereço próprio, então só sai no Android. A foto só sai com o texto certo na tela, e a tela parada.
 
 O CI fica vermelho se uma tela não abre, sai em branco ou igual a outra, e se o app fecha sozinho ou reclama no log. O que estava na tela quando o script desistiu fica em `erro.png`. O que é do emulador, e não do app, ele contorna: um aviso do sistema por cima, a tela travada, um comando sem resposta. Nada espera para sempre.
 

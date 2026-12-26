@@ -112,7 +112,7 @@ O `StateNotifier` são poucas linhas nossas em cima do `ChangeNotifier`: guarda 
 
 O ViewModel nasce na rota, dentro de um `ChangeNotifierProvider`, e morre com ela. A View escuta com `ListenableBuilder`, e escuta só o pedaço que muda onde o quadro conta: o relógio e o mapa têm o próprio `Listenable`. O que aparece uma vez só, como "C7 acabou de ser reservado", é um campo do estado que a View mostra e devolve com `noticeShown()`.
 
-**Erro é valor, não exceção.** O repositório devolve `Result<T>`: `Ok` ou `Failed`. Os tipos de falha são quatro, e cada um pede uma coisa diferente da tela:
+**Erro é valor, não exceção.** O repositório devolve `Result<T>`: `Ok` ou `Failed`. Os tipos de falha são cinco, e cada um pede uma coisa diferente da tela:
 
 | Falha | Quando | O que a tela faz |
 |---|---|---|
@@ -120,6 +120,7 @@ O ViewModel nasce na rota, dentro de um `ChangeNotifierProvider`, e morre com el
 | `NoAnswerFailure` | Uma **escrita** ficou sem resposta. Pode ter acontecido ou não | Pergunta ao servidor antes de tentar de novo (§10, §12) |
 | `ServerFailure` | O servidor respondeu com Problem Details | Mostra o `title` e o `detail`, que já vêm em pt-BR; o `type` decide o próximo passo. Traz também o erro de cada campo e o que veio junto, como o `holdId` da reserva aberta |
 | `SessionEndedFailure` | O login acabou de vez | Pede para entrar e volta para o mesmo lugar |
+| `SignInFailure` | A página de login não abriu, ou o que ela devolveu não serviu. Desistir dela não é falha | Diz que não deu para entrar e deixa tentar de novo |
 
 A segunda linha é a que mais importa aqui: dizer "deu erro" para quem acabou de comprar é pior que esperar.
 
@@ -151,12 +152,14 @@ Um `http.Client` embrulha o outro, e cada um faz uma coisa. Trocar o de dentro p
 
 ```
 ApiHttpClient            JSON, e Problem Details virando as falhas do §4
- └─ AuthenticatedClient  põe o token; no 401, renova uma vez e repete
+ └─ AuthenticatedClient  só onde precisa de login: põe o token; no 401, renova uma vez e repete
      └─ RetryClient      repete o que falhou
          └─ ServerClockClient    acerta o relógio pelo cabeçalho Date
              └─ DeadlineClient   desiste no prazo, em cada tentativa
                  └─ IOClient     a rede de verdade, ou o DemoHttpClient
 ```
+
+**O que é aberto a qualquer um vai sem assinatura.** Evento, local, lugares livres e o próprio login não têm por que esperar uma renovação, nem parar quando o login acaba. O que precisa de login, da primeira reserva (A3) em diante, só sai assinado: sem token o pedido nem parte, e no lugar da resposta vem a falha que diz o motivo. É o único ponto em que uma falha é lançada, porque entre dois `http.Client` não há lugar para um `Result`; o `ApiHttpClient` a devolve como valor.
 
 **O que se repete sozinho**, até 2 vezes, em queda de rede, 429 ou 503. Espera o que o `Retry-After` manda (sem ele, 1 s e depois 2 s) mais um sorteio de até 1 s, para os celulares não voltarem todos no mesmo instante. Se o servidor pedir mais de 30 s, o app não repete e mostra a resposta:
 
@@ -181,21 +184,33 @@ ApiHttpClient            JSON, e Problem Details virando as falhas do §4
 
 O Keycloak e as contas são os do site. O app nunca vê a senha.
 
-1. `flutter_appauth` abre a página do Keycloak no navegador do sistema, com PKCE. No iPhone, numa janela que não guarda sessão. "Criar conta" abre o endereço de cadastro do mesmo realm.
-2. O Keycloak devolve para `br.dev.erick.soldout:/login`, e o pacote troca o código pelos tokens.
-3. O token de acesso, de 15 minutos, fica **só na memória**. O de renovação (`offline_access`) vai para o cofre do sistema. Com 30 dias sem abrir o app, o Keycloak encerra, e a pessoa entra de novo.
+1. `flutter_appauth` abre a página do Keycloak no navegador do sistema, com PKCE. No iPhone, numa janela que não guarda sessão. "Criar conta" abre a mesma página já no cadastro (`prompt=create`).
+2. O Keycloak devolve um código para `br.dev.erick.soldout:/login`. Quem troca o código pelos tokens é o app, e não o pacote: assim o prazo, a repetição, o relógio do servidor (§6) e o teste de contrato valem para o login também.
+3. O token de acesso, de 15 minutos, fica **só na memória**. O de renovação (`offline_access`) vai para o cofre do sistema, com o nome e o e-mail de quem entrou: o app abre sabendo quem é, mesmo sem internet. Com 30 dias sem abrir o app, o Keycloak encerra, e a pessoa entra de novo.
 
 | Regra | Por quê |
 |---|---|
 | Renova quando faltam 60 s, ou no 401 | O pedido não perde a viagem |
+| Renova uma vez ao abrir, sem segurar a tela | Os 30 dias começam de novo, e um login encerrado no servidor aparece logo |
 | Uma renovação por vez; quem chega espera a mesma | Cinco pedidos ao abrir o app não viram cinco renovações |
 | Falha de rede na renovação **não** desloga | Sem sinal na porta do show, o login continua valendo |
 | Só `invalid_grant` encerra a sessão | É a resposta de quem foi deslogado de verdade |
 | `prompt=login` | Quem já entrou no site pelo mesmo navegador cairia direto naquela conta, sem escolher. Assim o Keycloak sempre pergunta |
-| Sair revoga o token no servidor e apaga o aparelho | Se a rede falhar, apaga o aparelho do mesmo jeito |
+| Sair apaga o aparelho primeiro, e só depois avisa o servidor | Sem rede, o aparelho já está limpo, e o Keycloak esquece aquele login sozinho em 30 dias. O do site e o dos outros aparelhos continuam |
 | Banco novo com credencial velha no cofre: apaga a credencial | O Keychain do iPhone sobrevive à desinstalação |
+| Do `id_token`, confere o `nonce`, e não a assinatura | O `nonce` prova que é a resposta deste pedido. A assinatura serve para token que passa por terceiros, e este vem direto do servidor ([OpenID Connect, 3.1.3.7](https://openid.net/specs/openid-connect-core-1_0.html#IDTokenValidation)) |
+| O token de renovação não troca a cada uso (*rotation*) | No Keycloak a regra é do realm inteiro, e mudaria o site junto. E uma resposta perdida no caminho deslogaria a pessoa, bem onde o sinal é ruim |
 
-Os papéis vêm do token (`realm_access.roles`) e só decidem o que aparece.
+**Entrar no meio de uma ação.** Quem toca em "Entrar na fila" sem login passa pela página, volta para o mesmo lugar, e a ação continua sozinha. Quem desiste volta para onde estava, sem aviso de erro.
+
+**A volta do navegador, no Android,** depende de duas linhas do `AndroidManifest.xml`, e o `return_address_test.dart` não deixa ninguém desfazê-las:
+
+- **A tela do app não tem `taskAffinity=""`**, que vem no modelo do Flutter. Com ela, a resposta do navegador cai em outra janela, e o login se perde.
+- **A tela que recebe a resposta é opaca** (`BackFromLoginTheme`). Com o navegador na frente, o Android pode fechar o app para poupar memória. Na volta, uma tela transparente acorda também a de baixo, que ainda não recebeu nada e conclui que a pessoa desistiu.
+
+Quando o app foi fechado assim, a resposta chega com ele ainda abrindo. O `resume()` do `LoginPageService` pergunta por ela na partida e mais uma vez quando o app chega à frente. A pessoa entra, mas a ação que pediu o login se perdeu com o app.
+
+Os papéis vêm do token (`realm_access.roles`) e só decidem o que aparece. Entram com a portaria (A7).
 
 ## 8. O mapa ao vivo
 
@@ -321,14 +336,16 @@ Os grupos são os do [OWASP MASVS](https://mas.owasp.org/MASVS/), a lista que o 
 | Grupo | Regra | Teste |
 |---|---|---|
 | Rede | Só HTTPS. `http://` vale para `localhost` e mais nada: ali o pedido não sai do cabo. O próprio app confere, porque as conexões do Dart não passam pelo bloqueio que o Android e o iOS fazem | `AppConfig` recusa cada combinação proibida |
-| Login | Navegador do sistema e PKCE. Outro app pode registrar o mesmo endereço de volta e receber o código, mas sem o verificador do PKCE ele não serve ([RFC 8252](https://www.rfc-editor.org/rfc/rfc8252#section-8.1)) | Testes do `SessionRepository`; o login de verdade é conferido no emulador, com a stack no ar |
-| Armazenamento | Renovação do login e chave do banco no cofre; ingressos no banco cifrado; o resto do login e o passe só na memória | O arquivo do banco não contém o texto do QR |
+| Login | Navegador do sistema e PKCE. Outro app pode registrar o mesmo endereço de volta e receber o código, mas sem o verificador do PKCE ele não serve ([RFC 8252](https://www.rfc-editor.org/rfc/rfc8252#section-8.1)) | Testes do `KeycloakSessionRepository` contra um Keycloak de mentira, e o contrato com as respostas gravadas do de verdade; a página é conferida no emulador, com a stack no ar |
+| Armazenamento | Renovação do login, nome, e-mail e chave do banco no cofre; ingressos no banco cifrado; o token de acesso e o passe só na memória | O arquivo do banco não contém o texto do QR, e nenhuma tabela guarda quem entrou |
 | Criptografia | Nada escrito à mão: AES do Keystore e do Keychain, cifra do SQLite3MultipleCiphers | O `PRAGMA cipher` conferido na partida |
 | Privacidade | Log nunca leva token, e-mail, Pix ou QR, e não existe na versão final. Nenhum pacote de análise ou propaganda | Um interceptador nos testes procura esses textos no log |
 | Plataforma | O link que abre o app só navega: nunca compra, reserva ou sai da conta sozinho | Rota com `:id` inválido vai para Eventos |
 | Código | Versões travadas no `pubspec.lock`, com o Dependabot olhando toda semana | CI |
 
 **O app não tem segredo.** Tudo que vai dentro de um APK pode ser lido, então o cliente do Keycloak é público, e o endereço do servidor também.
+
+**Um risco aceito.** Sem o `taskAffinity=""` (§7), outro app instalado no celular poderia abrir uma tela por cima da nossa, no lugar dela, e tentar enganar a pessoa. O Android corrigiu isso no próprio sistema [a partir do 11](https://developer.android.com/privacy-and-security/risks/strandhogg), e o risco fica nos aparelhos do 7 ao 10. Com a linha, o login se perde na volta. E o nosso app nunca pede senha: uma tela que pedisse já seria estranha.
 
 **O papel no app é conforto.** Mostrar a aba Portaria depende do token; ler um ingresso depende do servidor, que confere o papel de novo.
 
@@ -340,6 +357,7 @@ O sistema tira o app da frente a qualquer hora, e o Android ainda o mata sem avi
 |---|---|---|---|
 | Evento | Fecha o stream | Reabre e busca a foto | Abre na lista |
 | Mapa | Fecha o stream | Reabre e busca a foto | Assento só escolhido se perde; reservado, não |
+| Página de login | O navegador está na frente | Dentro da conta, na mesma tela, e a ação continua | Dentro da conta, na lista de eventos (§7) |
 | Fila | Para de perguntar | Pergunta na hora | A barra de pendência e o aviso continuam |
 | Pedido | Para de perguntar | Pergunta na hora | Pela barra, no mesmo pedido |
 | Ingresso | Devolve o brilho | Brilho no máximo | Abre do banco |
@@ -401,4 +419,6 @@ E, antes de tudo isso, um servidor de verdade: domínio com HTTPS, o Keycloak ex
 | App antigo instalado e API nova | Campo novo é ignorado e valor desconhecido tem texto neutro. A API só ganha campos; não tira nem muda os que existem |
 | Emulador do CI lento ou instável | Só quatro jornadas rodam nele. O resto é teste de unidade e de tela, sem aparelho |
 | O login de verdade não roda no CI, porque a stack inteira não cabe ao lado do emulador | Conferir no PC, no fim de cada marco que mexe nele. As jornadas do CI usam a demonstração |
+| No iPhone, a página de login compila e nunca foi vista: a demonstração entra sem abrir página | Conferir no primeiro iPhone que aparecer, antes de dizer que funciona. É o mesmo código em Dart, e o pacote cuida da janela |
+| "Criar conta" com alguém já dentro do site, no mesmo navegador do Android: o Keycloak recusa e diz que há outro usuário autenticado | Sair do site naquele navegador, ou usar "Entrar", que deixa recomeçar com outra conta. No iPhone não acontece, porque a janela não guarda sessão |
 | A demonstração se afastar da API | As respostas dela são gravadas da stack de verdade e comparadas no teste de contrato |

@@ -368,7 +368,7 @@ Filtros, com 36 px de desenho e 48 px de toque. O selecionado inverte: fundo pre
 
 ### Lists
 
-Linhas de papel separadas pelo fio suave, a largura toda para o toque: nome, detalhe embaixo em letra de apoio, valor na ponta e, se leva a algum lugar, uma seta. Numa escolha, a de agora tem um ✓ desenhado. Com a letra em 150% ou mais, o valor desce para baixo do nome.
+Linhas de papel separadas pelo fio suave, a largura toda para o toque: nome, detalhe embaixo em letra de apoio, valor na ponta e, se leva a algum lugar, uma seta. Com detalhe, o nome e o valor vão em negrito. Sem ele, como na versão do app, o nome é texto comum e o valor fica em `ink-soft`. Numa escolha, a de agora tem um ✓ desenhado. Com a letra em 150% ou mais, o valor desce para baixo do nome.
 
 ### Sheets
 
