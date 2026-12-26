@@ -34,6 +34,32 @@ export async function login(username) {
   return (await response.json()).access_token;
 }
 
+/** A call to Keycloak's admin API, with a fresh token each time: the master realm's tokens last one minute. */
+export async function keycloakAdmin(method, path, body) {
+  expect(Boolean(env.KEYCLOAK_ADMIN_PASSWORD), "KEYCLOAK_ADMIN_PASSWORD não está no .env nem no ambiente.");
+  const token = await fetch(`${BASE}/auth/realms/master/protocol/openid-connect/token`, {
+    method: "POST",
+    body: new URLSearchParams({
+      client_id: "admin-cli",
+      grant_type: "password",
+      username: "admin",
+      password: env.KEYCLOAK_ADMIN_PASSWORD,
+    }),
+  });
+  expect(token.ok, `o admin do Keycloak não entrou (${token.status})`);
+  const response = await fetch(`${BASE}/auth${path}`, {
+    method,
+    headers: {
+      Authorization: `Bearer ${(await token.json()).access_token}`,
+      ...(body ? { "Content-Type": "application/json" } : {}),
+    },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  expect(response.ok, `${method} ${path} no Keycloak deu ${response.status}`);
+  const text = await response.text();
+  return text ? JSON.parse(text) : null;
+}
+
 /**
  * Creates a venue with one sector, an event on it, prices it and publishes it; waits for booking to see it. Unless told
  * otherwise, it is a show in Natal, in 30 days at 23:00 UTC, costs 60, has no waiting room and is named after the label.

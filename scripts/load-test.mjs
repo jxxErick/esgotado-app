@@ -17,7 +17,7 @@
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
-import { BASE, REAL_MAIL, ROOT, env, expect, health, login, publishEvent, sleep } from "./lib/stack.mjs";
+import { BASE, REAL_MAIL, ROOT, env, expect, health, keycloakAdmin, login, publishEvent, sleep } from "./lib/stack.mjs";
 
 const SEATS_PER_ROW = 25;
 const IMPORT_CHUNK = 250;
@@ -37,7 +37,6 @@ const seats = Number(env.SEATS ?? 500);
 expect(Number.isInteger(buyers) && buyers >= 1 && buyers <= 9999, "BUYERS vai de 1 a 9999");
 expect(seats % SEATS_PER_ROW === 0 && seats >= SEATS_PER_ROW && seats <= 100 * SEATS_PER_ROW,
   `SEATS em fileiras de ${SEATS_PER_ROW}, até ${100 * SEATS_PER_ROW}`);
-expect(Boolean(env.KEYCLOAK_ADMIN_PASSWORD), "KEYCLOAK_ADMIN_PASSWORD não está no .env nem no ambiente.");
 // Every buyer who gets seats also gets the tickets by e-mail (docs/02-design.md §7.7), and their addresses are made up
 expect(!REAL_MAIL, "o MAIL_HOST do .env é um servidor de verdade, e cada compra mandaria um e-mail para um endereço" +
   " inventado. Tire o MAIL_HOST, recrie o booking (docker compose up -d) e rode de novo.");
@@ -91,7 +90,7 @@ async function saleEvent(organizer, label, size) {
 
 /** The buyers' accounts, comprador0001 and on, created once: Keycloak hashes each password, so it goes in parallel. */
 async function createBuyers() {
-  const existing = Number(await admin("GET", "/admin/realms/soldout/users/count?username=comprador"));
+  const existing = Number(await keycloakAdmin("GET", "/admin/realms/soldout/users/count?username=comprador"));
   if (existing >= buyers) {
     return;
   }
@@ -103,7 +102,7 @@ async function createBuyers() {
   let done = 0;
   const importNext = async () => {
     for (let chunk = chunks.shift(); chunk; chunk = chunks.shift()) {
-      await admin("POST", "/admin/realms/soldout/partialImport", {
+      await keycloakAdmin("POST", "/admin/realms/soldout/partialImport", {
         ifResourceExists: "SKIP",
         users: chunk.map(buyerAccount),
       });
@@ -126,30 +125,6 @@ function buyerAccount(number) {
     credentials: [{ type: "password", value: env.DEMO_PASSWORD, temporary: false }],
     realmRoles: ["default-roles-soldout"],
   };
-}
-
-/** A call to Keycloak's admin API, with a fresh token each time: the master realm's tokens last one minute. */
-async function admin(method, path, body) {
-  const token = await fetch(`${BASE}/auth/realms/master/protocol/openid-connect/token`, {
-    method: "POST",
-    body: new URLSearchParams({
-      client_id: "admin-cli",
-      grant_type: "password",
-      username: "admin",
-      password: env.KEYCLOAK_ADMIN_PASSWORD,
-    }),
-  });
-  expect(token.ok, `o admin do Keycloak não entrou (${token.status})`);
-  const response = await fetch(`${BASE}/auth${path}`, {
-    method,
-    headers: {
-      Authorization: `Bearer ${(await token.json()).access_token}`,
-      ...(body ? { "Content-Type": "application/json" } : {}),
-    },
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  expect(response.ok, `${method} ${path} no Keycloak deu ${response.status}`);
-  return response.json();
 }
 
 function currentLock() {
