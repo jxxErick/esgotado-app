@@ -9,8 +9,11 @@ import 'package:soldout/data/models/seats_changed_api_model.dart';
 import 'package:soldout/data/services/booking_api_service.dart';
 import 'package:soldout/data/services/catalog_api_service.dart';
 import 'package:soldout/data/services/http/api_http_client.dart';
+import 'package:soldout/data/services/login_api_service.dart';
+import 'package:soldout/data/services/login_page_service.dart';
 import 'package:soldout/data/services/seat_stream_service.dart';
 import 'package:soldout/demo/demo_http_client.dart';
+import 'package:soldout/demo/demo_login.dart';
 import 'package:soldout/domain/models/failure.dart';
 import 'package:soldout/domain/models/result.dart';
 
@@ -20,30 +23,37 @@ import 'json_shape.dart';
 
 void main() {
   group('the real API, as recorded,', () {
-    soldoutApiContract(RecordedHttpClient.new);
+    soldoutApiContract(
+      RecordedHttpClient.new,
+      code: (code: 'code-1', verifier: 'code_verifier-1', nonce: 'nonce-1'),
+    );
   });
 
   group('the demo', () {
-    soldoutApiContract(DemoHttpClient.new);
+    soldoutApiContract(DemoHttpClient.new, code: DemoLogin.code);
 
     for (final real in Recording.all) {
       test('answers like the real API: ${real.name}', () async {
-        final address = _site.resolve(await _inTheDemo('${real.address}'));
-        final answer = await DemoHttpClient().send(
-          http.Request(real.method, address),
+        final request = http.Request(
+          real.method,
+          _site.resolve(await _inTheDemo('${real.address}')),
         );
+        if (real.form.isNotEmpty) request.bodyFields = _filledIn(real.form);
+        final answer = await DemoHttpClient().send(request);
         final body = <int>[];
         final time = FakeTime()..run(() => answer.stream.listen(body.addAll));
         await time.pass(const Duration(seconds: 30));
 
         expect(answer.statusCode, real.status);
         expect(answer.headers['content-type'], real.contentType);
+        final said = utf8.decode(body);
+        if (real.contentType == null) return expect(said, real.text);
         final read = real.contentType == 'text/event-stream'
             ? messagesIn
             : jsonDecode;
         final expected = read(real.text);
         expect(expected, isNotEmpty);
-        expect(shapeOf(read(utf8.decode(body))), shapeOf(expected));
+        expect(shapeOf(read(said)), shapeOf(expected));
       });
     }
   });
@@ -63,6 +73,14 @@ Future<String> _inTheDemo(String address) async {
   return translated;
 }
 
+/// The same form in the demo, that has the same login for everybody.
+Map<String, String> _filledIn(Map<String, String> form) => form.map(
+  (name, value) => MapEntry(
+    name,
+    value.replaceAll(RegExp(r'^refresh_token-[1-9]$'), DemoLogin.refreshToken),
+  ),
+);
+
 Future<Map<String, String>> _idsIn(http.Client client) async {
   final page = _valueOf(await _catalogOf(client).showcase(city: 'joao pessoa'));
   return {for (final event in page.events) event.title: event.id};
@@ -72,11 +90,16 @@ CatalogApiService _catalogOf(http.Client client) => CatalogApiService(
   http: ApiHttpClient(inner: client, siteUrl: _site),
 );
 
-/// What the app counts on, no matter who answers.
-void soldoutApiContract(http.Client Function() client) {
+/// What the app counts on, no matter who answers. The [code] is one that the
+/// login page of that server gave.
+void soldoutApiContract(
+  http.Client Function() client, {
+  required LoginCode code,
+}) {
   late CatalogApiService catalog;
   late BookingApiService booking;
   late SeatStreamService seatStream;
+  late LoginApiService login;
 
   setUp(() {
     final server = client();
@@ -85,6 +108,7 @@ void soldoutApiContract(http.Client Function() client) {
       http: ApiHttpClient(inner: server, siteUrl: _site),
     );
     seatStream = SeatStreamService(http: server, siteUrl: _site);
+    login = LoginApiService(http: server, siteUrl: _site);
   });
 
   Future<String> anEvent() async =>
@@ -246,6 +270,35 @@ void soldoutApiContract(http.Client Function() client) {
       expect(seats, contains(change.seatId));
       expect(change.status, isNot(SeatStatusApiModel.unknown));
     }
+  });
+
+  test('gives a login for the code, and says who came in', () async {
+    final given = _valueOf(await login.exchange(code));
+
+    expect(given.accessToken, isNotEmpty);
+    expect(given.expiresIn, 900);
+    expect(given.refreshToken, isNotEmpty);
+    expect(given.idToken.nonce, code.nonce);
+    expect(given.idToken.name, 'Clara Cliente');
+    expect(given.idToken.email, 'cliente@example.com');
+  });
+
+  test('gives another login for the one before', () async {
+    final given = _valueOf(await login.exchange(code));
+    final renewed = _valueOf(await login.renew(given.refreshToken));
+
+    expect(renewed.accessToken, isNotEmpty);
+    expect(renewed.expiresIn, 900);
+    expect(renewed.idToken.name, 'Clara Cliente');
+    expect(renewed.idToken.email, 'cliente@example.com');
+
+    await login.end(renewed.refreshToken);
+  });
+
+  test('says when a login is worth nothing', () async {
+    final failure = _failureOf(await login.renew('refresh_token-0'));
+
+    expect(failure, isA<SessionEndedFailure>());
   });
 }
 

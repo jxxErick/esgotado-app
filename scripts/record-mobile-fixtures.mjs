@@ -4,11 +4,13 @@
 //
 // It publishes a few events in João Pessoa (only the ones that are not there yet), asks the gateway what the app asks and
 // saves each answer in mobile/test/fixtures/. To have something to hear from the live seats, it holds a seat and lets it
-// go. Ids are numbered as they appear, so recording again changes only what the API changed.
+// go. To hear from the login, it signs in as the demo customer, and out. Ids and tokens are numbered as they appear, so
+// recording again changes only what the API changed, and no token is saved.
 //
 // It reads DEMO_PASSWORD (and PORT) from .env, or from the environment, and never prints passwords or tokens.
 
 import { readdirSync, rmSync, writeFileSync } from "node:fs";
+import { APP_CLIENT, LOGIN_PATH, RETURN_ADDRESS, signIn } from "./lib/app-login.mjs";
 import { BASE, ROOT, call, expect, freeSeats, login, publishEvent } from "./lib/stack.mjs";
 
 const FIXTURES = `${ROOT}mobile/test/fixtures/`;
@@ -39,8 +41,24 @@ const EVENTS = [
 ];
 /** The id of no event. It becomes the number zero. */
 const NOBODY = "00000000-0000-0000-0000-000000000000";
+/** Opens no door. It becomes the number zero too. */
+const NO_TOKEN = "not-a-token";
+/** These open doors, or are others every time. */
+const PASSING = [
+  "code",
+  "code_verifier",
+  "nonce",
+  "access_token",
+  "refresh_token",
+  "session_state",
+  "sid",
+  "jti",
+  "at_hash",
+];
+const MOMENTS = ["iat", "exp", "auth_time"];
 const SIGN_OF_LIFE = ":keep-alive\n\n";
 const recordings = new Map();
+const seen = new Map();
 
 await publishWhatIsMissing();
 
@@ -58,6 +76,20 @@ await record("event", `${SHOWCASE}/${event.id}`, 200);
 await record("event_not_found", `${SHOWCASE}/${NOBODY}`, 404);
 await record("event_seats", SEATS, 200);
 await recordLive("event_seats_live", `${SEATS}/stream`, secondThoughts());
+
+const { code, verifier } = await signIn("cliente");
+const given = await recordForm("login", "token", 200, {
+  grant_type: "authorization_code",
+  code,
+  code_verifier: verifier,
+  redirect_uri: RETURN_ADDRESS,
+});
+const renewed = await recordForm("login_renewed", "token", 200, {
+  grant_type: "refresh_token",
+  refresh_token: given.refresh_token,
+});
+await recordForm("login_ended", "logout", 204, { refresh_token: renewed.refresh_token });
+await recordForm("login_refused", "token", 400, { grant_type: "refresh_token", refresh_token: NO_TOKEN });
 
 save();
 
@@ -77,17 +109,21 @@ async function publishWhatIsMissing() {
   }
 }
 
-async function record(name, path, status) {
-  const answer = await fetch(`${BASE}${path}`);
-  expect(answer.status === status, `GET ${path} devia dar ${status}, deu ${answer.status}`);
+async function record(name, path, status, form) {
+  const request = `${form ? "POST" : "GET"} ${path}`;
+  const answer = await fetch(`${BASE}${path}`, form && { method: "POST", body: new URLSearchParams(form) });
+  expect(answer.status === status, `${request} devia dar ${status}, deu ${answer.status}`);
   // A price goes as 50.00, and would become 50 in the hands of JSON.parse
   const asWritten = (_, value, { source }) => (typeof value === "number" ? JSON.rawJSON(source) : value);
-  recordings.set(name, {
-    request: `GET ${path}`,
-    status,
-    contentType: answer.headers.get("content-type"),
-    body: JSON.parse(await answer.text(), asWritten),
-  });
+  const text = await answer.text();
+  const body = text ? JSON.parse(text, asWritten) : null;
+  recordings.set(name, { request, form, status, contentType: answer.headers.get("content-type"), body });
+  return body;
+}
+
+/** Keycloak is asked in forms, by the client of the app. */
+function recordForm(name, path, status, form) {
+  return record(name, `${LOGIN_PATH}/${path}`, status, { client_id: APP_CLIENT, ...form });
 }
 
 /** Does one thing after the other, each one as soon as the stream has told the one before. */
@@ -146,9 +182,27 @@ function save() {
   }
   const ids = new Map([[NOBODY, numberOf(0)]]);
   for (const [name, recording] of recordings) {
-    writeFileSync(`${FIXTURES}${name}.json`, `${numbered(JSON.stringify(recording, null, 2), ids)}\n`);
+    writeFileSync(`${FIXTURES}${name}.json`, `${numbered(JSON.stringify(recording, disguised, 2), ids)}\n`);
     console.log(`gravado: ${name}.json`);
   }
+}
+
+/** The id_token is saved open, as what it says of the person: the test closes it again. */
+function disguised(key, value) {
+  if (key === "id_token") {
+    return JSON.parse(Buffer.from(value.split(".")[1], "base64url").toString());
+  }
+  if (MOMENTS.includes(key)) {
+    return 0;
+  }
+  if (PASSING.includes(key)) {
+    seen.set(key, seen.get(key) ?? [NO_TOKEN]);
+    if (!seen.get(key).includes(value)) {
+      seen.get(key).push(value);
+    }
+    return `${key}-${seen.get(key).indexOf(value)}`;
+  }
+  return value;
 }
 
 /** Every database gives the events other ids. */

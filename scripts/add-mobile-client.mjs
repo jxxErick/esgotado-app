@@ -7,44 +7,27 @@
 //
 // It reads KEYCLOAK_ADMIN_PASSWORD (and PORT) from .env, or from the environment, and never prints passwords or tokens.
 
-import { createHash, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { BASE, ROOT, expect, keycloakAdmin } from "./lib/stack.mjs";
+import { APP_CLIENT, RETURN_ADDRESS, openLoginPage } from "./lib/app-login.mjs";
+import { ROOT, keycloakAdmin } from "./lib/stack.mjs";
 
 const CLIENTS = "/admin/realms/soldout/clients";
 
 const realm = JSON.parse(readFileSync(`${ROOT}infra/keycloak/realm-soldout.json`, "utf8"));
-const wanted = realm.clients.find((client) => client.clientId === "soldout-mobile");
+const wanted = realm.clients.find((client) => client.clientId === APP_CLIENT);
 
-const [current] = await keycloakAdmin("GET", `${CLIENTS}?clientId=${wanted.clientId}`);
+const [current] = await keycloakAdmin("GET", `${CLIENTS}?clientId=${APP_CLIENT}`);
 if (current) {
   await keycloakAdmin("PUT", `${CLIENTS}/${current.id}`, {
     ...current,
     ...wanted,
     attributes: { ...current.attributes, ...wanted.attributes },
   });
-  console.log(`ok  o cliente ${wanted.clientId} já existia e ficou como no arquivo do realm`);
+  console.log(`ok  o cliente ${APP_CLIENT} já existia e ficou como no arquivo do realm`);
 } else {
   await keycloakAdmin("POST", CLIENTS, wanted);
-  console.log(`ok  cliente ${wanted.clientId} criado`);
+  console.log(`ok  cliente ${APP_CLIENT} criado`);
 }
-await opensTheLoginPage();
+await openLoginPage();
+console.log(`ok  a página de login abre para o app, que volta por ${RETURN_ADDRESS}`);
 console.log("tudo certo");
-
-/** With the app's address, PKCE and the 30-day login: whatever the client lacks comes back as an error instead. */
-async function opensTheLoginPage() {
-  const page = await fetch(
-    `${BASE}/auth/realms/soldout/protocol/openid-connect/auth?${new URLSearchParams({
-      client_id: wanted.clientId,
-      redirect_uri: wanted.redirectUris[0],
-      response_type: "code",
-      scope: "openid offline_access",
-      code_challenge: createHash("sha256").update(randomBytes(32)).digest("base64url"),
-      code_challenge_method: "S256",
-    })}`,
-    { redirect: "manual" },
-  );
-  const refusal = new URL(page.headers.get("location") ?? BASE).searchParams.get("error_description");
-  expect(page.status === 200, `a página de login do app deu ${page.status}${refusal ? `: ${refusal}` : ""}`);
-  console.log(`ok  a página de login abre para o app, que volta por ${wanted.redirectUris[0]}`);
-}

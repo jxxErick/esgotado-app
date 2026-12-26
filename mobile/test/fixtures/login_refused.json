@@ -1,0 +1,14 @@
+{
+  "request": "POST /auth/realms/soldout/protocol/openid-connect/token",
+  "form": {
+    "client_id": "soldout-mobile",
+    "grant_type": "refresh_token",
+    "refresh_token": "refresh_token-0"
+  },
+  "status": 400,
+  "contentType": "application/json",
+  "body": {
+    "error": "invalid_grant",
+    "error_description": "Invalid refresh token"
+  }
+}

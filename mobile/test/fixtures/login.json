@@ -1,0 +1,43 @@
+{
+  "request": "POST /auth/realms/soldout/protocol/openid-connect/token",
+  "form": {
+    "client_id": "soldout-mobile",
+    "grant_type": "authorization_code",
+    "code": "code-1",
+    "code_verifier": "code_verifier-1",
+    "redirect_uri": "br.dev.erick.soldout:/login"
+  },
+  "status": 200,
+  "contentType": "application/json",
+  "body": {
+    "access_token": "access_token-1",
+    "expires_in": 900,
+    "refresh_expires_in": 2592000,
+    "refresh_token": "refresh_token-1",
+    "token_type": "Bearer",
+    "id_token": {
+      "exp": 0,
+      "iat": 0,
+      "auth_time": 0,
+      "jti": "jti-1",
+      "iss": "http://localhost:8040/auth/realms/soldout",
+      "aud": "soldout-mobile",
+      "sub": "00000000-0000-4000-8000-000000000015",
+      "typ": "ID",
+      "azp": "soldout-mobile",
+      "nonce": "nonce-1",
+      "sid": "sid-1",
+      "at_hash": "at_hash-1",
+      "acr": "1",
+      "email_verified": true,
+      "name": "Clara Cliente",
+      "preferred_username": "cliente",
+      "given_name": "Clara",
+      "family_name": "Cliente",
+      "email": "cliente@example.com"
+    },
+    "not-before-policy": 0,
+    "session_state": "session_state-1",
+    "scope": "openid email profile offline_access"
+  }
+}
