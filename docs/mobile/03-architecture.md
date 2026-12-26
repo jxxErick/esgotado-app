@@ -362,8 +362,8 @@ São dois apps do mesmo código (*flavors*), para caberem juntos no celular:
 
 | O quê | Para quê | Quando |
 |---|---|---|
-| Cliente `soldout-mobile` no Keycloak: público, PKCE S256, volta para `br.dev.erick.soldout:/login`, com `offline_access` | Login do app | **v1** |
-| Um script que põe esse cliente num realm que já existe | O Keycloak só importa o `realm-soldout.json` quando o realm ainda não existe | **v1** |
+| Cliente `soldout-mobile` no Keycloak: público, PKCE S256, volta para `br.dev.erick.soldout:/login`, com `offline_access` | Login do app | **v1**, no `infra/keycloak/realm-soldout.json` |
+| Um script que põe esse cliente num realm que já existe | O Keycloak só importa o `realm-soldout.json` quando o realm ainda não existe | **v1**, no `scripts/add-mobile-client.mjs` |
 | `SITE_URL` pública no `docker-compose.yml` | Hoje `http://localhost` está fixo em quatro lugares. Celular fora do cabo precisa de um endereço com HTTPS | Com um servidor de verdade |
 | Se ainda há lugar, na lista de eventos | O canhoto preto de esgotado, na T1. Hoje só a página do evento sabe: quem conta os lugares é o booking, e a lista vem do catálogo | Depois |
 | A duração do passe na resposta da fila | O texto do aviso ([ADR 0009](../adr/0009-local-turn-notice.md)) | Depois |

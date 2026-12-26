@@ -62,6 +62,8 @@ Os e-mails com os ingressos caem no [Mailpit](https://github.com/axllent/mailpit
 
 Quem já tinha um `.env` de antes do Marco 6 precisa copiar a linha `QUEUE_PASS_SECRET` do `.env.example`: sem ela o compose não sobe.
 
+Quem já tinha a stack no ar antes do login do app de celular (26/12/2026) roda uma vez `node scripts/add-mobile-client.mjs`. O Keycloak só lê o `infra/keycloak/realm-soldout.json` enquanto o realm não existe, e sem o cliente `soldout-mobile` a página de login do app não abre.
+
 ## O que já funciona
 
 **O site** (http://localhost:8040), com cara de mural de cartazes: títulos em [Archivo](https://fonts.google.com/specimen/Archivo) bem condensada (SIL OFL) sobre papel claro, uma só tinta forte (vermelhão) para a próxima ação, e cada evento e cada ingresso com o canhoto picotado (a data na vitrine, o QR em Meus ingressos). A tela do banco simulado mantém o visual próprio de outro app.
