@@ -1,26 +1,71 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
+import 'package:soldout/domain/models/sign_in_page.dart';
 import 'package:soldout/ui/core/theme/app_metrics.dart';
+import 'package:soldout/ui/core/theme/app_text.dart';
 import 'package:soldout/ui/core/widgets/list_row.dart';
+import 'package:soldout/ui/core/widgets/passing_notice.dart';
 import 'package:soldout/ui/core/widgets/ruled_list.dart';
 import 'package:soldout/ui/core/widgets/tab_page.dart';
+import 'package:soldout/ui/features/account/view_models/account_view_model.dart';
 import 'package:soldout/ui/features/account/views/demo_note.dart';
+import 'package:soldout/ui/features/account/views/sign_in_area.dart';
+import 'package:soldout/ui/features/account/views/sign_out_area.dart';
 
+/// Who is in, or the way in.
 class const AccountScreen({
+  required final AccountViewModel viewModel,
   required final bool isDemo,
+  required final String version,
   required final VoidCallback onSeeLicenses,
   super.key,
 }) extends StatelessWidget {
   @override
-  Widget build(BuildContext context) => TabPage(
-    title: 'Conta',
-    children: [
-      if (isDemo) ...[const DemoNote(), const SizedBox(height: AppSpacing.xl)],
-      RuledList(
-        isClosed: true,
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: viewModel,
+    builder: (context, _) {
+      final session = viewModel.state.session;
+      return TabPage(
+        title: session?.name ?? 'Conta',
+        footer: session == null
+            ? null
+            : SignOutArea(onSignOut: () => unawaited(_signOut(context))),
         children: [
-          ListRow(label: 'Licenças', icon: .next, onTap: onSeeLicenses),
+          if (session?.email case final email?) ...[
+            Text(email, style: AppText.supportOf(context)),
+            const SizedBox(height: AppSpacing.xl),
+          ],
+          if (isDemo) ...[
+            const DemoNote(),
+            const SizedBox(height: AppSpacing.xl),
+          ],
+          if (session == null) ...[
+            SignInArea(
+              isDemo: isDemo,
+              opened: viewModel.state.opened,
+              failure: viewModel.state.failure,
+              onOpen: _open,
+            ),
+            const SizedBox(height: AppSpacing.xl),
+          ],
+          RuledList(
+            isClosed: true,
+            children: [
+              ListRow(label: 'Versão', value: version, onTap: null),
+              ListRow(label: 'Licenças', icon: .next, onTap: onSeeLicenses),
+            ],
+          ),
         ],
-      ),
-    ],
+      );
+    },
   );
+
+  void _open(SignInPage page) => unawaited(viewModel.signIn.execute(page));
+
+  Future<void> _signOut(BuildContext context) async {
+    await viewModel.signOut.execute();
+    if (!context.mounted) return;
+    showPassingNotice(context, 'Você saiu da conta neste aparelho.');
+  }
 }

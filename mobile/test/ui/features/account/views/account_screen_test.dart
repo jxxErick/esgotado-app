@@ -1,35 +1,181 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:soldout/domain/models/failure.dart';
+import 'package:soldout/domain/models/result.dart';
+import 'package:soldout/domain/models/session.dart';
+import 'package:soldout/domain/models/sign_in_page.dart';
+import 'package:soldout/ui/core/widgets/action_button.dart';
+import 'package:soldout/ui/features/account/view_models/account_view_model.dart';
 import 'package:soldout/ui/features/account/views/account_screen.dart';
 import 'package:soldout/ui/features/account/views/demo_note.dart';
 
+import '../../../../fakes/fake_session_repository.dart';
 import '../../../for_everyone.dart';
 
 void main() {
-  testForEveryone(
-    'in the app',
-    () => AccountScreen(isDemo: false, onSeeLicenses: () {}),
-  );
-  testForEveryone(
-    'in the demo',
-    () => AccountScreen(isDemo: true, onSeeLicenses: () {}),
-  );
+  late FakeSessionRepository sessions;
+  late int licenses;
 
-  testWidgets('only the demo says that it is one', (tester) async {
-    await pumpScreen(tester, AccountScreen(isDemo: true, onSeeLicenses: () {}));
-    expect(find.byType(DemoNote), findsOneWidget);
-
-    await pumpScreen(
-      tester,
-      AccountScreen(isDemo: false, onSeeLicenses: () {}),
-    );
-    expect(find.byType(DemoNote), findsNothing);
+  setUp(() {
+    sessions = FakeSessionRepository();
+    licenses = 0;
   });
 
-  testWidgets('leads to the licenses', (tester) async {
-    var asked = 0;
-    await pumpScreen(
-      tester,
-      AccountScreen(isDemo: false, onSeeLicenses: () => asked++),
+  AccountScreen screenOf({
+    Session? whoIsIn,
+    bool isDemo = false,
+    void Function(AccountViewModel viewModel)? after,
+  }) {
+    sessions.session.value = whoIsIn;
+    final viewModel = AccountViewModel(sessions: sessions);
+    addTearDown(viewModel.dispose);
+    after?.call(viewModel);
+    return AccountScreen(
+      viewModel: viewModel,
+      isDemo: isDemo,
+      version: '0.1.0',
+      onSeeLicenses: () => licenses++,
+    );
+  }
+
+  group('for everyone:', () {
+    testForEveryone('with nobody in', screenOf);
+    testForEveryone('with nobody in the demo', () => screenOf(isDemo: true));
+    testForEveryone(
+      'with somebody in',
+      () => screenOf(whoIsIn: FakeSessionRepository.ana),
+    );
+    testForEveryone(
+      'with a long name, in the demo',
+      () => screenOf(
+        isDemo: true,
+        whoIsIn: const Session(
+          name: 'Maria Aparecida dos Santos Albuquerque Cavalcanti',
+          email: 'maria.aparecida.dos.santos.albuquerque@example.com',
+        ),
+      ),
+    );
+    testForEveryone('at the page of the login', isMoving: true, () {
+      sessions.delay = Completer<void>().future;
+      return screenOf(after: (it) => unawaited(it.signIn.execute(.signIn)));
+    });
+    for (final failure in const <Failure>[OfflineFailure(), SignInFailure()]) {
+      testForEveryone('after ${failure.runtimeType}', () {
+        sessions.answer = Failed(failure);
+        return screenOf(after: (it) => unawaited(it.signIn.execute(.signIn)));
+      });
+    }
+  });
+
+  Future<void> touch(WidgetTester tester, String words) async {
+    await tester.tap(find.text(words));
+    await tester.pumpAndSettle();
+  }
+
+  ActionButton buttonOf(WidgetTester tester, String label) => tester
+      .widgetList<ActionButton>(find.byType(ActionButton))
+      .firstWhere((button) => button.label == label);
+
+  for (final (label, page) in [
+    ('Entrar', SignInPage.signIn),
+    ('Criar conta', SignInPage.createAccount),
+  ]) {
+    testWidgets('"$label" brings the person in', (tester) async {
+      await pumpScreen(tester, screenOf());
+      expect(find.bySemanticsLabel('Conta'), findsOneWidget);
+
+      await touch(tester, label);
+
+      expect(sessions.opened, [page]);
+      expect(find.bySemanticsLabel('Ana Souza'), findsOneWidget);
+      expect(find.text('ana@example.com'), findsOneWidget);
+      expect(find.text('Entrar'), findsNothing);
+    });
+  }
+
+  testWidgets('while the page is open, there is no other door', (tester) async {
+    await pumpScreen(tester, screenOf());
+    final page = Completer<void>();
+    sessions.delay = page.future;
+
+    await tester.tap(find.text('Entrar'));
+    await tester.pump();
+
+    expect(find.text('Entrando…'), findsOneWidget);
+    expect(buttonOf(tester, 'Criar conta').onPressed, isNull);
+    page.complete();
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('giving up is no reason for a complaint', (tester) async {
+    sessions.answer = const Ok(false);
+    await pumpScreen(tester, screenOf());
+
+    await touch(tester, 'Entrar');
+
+    expect(buttonOf(tester, 'Entrar').onPressed, isNotNull);
+    expect(find.textContaining('Não deu'), findsNothing);
+  });
+
+  testWidgets('says why it did not work, and lets try again', (tester) async {
+    sessions.answer = const Failed(SignInFailure());
+    await pumpScreen(tester, screenOf());
+
+    await touch(tester, 'Entrar');
+    expect(find.text('Não deu para entrar'), findsOneWidget);
+
+    sessions.answer = const Ok(true);
+    await touch(tester, 'Entrar');
+    expect(find.bySemanticsLabel('Ana Souza'), findsOneWidget);
+    expect(find.text('Não deu para entrar'), findsNothing);
+  });
+
+  testWidgets('signing out says that it is done', (tester) async {
+    await pumpScreen(tester, screenOf(whoIsIn: FakeSessionRepository.ana));
+
+    await tester.tap(find.text('Sair deste aparelho'));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('Você saiu da conta neste aparelho.'), findsOneWidget);
+    expect(find.text('ana@example.com'), findsNothing);
+    expect(buttonOf(tester, 'Entrar').onPressed, isNotNull);
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('an account with no e-mail has no empty line', (tester) async {
+    await pumpScreen(tester, screenOf(whoIsIn: const Session(name: 'ana')));
+
+    expect(find.bySemanticsLabel('ana'), findsOneWidget);
+    expect(find.text(''), findsNothing);
+  });
+
+  testWidgets('the way out is down there, far from the rest', (tester) async {
+    await pumpScreen(tester, screenOf(whoIsIn: FakeSessionRepository.ana));
+
+    final list = tester.getRect(find.text('Licenças'));
+    final wayOut = tester.getRect(find.byType(ActionButton));
+
+    expect(wayOut.top - list.bottom, greaterThan(100));
+    expect(wayOut.bottom, greaterThan(500));
+  });
+
+  testWidgets('only the demo says that it is one', (tester) async {
+    await pumpScreen(tester, screenOf(isDemo: true));
+    expect(find.byType(DemoNote), findsOneWidget);
+    expect(find.textContaining('cliente de exemplo'), findsOneWidget);
+
+    await pumpScreen(tester, screenOf());
+    expect(find.byType(DemoNote), findsNothing);
+    expect(find.textContaining('A conta é a mesma do site'), findsOneWidget);
+  });
+
+  testWidgets('tells the version, and leads to the licenses', (tester) async {
+    await pumpScreen(tester, screenOf());
+    expect(
+      tester.getSemantics(find.text('Versão')),
+      isSemantics(label: 'Versão\n0.1.0', isButton: false),
     );
 
     final row = find.text('Licenças');
@@ -39,6 +185,6 @@ void main() {
     );
     await tester.tap(row);
 
-    expect(asked, 1);
+    expect(licenses, 1);
   });
 }

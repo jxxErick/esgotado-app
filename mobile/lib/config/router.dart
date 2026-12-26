@@ -11,6 +11,7 @@ import 'package:soldout/domain/models/server_clock.dart';
 import 'package:soldout/ui/core/theme/app_motion.dart';
 import 'package:soldout/ui/core/widgets/adaptive_tabs.dart';
 import 'package:soldout/ui/core/widgets/passing_notice.dart';
+import 'package:soldout/ui/features/account/view_models/account_view_model.dart';
 import 'package:soldout/ui/features/account/views/account_screen.dart';
 import 'package:soldout/ui/features/events/view_models/event_view_model.dart';
 import 'package:soldout/ui/features/events/view_models/events_view_model.dart';
@@ -137,17 +138,25 @@ GoRoute _ticketsRoute(ScrollController scroll) => GoRoute(
 
 GoRoute _accountRoute(ScrollController scroll, AppConfig config) => GoRoute(
   path: _account,
-  builder: (context, _) => PrimaryScrollController(
+  builder: (_, _) => PrimaryScrollController(
     controller: scroll,
-    child: AccountScreen(
-      isDemo: config.isDemo,
-      onSeeLicenses: () => context.go('$_account/licencas'),
+    child: ChangeNotifierProvider(
+      create: (context) => AccountViewModel(sessions: context.read()),
+      builder: (context, _) => AccountScreen(
+        viewModel: context.read(),
+        isDemo: config.isDemo,
+        version: AppConfig.version,
+        onSeeLicenses: () => context.go('$_account/licencas'),
+      ),
     ),
   ),
   routes: [
     GoRoute(
       path: 'licencas',
-      builder: (_, _) => const LicensePage(applicationName: 'Esgotado'),
+      builder: (_, _) => const LicensePage(
+        applicationName: 'Esgotado',
+        applicationVersion: AppConfig.version,
+      ),
     ),
   ],
 );

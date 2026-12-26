@@ -1,0 +1,48 @@
+import 'package:soldout/data/repositories/session_repository.dart';
+import 'package:soldout/domain/models/result.dart';
+import 'package:soldout/domain/models/sign_in_page.dart';
+import 'package:soldout/ui/core/command.dart';
+import 'package:soldout/ui/core/state_notifier.dart';
+import 'package:soldout/ui/features/account/view_models/account_state.dart';
+
+class AccountViewModel({required final SessionRepository _sessions})
+    extends StateNotifier<AccountState> {
+  this : super(AccountState(session: _sessions.session.value)) {
+    _sessions.session.addListener(_showWhoIsIn);
+  }
+
+  /// Tells whether the person came in.
+  late final signIn = Command1<bool, SignInPage>(_signIn);
+
+  late final signOut = Command0<void>(_signOut);
+
+  @override
+  void dispose() {
+    _sessions.session.removeListener(_showWhoIsIn);
+    signIn.dispose();
+    signOut.dispose();
+    super.dispose();
+  }
+
+  Future<Result<bool>> _signIn(SignInPage page) async {
+    state = state.copyWith(opened: page, failure: null);
+    final answer = await _sessions.signIn(page);
+    state = state.copyWith(
+      opened: null,
+      failure: switch (answer) {
+        Ok() => null,
+        Failed(:final failure) => failure,
+      },
+    );
+    return answer;
+  }
+
+  Future<Result<void>> _signOut() async {
+    await _sessions.signOut();
+    return const Ok(null);
+  }
+
+  /// The login may also end while the person looks at the screen.
+  void _showWhoIsIn() =>
+      state = state.copyWith(session: _sessions.session.value);
+}

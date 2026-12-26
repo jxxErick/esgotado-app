@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:soldout/config/app_config.dart';
 
@@ -40,6 +42,12 @@ void main() {
 
     expect(config.siteUrl, Uri.parse('http://localhost:8040'));
     expect(config.isDemo, isFalse);
+  });
+
+  test('says the version that goes to the stores', () {
+    final pubspec = File('pubspec.yaml').readAsLinesSync();
+
+    expect(pubspec, contains(startsWith('version: ${AppConfig.version}+')));
   });
 
   test('the demo points at an address that cannot exist', () {

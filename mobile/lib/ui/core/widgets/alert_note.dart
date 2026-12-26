@@ -37,6 +37,7 @@ class const AlertNote({
         spacing: AppSpacing.md,
         children: [
           Semantics(
+            container: true,
             // Said by itself, except when it is not news.
             liveRegion: kind != .info,
             child: _words(context),

@@ -1,0 +1,91 @@
+import 'dart:async';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:soldout/domain/models/failure.dart';
+import 'package:soldout/domain/models/result.dart';
+import 'package:soldout/domain/models/sign_in_page.dart';
+import 'package:soldout/ui/features/account/view_models/account_state.dart';
+import 'package:soldout/ui/features/account/view_models/account_view_model.dart';
+
+import '../../../../fakes/fake_session_repository.dart';
+
+void main() {
+  const ana = FakeSessionRepository.ana;
+  late FakeSessionRepository sessions;
+
+  setUp(() => sessions = FakeSessionRepository());
+
+  AccountViewModel open() {
+    final viewModel = AccountViewModel(sessions: sessions);
+    addTearDown(viewModel.dispose);
+    return viewModel;
+  }
+
+  test('starts with who is already in', () {
+    expect(open().state, const AccountState());
+
+    sessions.session.value = ana;
+    expect(open().state, const AccountState(session: ana));
+  });
+
+  test('tells which door the person took, until coming back', () async {
+    final viewModel = open();
+    final page = Completer<void>();
+    sessions.delay = page.future;
+
+    final signingIn = viewModel.signIn.execute(.createAccount);
+    expect(viewModel.state.opened, SignInPage.createAccount);
+    page.complete();
+    await signingIn;
+
+    expect(sessions.opened, [SignInPage.createAccount]);
+    expect(viewModel.state, const AccountState(session: ana));
+  });
+
+  test('giving up leaves everything as it was', () async {
+    final viewModel = open();
+    sessions.answer = const Ok(false);
+
+    await viewModel.signIn.execute(.signIn);
+
+    expect(viewModel.state, const AccountState());
+  });
+
+  test('says why it did not work, until the next try', () async {
+    final viewModel = open();
+    sessions.answer = const Failed(OfflineFailure());
+    await viewModel.signIn.execute(.signIn);
+    expect(viewModel.state, const AccountState(failure: OfflineFailure()));
+
+    final page = Completer<void>();
+    sessions.delay = page.future;
+    unawaited(viewModel.signIn.execute(.signIn));
+
+    expect(viewModel.state.failure, isNull);
+    page.complete();
+  });
+
+  test('signing out leaves nobody', () async {
+    sessions.session.value = ana;
+    final viewModel = open();
+
+    await viewModel.signOut.execute();
+
+    expect(viewModel.state, const AccountState());
+  });
+
+  test('a login that ends by itself is told too', () {
+    sessions.session.value = ana;
+    final viewModel = open();
+
+    sessions.session.value = null;
+
+    expect(viewModel.state.session, isNull);
+  });
+
+  test('after closing, it does not listen anymore', () {
+    AccountViewModel(sessions: sessions).dispose();
+
+    expect(() => sessions.session.value = ana, returnsNormally);
+  });
+}

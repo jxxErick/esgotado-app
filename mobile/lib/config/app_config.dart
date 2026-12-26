@@ -11,6 +11,9 @@ class AppConfig({required String site, final bool isDemo = false}) {
   /// The demo calls no server; `.invalid` is an address that never exists.
   factory demo() => AppConfig(site: 'https://esgotado.invalid', isDemo: true);
 
+  /// The one in pubspec.yaml.
+  static const version = '0.1.0';
+
   /// The API and the login live under this address.
   final Uri siteUrl = _checked(site);
 }
