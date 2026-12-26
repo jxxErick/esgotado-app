@@ -58,9 +58,50 @@ void main() {
       ),
     );
 
-    await tester.drag(find.byType(ListView), const Offset(0, -2000));
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -2000));
     await tester.pumpAndSettle();
 
     expect(tester.getRect(find.text('o fim')).bottom, lessThan(640 - 48));
+  });
+
+  group('the footer', () {
+    Future<void> pump(WidgetTester tester, {required double height}) {
+      tester.view.padding = const FakeViewPadding(bottom: 48);
+      return pumpScreen(
+        tester,
+        TabPage(
+          title: 'Conta',
+          footer: const Text('o rodapé'),
+          children: [
+            SizedBox(height: height),
+            const Text('o fim'),
+          ],
+        ),
+      );
+    }
+
+    double howMuchRolls(WidgetTester tester) => tester
+        .state<ScrollableState>(find.byType(Scrollable))
+        .position
+        .maxScrollExtent;
+
+    testWidgets('goes down to the end of the screen', (tester) async {
+      await pump(tester, height: 100);
+
+      expect(tester.getRect(find.text('o rodapé')).bottom, 640 - 48 - 24);
+      expect(howMuchRolls(tester), 0);
+    });
+
+    testWidgets('comes after everything when there is no room', (tester) async {
+      await pump(tester, height: 900);
+      expect(find.text('o rodapé').hitTestable(), findsNothing);
+
+      await tester.drag(find.byType(CustomScrollView), const Offset(0, -2000));
+      await tester.pumpAndSettle();
+
+      final footer = tester.getRect(find.text('o rodapé'));
+      expect(footer.bottom, 640 - 48 - 24);
+      expect(footer.top, tester.getRect(find.text('o fim')).bottom + 24);
+    });
   });
 }
