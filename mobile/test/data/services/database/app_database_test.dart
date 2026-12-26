@@ -103,6 +103,19 @@ void main() {
       );
     });
 
+    test('have nothing of who is in', () async {
+      final database = AppDatabase(NativeDatabase.memory());
+      addTearDown(database.close);
+
+      expect(
+        {for (final table in database.allTables) table.actualTableName},
+        {'cached_events', 'settings'},
+        reason:
+            'Signing out leaves these tables as they are. One that keeps '
+            'something of the person has to be emptied there.',
+      );
+    });
+
     // Whoever skipped some updates goes through all of them at once.
     for (final past in Directory(_schemas).listSync().whereType<File>()) {
       final name = past.uri.pathSegments.last;

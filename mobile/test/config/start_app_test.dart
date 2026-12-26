@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:soldout/config/app_config.dart';
 import 'package:soldout/config/start_app.dart';
 import 'package:soldout/demo/demo_http_client.dart';
+import 'package:soldout/demo/demo_login_page_service.dart';
 import 'package:soldout/ui/features/events/views/event_ticket.dart';
 
 import '../fakes/fake_phone.dart';
@@ -23,7 +24,11 @@ void main() {
     addTearDown(() => answer(SystemChannels.platform, null));
     await tester.runAsync(() async {
       await emptyPhone();
-      await startApp(AppConfig.demo(), network: DemoHttpClient());
+      await startApp(
+        AppConfig.demo(),
+        network: DemoHttpClient(),
+        loginPage: const DemoLoginPageService(),
+      );
     });
     await waitFor(tester, find.byType(EventTicket));
     return asked;

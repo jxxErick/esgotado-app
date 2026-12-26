@@ -41,6 +41,38 @@ void main() {
     expect(await visit((settings) => settings.city()), 'Recife');
   });
 
+  group('the login of the last time', () {
+    const vault = VaultService();
+
+    test('goes away with the app, even if the safe stays', () async {
+      // On the iPhone, who installs it again finds the safe as it was.
+      await vault.write('login', 'of who was here before');
+
+      await visit((settings) => settings.city());
+
+      expect(await vault.read('login'), isNull);
+    });
+
+    test('is there the next time', () async {
+      await visit((settings) => settings.city());
+      await vault.write('login', 'of who is here');
+
+      await visit((settings) => settings.city());
+
+      expect(await vault.read('login'), 'of who is here');
+    });
+
+    test('survives a database that has to start over', () async {
+      await visit((settings) => settings.city());
+      await vault.write('login', 'of who is here');
+      phone.listSync().whereType<File>().single.writeAsStringSync('Broken');
+
+      await visit((settings) => settings.city());
+
+      expect(await vault.read('login'), 'of who is here');
+    });
+  });
+
   test('a safe that lost the key starts over', () async {
     await visit((settings) => settings.rememberCity('Recife'));
     // As in a phone that got the files of another, without its safe.

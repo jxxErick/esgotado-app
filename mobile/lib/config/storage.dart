@@ -10,11 +10,12 @@ import 'package:soldout/data/services/vault_service.dart';
 Future<AppDatabase> openStorage({
   VaultService vault = const VaultService(),
 }) async {
-  final (folder, key) = await (
-    getApplicationSupportDirectory(),
-    _databaseKey(vault),
-  ).wait;
-  return await AppDatabase.open(File('${folder.path}/soldout.db'), key: key);
+  final folder = await getApplicationSupportDirectory();
+  final file = File('${folder.path}/soldout.db');
+  // On the iPhone the safe outlives the app. Whoever installs it again would
+  // find the login of the last time still there.
+  if (!file.existsSync()) await vault.eraseAll();
+  return await AppDatabase.open(file, key: await _databaseKey(vault));
 }
 
 Future<String> _databaseKey(VaultService vault) async {

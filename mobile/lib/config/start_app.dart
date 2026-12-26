@@ -12,23 +12,30 @@ import 'package:soldout/config/app_config.dart';
 import 'package:soldout/config/dependencies.dart';
 import 'package:soldout/config/router.dart';
 import 'package:soldout/config/storage.dart';
+import 'package:soldout/data/services/login_page_service.dart';
 
 /// What the app and its demo have in common before the first screen. All that
-/// changes between them is who is on the other side of the [network].
-Future<void> startApp(AppConfig config, {required http.Client network}) async {
+/// changes between them is who is on the other side: of the [network], and of
+/// the [loginPage].
+Future<void> startApp(
+  AppConfig config, {
+  required http.Client network,
+  required LoginPageService loginPage,
+}) async {
   WidgetsFlutterBinding.ensureInitialized();
   LicenseRegistry.addLicense(_licenseOfTheLettering);
   if (kDebugMode) _showTheLog();
   // Android 15 draws behind its bars by itself. This is for the ones before.
   unawaited(SystemChrome.setEnabledSystemUIMode(.edgeToEdge));
-  final database = await openStorage();
+  final dependencies = await buildDependencies(
+    config: config,
+    network: network,
+    loginPage: loginPage,
+    database: await openStorage(),
+  );
   runApp(
     MultiProvider(
-      providers: buildDependencies(
-        config: config,
-        network: network,
-        database: database,
-      ),
+      providers: dependencies,
       child: SoldoutApp(router: buildRouter(config)),
     ),
   );

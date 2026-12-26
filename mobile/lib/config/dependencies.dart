@@ -8,29 +8,45 @@ import 'package:soldout/config/network.dart';
 import 'package:soldout/data/repositories/cached_event_repository.dart';
 import 'package:soldout/data/repositories/database_settings_repository.dart';
 import 'package:soldout/data/repositories/event_repository.dart';
+import 'package:soldout/data/repositories/keycloak_session_repository.dart';
 import 'package:soldout/data/repositories/live_seat_repository.dart';
 import 'package:soldout/data/repositories/seat_repository.dart';
+import 'package:soldout/data/repositories/session_repository.dart';
 import 'package:soldout/data/repositories/settings_repository.dart';
 import 'package:soldout/data/services/booking_api_service.dart';
 import 'package:soldout/data/services/catalog_api_service.dart';
 import 'package:soldout/data/services/database/app_database.dart';
 import 'package:soldout/data/services/http/api_http_client.dart';
 import 'package:soldout/data/services/link_service.dart';
+import 'package:soldout/data/services/login_api_service.dart';
+import 'package:soldout/data/services/login_page_service.dart';
 import 'package:soldout/data/services/seat_stream_service.dart';
 import 'package:soldout/data/services/share_service.dart';
+import 'package:soldout/data/services/vault_service.dart';
 import 'package:soldout/domain/models/server_clock.dart';
 
 /// Everything that the screens ask for. They ask by the interface, and only
 /// here someone knows who answers.
-List<SingleChildWidget> buildDependencies({
+///
+/// It takes the time of reading the safe: the first screen already knows who is
+/// in.
+Future<List<SingleChildWidget>> buildDependencies({
   required AppConfig config,
   required http.Client network,
+  required LoginPageService loginPage,
   required AppDatabase database,
-}) {
+}) async {
   final clock = ServerClock();
   // All that the app asks for so far is open to anyone.
   final client = buildClient(network: network, clock: clock);
   final api = ApiHttpClient(siteUrl: config.siteUrl, inner: client);
+  final sessions = KeycloakSessionRepository(
+    page: loginPage,
+    api: LoginApiService(siteUrl: config.siteUrl, http: client),
+    vault: const VaultService(),
+    clock: clock,
+  );
+  await sessions.restore();
   return [
     Provider(
       lazy: false,
@@ -38,6 +54,7 @@ List<SingleChildWidget> buildDependencies({
       dispose: (_, database) => unawaited(database.close()),
     ),
     Provider.value(value: clock),
+    Provider<SessionRepository>.value(value: sessions),
     Provider<EventRepository>(
       create: (_) => CachedEventRepository(
         catalog: CatalogApiService(http: api),

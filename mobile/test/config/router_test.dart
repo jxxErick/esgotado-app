@@ -18,12 +18,14 @@ import 'package:soldout/data/services/link_service.dart';
 import 'package:soldout/data/services/share_service.dart';
 import 'package:soldout/demo/demo_events.dart';
 import 'package:soldout/demo/demo_http_client.dart';
+import 'package:soldout/demo/demo_login_page_service.dart';
 import 'package:soldout/ui/features/account/views/account_screen.dart';
 import 'package:soldout/ui/features/account/views/demo_note.dart';
 import 'package:soldout/ui/features/events/views/event_screen.dart';
 import 'package:soldout/ui/features/events/views/events_screen.dart';
 import 'package:soldout/ui/features/tickets/views/tickets_screen.dart';
 
+import '../fakes/fake_phone.dart';
 import 'real_time.dart';
 
 void main() {
@@ -49,14 +51,19 @@ void main() {
     final about = config ?? AppConfig.demo();
     final router = buildRouter(about);
     addTearDown(router.dispose);
+    final dependencies = await tester.runAsync(() async {
+      await emptyPhone();
+      return await buildDependencies(
+        config: about,
+        network: network ?? DemoHttpClient(),
+        loginPage: const DemoLoginPageService(),
+        database: AppDatabase(NativeDatabase.memory()),
+      );
+    });
     await tester.pumpWidget(
       MultiProvider(
         providers: [
-          ...buildDependencies(
-            config: about,
-            network: network ?? DemoHttpClient(),
-            database: AppDatabase(NativeDatabase.memory()),
-          ),
+          ...?dependencies,
           Provider.value(
             value: ShareService(
               share: (what) async {
