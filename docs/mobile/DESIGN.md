@@ -430,7 +430,7 @@ Abas embaixo com ícone e nome. No iPhone, barra de abas com ícone e nome em `v
 
 ### Alerts
 
-Retângulo com o contorno da cor do estado, fundo lavado, ícone, o que aconteceu e o que fazer. Dois botões ficam lado a lado ou, se as palavras não couberem, um em cima do outro. Aviso curto que não pede nada usa a barra passageira do Android e, no iPhone, a mesma faixa entrando por cima das abas: preta, com texto branco.
+Retângulo com o contorno da cor do estado, fundo lavado, ícone, o que aconteceu e o que fazer. Dois botões ficam lado a lado ou, se as palavras não couberem, um em cima do outro. Aviso curto que não pede nada usa a barra passageira do Android e, no iPhone, a mesma faixa entrando por cima das abas: preta, com texto branco. O leitor de tela lê esse aviso um segundo depois de ele aparecer, porque a tela que veio junto fala antes o título dela.
 
 ### Gate answer (assinatura)
 
