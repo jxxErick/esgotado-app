@@ -77,7 +77,7 @@ A v1 entrega o app do iPhone **compilado, testado e fotografado no simulador**. 
 - **Publicar nas lojas:** o que cada uma pediria está na [arquitetura, §16](03-architecture.md#16-se-um-dia-for-para-as-lojas).
 - **Push do servidor:** o aviso da v1 é agendado no aparelho. O push fica no backlog, porque no iPhone ele exige a conta paga.
 - **Portaria sem internet:** sem falar com o servidor, dois portões aceitariam o mesmo ingresso. Fica no backlog, com o que o backend precisaria ter.
-- **Tema escuro:** claro de propósito, como o site.
+- **Tema escuro:** claro de propósito, como o site e a página de login.
 - **Pagamento de verdade:** o banco continua sendo o simulador.
 
 ## 8. Nomes
