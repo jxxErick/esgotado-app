@@ -210,6 +210,8 @@ O Keycloak e as contas são os do site. O app nunca vê a senha.
 
 Quando o app foi fechado assim, a resposta chega com ele ainda abrindo. O `resume()` do `LoginPageService` pergunta por ela na partida e mais uma vez quando o app chega à frente. A pessoa entra, mas a ação que pediu o login se perdeu com o app.
 
+**No iPhone** o endereço de volta não está registrado no `Info.plist`, embora o pacote peça. Quem abre a página é uma janela do sistema, que entrega a resposta só ao app que a abriu ([Apple](https://developer.apple.com/documentation/authenticationservices/aswebauthenticationsession)), e registrar deixaria qualquer página abrir o app por esse endereço. É o primeiro lugar a olhar se a volta falhar num iPhone de verdade (§17).
+
 Os papéis vêm do token (`realm_access.roles`) e só decidem o que aparece. Entram com a portaria (A7).
 
 ## 8. O mapa ao vivo
