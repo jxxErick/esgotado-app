@@ -215,6 +215,18 @@ void main() {
     }
   });
 
+  test('a request that did not leave says so, even a write', () async {
+    for (final why in const <Failure>[
+      OfflineFailure(),
+      SessionEndedFailure(),
+    ]) {
+      final client = answering(() => throw why);
+
+      expect(await failureOf(client.get('/', read: title)), why);
+      expect(await failureOf(client.post('/', read: title)), why);
+    }
+  });
+
   group('an answer that the app cannot read', () {
     late List<String> log;
 

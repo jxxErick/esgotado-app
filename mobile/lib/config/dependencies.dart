@@ -14,7 +14,6 @@ import 'package:soldout/data/repositories/settings_repository.dart';
 import 'package:soldout/data/services/booking_api_service.dart';
 import 'package:soldout/data/services/catalog_api_service.dart';
 import 'package:soldout/data/services/database/app_database.dart';
-import 'package:soldout/data/services/http/access_token_source.dart';
 import 'package:soldout/data/services/http/api_http_client.dart';
 import 'package:soldout/data/services/link_service.dart';
 import 'package:soldout/data/services/seat_stream_service.dart';
@@ -29,11 +28,9 @@ List<SingleChildWidget> buildDependencies({
   required AppDatabase database,
 }) {
   final clock = ServerClock();
-  const tokens = _NobodyIsIn();
-  final api = ApiHttpClient(
-    siteUrl: config.siteUrl,
-    inner: buildClient(network: network, clock: clock, tokens: tokens),
-  );
+  // All that the app asks for so far is open to anyone.
+  final client = buildClient(network: network, clock: clock);
+  final api = ApiHttpClient(siteUrl: config.siteUrl, inner: client);
   return [
     Provider(
       lazy: false,
@@ -54,12 +51,7 @@ List<SingleChildWidget> buildDependencies({
         stream: SeatStreamService(
           siteUrl: config.siteUrl,
           // The repository opens the stream again by itself, in its own time.
-          http: buildClient(
-            network: network,
-            clock: clock,
-            tokens: tokens,
-            retries: 0,
-          ),
+          http: buildClient(network: network, clock: clock, retries: 0),
         ),
       ),
     ),
@@ -69,11 +61,4 @@ List<SingleChildWidget> buildDependencies({
     Provider(create: (_) => const LinkService()),
     Provider(create: (_) => ShareService()),
   ];
-}
-
-/// There is no login yet: the events are open to anyone (the login comes in
-/// milestone A2 of docs/mobile/05-todo.md).
-class const _NobodyIsIn() implements AccessTokenSource {
-  @override
-  Future<String?> freshToken({String? refused}) async => null;
 }

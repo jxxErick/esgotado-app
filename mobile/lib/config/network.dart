@@ -17,20 +17,22 @@ http.Client openNetwork() =>
 
 /// Each client wraps the next one and does a single thing.
 ///
+/// With [tokens], every request is signed. What is open to anyone goes without:
+/// it has no reason to wait for a login, nor to stop when that one is over.
+///
 /// Every request of the app can be repeated with no harm, except the reading of
 /// a ticket at the gate: there it goes with no [retries], and a shorter wait.
 http.Client buildClient({
   required http.Client network,
   required ServerClock clock,
-  required AccessTokenSource tokens,
+  AccessTokenSource? tokens,
   int retries = 2,
 
   /// When the sales open, a request may wait 30 seconds at the door of the
   /// server. Giving up sooner would only send it to the end of the line.
   Duration answerWithin = const Duration(seconds: 35),
-}) => AuthenticatedClient(
-  tokens: tokens,
-  inner: RetryClient(
+}) {
+  final client = RetryClient(
     ServerClockClient(
       clock: clock,
       inner: DeadlineClient(answerWithin: answerWithin, inner: network),
@@ -43,8 +45,11 @@ http.Client buildClient({
       null => null,
     },
     delay: (retry) => Duration(seconds: retry + 1) + _draw(),
-  ),
-);
+  );
+  return tokens == null
+      ? client
+      : AuthenticatedClient(tokens: tokens, inner: client);
+}
 
 /// The server is full, and the wait it asks for is one that a person bears.
 bool _isBusy(http.BaseResponse answer) =>

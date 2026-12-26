@@ -66,6 +66,9 @@ class ApiHttpClient({
     final http.Response answer;
     try {
       answer = await http.Response.fromStream(await _inner.send(request));
+    } on Failure catch (failure) {
+      // It did not even leave, for lack of who signs it.
+      return Failed(failure);
     } on Exception catch (error) {
       if (!isNetworkError(error)) rethrow;
       return Failed(isWrite ? const NoAnswerFailure() : const OfflineFailure());

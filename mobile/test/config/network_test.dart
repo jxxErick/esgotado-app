@@ -43,6 +43,17 @@ void main() {
     );
   }
 
+  test('what is open to anyone goes with no signature', () async {
+    final client = buildClient(
+      clock: ServerClock(),
+      network: MockClient(
+        (request) async => http.Response('${request.headers}', 200),
+      ),
+    );
+
+    expect((await client.get(url)).body, isNot(contains('authorization')));
+  });
+
   Future<http.Response> ok() async => http.Response('', 200);
   Future<http.Response> lost() => Future.error(http.ClientException('Lost'));
   Future<http.Response> silence() => Completer<http.Response>().future;

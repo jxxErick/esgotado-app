@@ -1,6 +1,9 @@
 /// Why there is no value. Each kind asks the screen for something different, so
 /// a new one breaks every `switch` that has not thought of it.
-sealed class const Failure();
+///
+/// It goes from hand to hand inside a `Result`. It is only thrown where there
+/// is no room for one, between the clients of `data/services/http`.
+sealed class const Failure() implements Exception;
 
 /// A read never reached the server: show what is saved.
 final class const OfflineFailure() extends Failure;
