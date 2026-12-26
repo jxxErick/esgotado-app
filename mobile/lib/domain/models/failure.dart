@@ -33,3 +33,6 @@ final class const ServerFailure({
 
 /// The login is over for good: sign in, and come back to the same place.
 final class const SessionEndedFailure() extends Failure;
+
+/// The page of the login did not open, or what it gave was not accepted.
+final class const SignInFailure() extends Failure;

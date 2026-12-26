@@ -20,6 +20,7 @@ void main() {
       OfflineFailure(),
       NoAnswerFailure(),
       SessionEndedFailure(),
+      SignInFailure(),
     ]) {
       final (:title, :detail) = failure.words;
 

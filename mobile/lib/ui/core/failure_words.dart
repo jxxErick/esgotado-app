@@ -19,5 +19,11 @@ extension FailureWords on Failure {
       title: 'Você saiu da conta',
       detail: 'Entre de novo para continuar.',
     ),
+    SignInFailure() => (
+      title: 'Não deu para entrar',
+      detail:
+          'A página de login não respondeu como devia. Tente de novo em '
+          'instantes.',
+    ),
   };
 }

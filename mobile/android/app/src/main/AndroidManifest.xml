@@ -1,4 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET"/>
     <!-- No backup: a ticket copied to another phone would not open there without the key of this one -->
     <application
@@ -8,11 +8,12 @@
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:enableOnBackInvokedCallback="true"
         android:icon="@mipmap/ic_launcher">
+        <!-- Flutter's template puts an empty taskAffinity here. With it, the browser would come back from the login to
+             another window, one that asked for nothing -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
-            android:taskAffinity=""
             android:theme="@style/LaunchTheme"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
             android:hardwareAccelerated="true"
@@ -26,6 +27,12 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- Where the login page comes back to. The package has it transparent, and then what is under it wakes up at the
+             same time: if Android had closed the app in the meantime, the login would be lost -->
+        <activity
+            android:name="net.openid.appauth.RedirectUriReceiverActivity"
+            android:theme="@style/BackFromLoginTheme"
+            tools:replace="android:theme"/>
         <!-- The Flutter tool reads this one to register the plugins -->
         <meta-data
             android:name="flutterEmbedding"

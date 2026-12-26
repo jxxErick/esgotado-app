@@ -11,4 +11,8 @@
         <!-- With a keyboard, Android would draw a frame around the whole app. The app shows where the focus is by itself -->
         <item name="android:defaultFocusHighlightEnabled" tools:targetApi="26">false</item>
     </style>
+    <!-- The blink between the login page and the app. The window is of a package, and only takes a theme of AppCompat -->
+    <style name="BackFromLoginTheme" parent="Theme.AppCompat.Light.NoActionBar">
+        <item name="android:windowBackground">@color/paper</item>
+    </style>
 </resources>

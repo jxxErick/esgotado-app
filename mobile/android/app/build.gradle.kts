@@ -28,10 +28,14 @@ android {
         create("soldout") {
             dimension = "app"
             isDefault = true
+            // Where the login page goes back to (lib/data/services/login_page_service.dart)
+            manifestPlaceholders["appAuthRedirectScheme"] = "br.dev.erick.soldout"
         }
         create("demo") {
             dimension = "app"
             applicationIdSuffix = ".demo"
+            // It opens no page, and cannot answer in place of the real one
+            manifestPlaceholders["appAuthRedirectScheme"] = "br.dev.erick.soldout.demo"
         }
     }
 
