@@ -1,6 +1,6 @@
 # Esgotado no celular — Plano de tarefas
 
-> **Versão:** 0.1 · **Data:** 24/12/2026 · **Status:** marcos A0 (24/12/2026) e A1 (25/12/2026) prontos
+> **Versão:** 0.1 · **Data:** 24/12/2026 · **Status:** marcos A0 (24/12/2026), A1 (25/12/2026) e A2 (26/12/2026) prontos
 > **Base:** [01-requirements.md](01-requirements.md) · [02-screens.md](02-screens.md) · [03-architecture.md](03-architecture.md) · [04-code-standards.md](04-code-standards.md)
 >
 > Legenda: `[ ]` a fazer · `[~]` em andamento · `[x]` feito · **(RFMxx)** = requisito atendido
@@ -36,10 +36,14 @@ A leitura do SSE era do A3 e veio antes, porque a página do evento já conta os
 ## Marco A2 — Login
 *Pronto quando:* entro pela página do Keycloak, fecho o app, volto no dia seguinte e continuo logado; saio, e o aparelho não guarda nada.
 
-- [ ] **TA2.1** Cliente `soldout-mobile` no realm, e o script para o realm que já existe ([03 §15](03-architecture.md#15-o-que-o-backend-precisa)) **(RFM24)**
-- [ ] **TA2.2** `KeycloakSessionRepository`: entrar, criar conta, uma renovação por vez, e queda de rede que não desloga **(RFM24)**
-- [ ] **TA2.3** Entrar no meio de uma ação e continuar de onde parou
-- [ ] **TA2.4** Tela da conta, e sair apagando login, ingressos, pendências e avisos **(RFM25)**
+- [x] **TA2.1** Cliente `soldout-mobile` no realm, e o script para o realm que já existe ([03 §15](03-architecture.md#15-o-que-o-backend-precisa)) **(RFM24)**
+- [x] **TA2.2** `KeycloakSessionRepository`: entrar, criar conta, uma renovação por vez, e queda de rede que não desloga **(RFM24)**
+- [x] **TA2.3** Entrar no meio de uma ação e continuar de onde parou
+- [x] **TA2.4** Tela da conta, e sair apagando o login **(RFM25 parte)**
+
+O login é tudo que o app guarda hoje de quem entrou. Pendências, ingressos e avisos entram nessa limpeza no marco em que nascem (A4, A5 e A6). Até a carteira chegar, a aba Ingressos diz que eles estão no site.
+
+Conferido no emulador com a stack local: entrar, criar conta, desistir, abrir de novo sem internet, sair, e o login encerrado pelo servidor. Ali apareceram dois jeitos de o Android perder o login na volta do navegador, que nenhum teste mostrava. A correção dos dois está no [03 §7](03-architecture.md#7-login).
 
 ## Marco A3 — Assentos
 *Pronto quando:* escolho dois assentos com o polegar num mapa de 5.000 lugares, vejo um deles ser tomado por outra pessoa, e a medida do RNFM06 está escrita, batendo ou não.
@@ -56,14 +60,14 @@ A leitura do SSE era do A3 e veio antes, porque a página do evento já conta os
 - [ ] **TA4.1** Pagamento com inteira, meia, cupom e o tempo da reserva **(RFM10)**
 - [ ] **TA4.2** Pedido ao vivo com todos os estados, e o Pix com copia e cola primeiro **(RFM11, RFM12)**
 - [ ] **TA4.3** O canhoto que destaca, com a versão de "reduzir movimento"
-- [ ] **TA4.4** Barra de pendência gravada no banco **(RFM13)**
+- [ ] **TA4.4** Barra de pendência gravada no banco, e apagada ao sair da conta **(RFM13, RFM25 parte)**
 - [ ] **TA4.5** Meus pedidos **(RFM14)**
 - [ ] **TA4.6** Jornada 3: o app morreu no meio da compra
 
 ## Marco A5 — Ingressos
 *Pronto quando:* ponho o celular em modo avião e o ingresso abre, com o QR lido pela portaria do site.
 
-- [ ] **TA5.1** Carteira que lê sempre do banco, por evento, com a hora da última atualização **(RFM15, RFM16)**
+- [ ] **TA5.1** Carteira que lê sempre do banco, por evento, com a hora da última atualização; sair apaga os ingressos, e pergunta antes **(RFM15, RFM16, RFM25 parte)**
 - [ ] **TA5.2** Ingresso aberto: QR desenhado pelo app, brilho, tela acesa, passar de um para o outro **(RFM17)**
 - [ ] **TA5.3** Conferir o QR da tela com a portaria do site, nos dois sentidos: o novo é VÁLIDO, o usado é JÁ USADO
 - [ ] **TA5.4** Jornada 2: sem internet **(RNFM03)**
@@ -74,7 +78,7 @@ A leitura do SSE era do A3 e veio antes, porque a página do evento já conta os
 - [ ] **TA6.1** Sala de espera, no ritmo que o servidor manda **(RFM07)**
 - [ ] **TA6.2** Passe, e o evento com fila de ponta a ponta **(RFM09)**
 - [ ] **TA6.3** Aviso da vez: as duas permissões do Android, a do iPhone, e o que a tela diz quando a pessoa recusa **(RFM08)**
-- [ ] **TA6.4** Lembrete do evento e as chaves de cada aviso **(RFM18, RFM26)**
+- [ ] **TA6.4** Lembrete do evento e as chaves de cada aviso; sair cancela os agendados **(RFM18, RFM26, RFM25 parte)**
 - [ ] **TA6.5** Jornada 1: a compra inteira
 
 ## Marco A7 — Portaria

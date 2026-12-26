@@ -32,6 +32,14 @@ adb reverse tcp:8040 tcp:8040
 fvm flutter run
 ```
 
+Para entrar na conta, o Keycloak precisa conhecer o app. Uma stack nova já nasce conhecendo. Numa que já existia, rode uma vez, da raiz do repositório e com ela no ar:
+
+```powershell
+node scripts/add-mobile-client.mjs
+```
+
+A conta é a mesma do site. Na demonstração não há senha: "Entrar" entra como uma cliente de exemplo.
+
 Outro servidor vai na compilação e precisa ser HTTPS: `fvm flutter run --dart-define=SITE_URL=https://…`.
 
 ## Conferir
