@@ -15,8 +15,9 @@ extension FailureWords on Failure {
       title: title,
       detail: detail,
     ),
+    // Nobody signed out: it was the login that ended.
     SessionEndedFailure() => (
-      title: 'Você saiu da conta',
+      title: 'Seu login terminou',
       detail: 'Entre de novo para continuar.',
     ),
     SignInFailure() => (
