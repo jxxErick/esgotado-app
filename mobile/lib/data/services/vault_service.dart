@@ -14,4 +14,8 @@ class const VaultService({
 
   Future<void> write(String name, String secret) =>
       _storage.write(key: name, value: secret);
+
+  Future<void> erase(String name) => _storage.delete(key: name);
+
+  Future<void> eraseAll() => _storage.deleteAll();
 }
