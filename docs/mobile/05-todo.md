@@ -63,6 +63,7 @@ Conferido no emulador com a stack local: entrar, criar conta, desistir, abrir de
 - [ ] **TA4.4** Barra de pendência gravada no banco, e apagada ao sair da conta **(RFM13, RFM25 parte)**
 - [ ] **TA4.5** Meus pedidos **(RFM14)**
 - [ ] **TA4.6** Jornada 3: o app morreu no meio da compra
+- [ ] **TA4.7** Com o `patrol` já no CI, abrir o login no iPhone simulado e voltar para o app, com uma página de mentira no lugar do Keycloak ([03 §17](03-architecture.md#17-riscos-e-limites)) **(RFM24)**
 
 ## Marco A5 — Ingressos
 *Pronto quando:* ponho o celular em modo avião e o ingresso abre, com o QR lido pela portaria do site.

@@ -421,6 +421,6 @@ E, antes de tudo isso, um servidor de verdade: domínio com HTTPS, o Keycloak ex
 | App antigo instalado e API nova | Campo novo é ignorado e valor desconhecido tem texto neutro. A API só ganha campos; não tira nem muda os que existem |
 | Emulador do CI lento ou instável | Só quatro jornadas rodam nele. O resto é teste de unidade e de tela, sem aparelho |
 | O login de verdade não roda no CI, porque a stack inteira não cabe ao lado do emulador | Conferir no PC, no fim de cada marco que mexe nele. As jornadas do CI usam a demonstração |
-| No iPhone, a página de login compila e nunca foi vista: a demonstração entra sem abrir página | Conferir no primeiro iPhone que aparecer, antes de dizer que funciona. É o mesmo código em Dart, e o pacote cuida da janela |
+| No iPhone, a página de login compila e nunca foi vista: a demonstração entra sem abrir página | Provar a ida e a volta no simulador quando o `patrol` entrar no CI (TA4.7), porque ele toca em janelas do sistema, e conferir no primeiro iPhone de verdade que aparecer. Até lá, não dizer que funciona |
 | "Criar conta" com alguém já dentro do site, no mesmo navegador do Android: o Keycloak recusa e diz que há outro usuário autenticado | Sair do site naquele navegador, ou usar "Entrar", que deixa recomeçar com outra conta. No iPhone não acontece, porque a janela não guarda sessão |
 | A demonstração se afastar da API | As respostas dela são gravadas da stack de verdade e comparadas no teste de contrato |
