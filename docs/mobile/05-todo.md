@@ -43,7 +43,7 @@ A leitura do SSE era do A3 e veio antes, porque a página do evento já conta os
 
 O login é tudo que o app guarda hoje de quem entrou. Pendências, ingressos e avisos entram nessa limpeza no marco em que nascem (A4, A5 e A6). Até a carteira chegar, a aba Ingressos diz que eles estão no site.
 
-Conferido no emulador com a stack local: entrar, criar conta, desistir, abrir de novo sem internet, sair, e o login encerrado pelo servidor. Ali apareceram dois jeitos de o Android perder o login na volta do navegador, que nenhum teste mostrava. A correção dos dois está no [03 §7](03-architecture.md#7-login).
+Conferido no emulador com a stack local: entrar, criar conta, desistir, abrir de novo sem internet, sair, e o login encerrado pelo servidor. Ali apareceram dois jeitos de o Android perder o login na volta do navegador, que nenhum teste mostrava. A correção dos dois está no [03 §7](03-architecture.md#7-login). Ouvir a conta com o TalkBack mostrou mais dois defeitos, contados no [04 §6](04-code-standards.md#6-testes).
 
 ## Marco A3 — Assentos
 *Pronto quando:* escolho dois assentos com o polegar num mapa de 5.000 lugares, vejo um deles ser tomado por outra pessoa, e a medida do RNFM06 está escrita, batendo ou não.
@@ -94,7 +94,7 @@ Conferido no emulador com a stack local: entrar, criar conta, desistir, abrir de
 *Pronto quando:* quem abre o repositório vê as telas dos dois sistemas, os números medidos e baixa a demonstração.
 
 - [ ] **TA8.1** Demonstração completa: fila acelerada, assento tomado, banco de mentira e portaria **(RFM27)**
-- [ ] **TA8.2** Auditoria com a `impeccable`, TalkBack em todas as telas, letra em 200% e revisão dos textos **(RNFM05, RNFM11)**
+- [ ] **TA8.2** Auditoria com a `impeccable`, TalkBack em todas as telas, letra em 200% e revisão dos textos. Já se sabe de um defeito: ao abrir um evento, o leitor diz "Voltar", e não o nome do evento **(RNFM05, RNFM11)**
 - [ ] **TA8.3** Telas largas em duas colunas: 600 e 840 dp **(RNFM01)**
 - [ ] **TA8.4** Medir a partida e o mapa em modo final, e escrever os números **(RNFM06, RNFM07)**
 - [ ] **TA8.5** README com prints de iPhone e Android, vídeo curto e como rodar
