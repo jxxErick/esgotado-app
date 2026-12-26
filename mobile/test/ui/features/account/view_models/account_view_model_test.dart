@@ -65,6 +65,19 @@ void main() {
     page.complete();
   });
 
+  test('forgets what did not work, once somebody comes in elsewhere', () async {
+    final viewModel = open();
+    sessions.answer = const Failed(OfflineFailure());
+    await viewModel.signIn.execute(.signIn);
+
+    // On the way to the line, for example.
+    sessions.session.value = ana;
+    expect(viewModel.state, const AccountState(session: ana));
+
+    await viewModel.signOut.execute();
+    expect(viewModel.state, const AccountState());
+  });
+
   test('signing out leaves nobody', () async {
     sessions.session.value = ana;
     final viewModel = open();

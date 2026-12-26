@@ -42,7 +42,8 @@ class AccountViewModel({required final SessionRepository _sessions})
     return const Ok(null);
   }
 
-  /// The login may also end while the person looks at the screen.
+  /// The person may also come in by another screen, and the login may end by
+  /// itself. Either way, what did not work here before is old news.
   void _showWhoIsIn() =>
-      state = state.copyWith(session: _sessions.session.value);
+      state = state.copyWith(session: _sessions.session.value, failure: null);
 }
