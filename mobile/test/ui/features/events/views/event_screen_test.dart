@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:soldout/domain/models/event_details.dart';
 import 'package:soldout/domain/models/failure.dart';
 import 'package:soldout/domain/models/live_seats.dart';
+import 'package:soldout/domain/models/result.dart';
 import 'package:soldout/domain/models/seat_map.dart';
 import 'package:soldout/domain/models/server_clock.dart';
 import 'package:soldout/ui/core/theme/app_colors.dart';
@@ -18,6 +19,7 @@ import 'package:soldout/ui/features/events/views/event_screen.dart';
 
 import '../../../../fakes/fake_event_repository.dart';
 import '../../../../fakes/fake_seat_repository.dart';
+import '../../../../fakes/fake_session_repository.dart';
 import '../../../../fakes/some_events.dart';
 import '../../../../fakes/some_seats.dart';
 import '../../../for_everyone.dart';
@@ -32,12 +34,14 @@ const _notFound = ServerFailure(
 void main() {
   late FakeEventRepository events;
   late FakeSeatRepository seats;
+  late FakeSessionRepository sessions;
   late List<Object?> asked;
   late bool hasMap;
 
   setUp(() {
     events = FakeEventRepository();
     seats = FakeSeatRepository();
+    sessions = FakeSessionRepository();
     asked = [];
     hasMap = true;
   });
@@ -46,18 +50,25 @@ void main() {
   Future<void> never() => Completer<void>().future;
 
   /// The screen as the router opens it, some days before the event.
-  Widget screenOf({EventDetails? event, DateTime? now, SeatMap? map}) {
+  Widget screenOf({
+    EventDetails? event,
+    DateTime? now,
+    SeatMap? map,
+    void Function(EventViewModel viewModel)? after,
+  }) {
     events.event = event ?? someDetails(startsAt: startsAt);
     final viewModel = EventViewModel(
       eventId: 'event-1',
       events: events,
       seats: seats,
+      sessions: sessions,
       clock: ServerClock()
         ..learn(now ?? DateTime(2027, 1, 10, 20), trip: Duration.zero),
     );
     addTearDown(viewModel.dispose);
     unawaited(viewModel.load.execute());
     if (map != null) seats.say(LiveSeats(isLive: true, map: map));
+    after?.call(viewModel);
     return EventScreen(
       viewModel: viewModel,
       onBack: () => asked.add('back'),
@@ -85,6 +96,14 @@ void main() {
         ),
       ),
     );
+    testForEveryone('at the login, on the way to the line', isMoving: true, () {
+      sessions.delay = never();
+      return screenOf(
+        map: someSeats(),
+        event: someDetails(startsAt: startsAt, hasWaitingRoom: true),
+        after: (viewModel) => unawaited(viewModel.joinLine.execute()),
+      );
+    });
     testForEveryone(
       'with no seat left',
       () => screenOf(map: someSeats(box: 0, stalls: 0)),
@@ -239,6 +258,60 @@ void main() {
       await touch(tester, 'Entrar na fila');
 
       expect(asked, ['line']);
+    });
+
+    testWidgets('the login comes first, and the line right after', (
+      tester,
+    ) async {
+      await open(
+        tester,
+        event: someDetails(startsAt: startsAt, hasWaitingRoom: true),
+      );
+      final page = Completer<void>();
+      sessions.delay = page.future;
+
+      await tester.tap(find.text('Entrar na fila'));
+      await tester.pump();
+      expect(find.text('Entrando…'), findsOneWidget);
+      expect(asked, isEmpty);
+
+      page.complete();
+      await tester.pumpAndSettle();
+      expect(sessions.opened, hasLength(1));
+      expect(asked, ['line']);
+      expect(find.text('Entrar na fila'), findsOneWidget);
+    });
+
+    testWidgets('whoever gives up on the login is not in the line', (
+      tester,
+    ) async {
+      sessions.answer = const Ok(false);
+      await open(
+        tester,
+        event: someDetails(startsAt: startsAt, hasWaitingRoom: true),
+      );
+
+      await touch(tester, 'Entrar na fila');
+
+      expect(asked, isEmpty);
+      expect(find.byType(SnackBar), findsNothing);
+      expect(isOff(tester), isFalse);
+    });
+
+    testWidgets('a login that did not work says why', (tester) async {
+      sessions.answer = const Failed(OfflineFailure());
+      await open(
+        tester,
+        event: someDetails(startsAt: startsAt, hasWaitingRoom: true),
+      );
+
+      await touch(tester, 'Entrar na fila');
+
+      expect(asked, isEmpty);
+      expect(
+        find.text('Sem internet. Confira a conexão e tente de novo.'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('with no seat left, wait for one', (tester) async {

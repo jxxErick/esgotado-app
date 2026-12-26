@@ -108,6 +108,7 @@ GoRoute _eventRoute(AppConfig config, GlobalKey<NavigatorState> wholeScreen) =>
             eventId: _idIn(state),
             events: context.read(),
             seats: context.read(),
+            sessions: context.read(),
             clock: context.read(),
           );
           unawaited(viewModel.load.execute());

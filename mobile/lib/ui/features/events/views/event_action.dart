@@ -11,6 +11,9 @@ class const EventAction({
   required final int maxSeatsPerOrder,
   required final VoidCallback onChooseSeats,
   required final VoidCallback onJoinLine,
+
+  /// The person is at the login, on the way to the line.
+  required final bool isSigningIn,
   super.key,
 }) extends StatelessWidget {
   @override
@@ -38,7 +41,11 @@ class const EventAction({
         crossAxisAlignment: .stretch,
         spacing: AppSpacing.sm,
         children: [
-          ActionButton(label: label, onPressed: act),
+          ActionButton(
+            label: label,
+            working: isSigningIn ? 'Entrando…' : null,
+            onPressed: act,
+          ),
           Semantics(
             // Someone may take the last seat while the person reads the page.
             liveRegion: true,

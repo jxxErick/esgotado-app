@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:soldout/domain/models/event_details.dart';
 import 'package:soldout/domain/models/failure.dart';
+import 'package:soldout/domain/models/result.dart';
+import 'package:soldout/ui/core/failure_words.dart';
 import 'package:soldout/ui/core/widgets/adaptive_bar.dart';
 import 'package:soldout/ui/core/widgets/adaptive_icon_button.dart';
 import 'package:soldout/ui/core/widgets/page_margins.dart';
@@ -26,6 +28,8 @@ class const EventScreen({
 
   /// In a sector, when the person has touched one.
   required final ValueChanged<String?> onChooseSeats,
+
+  /// With somebody in.
   required final VoidCallback onJoinLine,
   super.key,
 }) extends StatefulWidget {
@@ -59,7 +63,11 @@ class _EventScreenState extends State<EventScreen> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([_viewModel, _viewModel.load]),
+    listenable: Listenable.merge([
+      _viewModel,
+      _viewModel.load,
+      _viewModel.joinLine,
+    ]),
     builder: (context, _) {
       final event = _viewModel.state.event;
       final failure = _viewModel.state.failure;
@@ -128,7 +136,8 @@ class _EventScreenState extends State<EventScreen> {
       situation: situation,
       maxSeatsPerOrder: event.maxSeatsPerOrder,
       onChooseSeats: () => widget.onChooseSeats(null),
-      onJoinLine: widget.onJoinLine,
+      onJoinLine: () => unawaited(_joinLine()),
+      isSigningIn: _viewModel.joinLine.isRunning,
     ),
   };
 
@@ -149,6 +158,21 @@ class _EventScreenState extends State<EventScreen> {
     final isGone = scroll.metrics.pixels > height;
     if (isGone != _isTitleGone) setState(() => _isTitleGone = isGone);
     return false;
+  }
+
+  /// The login opens on top, and what the person asked for goes on after it.
+  Future<void> _joinLine() async {
+    await _viewModel.joinLine.execute();
+    if (!mounted) return;
+    switch (_viewModel.joinLine.result) {
+      case Ok(value: true):
+        widget.onJoinLine();
+      case Failed(:final failure):
+        final (:title, :detail) = failure.words;
+        showPassingNotice(context, '$title. $detail');
+      case Ok() || null:
+        break;
+    }
   }
 
   Future<void> _seeOnMap(EventDetails event) async {

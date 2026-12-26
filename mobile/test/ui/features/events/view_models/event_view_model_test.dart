@@ -5,26 +5,32 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:soldout/domain/models/event_situation.dart';
 import 'package:soldout/domain/models/failure.dart';
 import 'package:soldout/domain/models/live_seats.dart';
+import 'package:soldout/domain/models/result.dart';
 import 'package:soldout/domain/models/server_clock.dart';
+import 'package:soldout/domain/models/sign_in_page.dart';
 import 'package:soldout/ui/features/events/view_models/event_view_model.dart';
 
 import '../../../../fakes/fake_event_repository.dart';
 import '../../../../fakes/fake_seat_repository.dart';
+import '../../../../fakes/fake_session_repository.dart';
 import '../../../../fakes/some_events.dart';
 import '../../../../fakes/some_seats.dart';
 
 void main() {
   late FakeEventRepository events;
   late FakeSeatRepository seats;
+  late FakeSessionRepository sessions;
   late EventViewModel viewModel;
 
   setUp(() {
     events = FakeEventRepository();
     seats = FakeSeatRepository();
+    sessions = FakeSessionRepository();
     viewModel = EventViewModel(
       eventId: 'event-1',
       events: events,
       seats: seats,
+      sessions: sessions,
       clock: ServerClock(),
     );
   });
@@ -115,12 +121,51 @@ void main() {
       eventId: 'event-1',
       events: events,
       seats: seats,
+      sessions: sessions,
       clock: ServerClock(),
     );
     await closed.load.execute();
     closed.dispose();
 
     expect(seats.watched, isEmpty);
+  });
+
+  group('joining the line', () {
+    Future<Object?> join() async {
+      await viewModel.joinLine.execute();
+      return switch (viewModel.joinLine.result) {
+        Ok(:final value) => value,
+        Failed(:final failure) => failure,
+        null => null,
+      };
+    }
+
+    test('goes through the login first', () async {
+      expect(await join(), isTrue);
+
+      expect(sessions.opened, [SignInPage.signIn]);
+      expect(sessions.session.value, isNotNull);
+    });
+
+    test('goes straight on when the person is in', () async {
+      sessions.session.value = FakeSessionRepository.ana;
+
+      expect(await join(), isTrue);
+
+      expect(sessions.opened, isEmpty);
+    });
+
+    test('stops when the person gives up on the login', () async {
+      sessions.answer = const Ok(false);
+
+      expect(await join(), isFalse);
+    });
+
+    test('stops, and says why, when the login does not work', () async {
+      sessions.answer = const Failed(SignInFailure());
+
+      expect(await join(), isA<SignInFailure>());
+    });
   });
 
   test('knows what the person can do now', () async {

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:soldout/data/repositories/event_repository.dart';
 import 'package:soldout/data/repositories/seat_repository.dart';
+import 'package:soldout/data/repositories/session_repository.dart';
 import 'package:soldout/domain/models/event_details.dart';
 import 'package:soldout/domain/models/event_situation.dart';
 import 'package:soldout/domain/models/live_seats.dart';
@@ -15,11 +16,16 @@ class EventViewModel({
   required final String _eventId,
   required final EventRepository _events,
   required final SeatRepository _seats,
+  required final SessionRepository _sessions,
   required final ServerClock _clock,
 }) extends StateNotifier<EventState> {
   this : super(const EventState());
 
   late final load = Command0<EventDetails>(_load);
+
+  /// The line is for who is in, so the login may come first. False when the
+  /// person gives up on it.
+  late final joinLine = Command0<bool>(_joinLine);
 
   StreamSubscription<LiveSeats>? _watching;
   var _isPaused = false;
@@ -47,6 +53,7 @@ class EventViewModel({
   void dispose() {
     _stopWatching();
     load.dispose();
+    joinLine.dispose();
     super.dispose();
   }
 
@@ -64,6 +71,10 @@ class EventViewModel({
     }
     return answer;
   }
+
+  Future<Result<bool>> _joinLine() async => _sessions.session.value == null
+      ? await _sessions.signIn(.signIn)
+      : const Ok(true);
 
   void _watch() {
     if (_isPaused) return;
