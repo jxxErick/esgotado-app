@@ -196,12 +196,14 @@ O Keycloak e as contas são os do site. O app nunca vê a senha.
 | Falha de rede na renovação **não** desloga | Sem sinal na porta do show, o login continua valendo |
 | Só `invalid_grant` encerra a sessão | É a resposta de quem foi deslogado de verdade |
 | `prompt=login` | Quem já entrou no site pelo mesmo navegador cairia direto naquela conta, sem escolher. Assim o Keycloak sempre pergunta |
-| Sair apaga o aparelho primeiro, e só depois avisa o servidor | Sem rede, o aparelho já está limpo, e o Keycloak esquece aquele login sozinho em 30 dias. O do site e o dos outros aparelhos continuam |
+| Sair apaga o aparelho primeiro, e só depois avisa o servidor | Sem rede, o aparelho já está limpo, e o Keycloak esquece aquele login sozinho em 30 dias |
 | Banco novo com credencial velha no cofre: apaga a credencial | O Keychain do iPhone sobrevive à desinstalação |
 | Do `id_token`, confere o `nonce`, e não a assinatura | O `nonce` prova que é a resposta deste pedido. A assinatura serve para token que passa por terceiros, e este vem direto do servidor ([OpenID Connect, 3.1.3.7](https://openid.net/specs/openid-connect-core-1_0.html#IDTokenValidation)) |
 | O token de renovação não troca a cada uso (*rotation*) | No Keycloak a regra é do realm inteiro, e mudaria o site junto. E uma resposta perdida no caminho deslogaria a pessoa, bem onde o sinal é ruim |
 
 **Entrar no meio de uma ação.** Quem toca em "Entrar na fila" sem login passa pela página, volta para o mesmo lugar, e a ação continua sozinha. Quem desiste volta para onde estava, sem aviso de erro.
+
+**Sair do app e o login do site.** Em outros aparelhos nada muda: a conta continua aberta, no site e no app. No mesmo celular, depende. Se o site já estava aberto na conta quando a pessoa entrou no app, os dois são a mesma sessão no Keycloak, e sair do app encerra os dois. Se ela entrou primeiro no app, cada um tem a sua. No iPhone nunca é a mesma, porque a janela não guarda sessão. Sair do site não encerra o app em nenhum dos casos.
 
 **A volta do navegador, no Android,** depende de duas linhas do `AndroidManifest.xml`, e o `return_address_test.dart` não deixa ninguém desfazê-las:
 

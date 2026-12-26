@@ -231,7 +231,7 @@ Setor, fileira e assento em letra de cartaz, e o QR com a largura toda. A tela v
 
 **Sem login:** "Entrar" e "Criar conta", que abrem a página do Keycloak no navegador do sistema, com uma linha que diz que a conta é a do site e que o app nunca vê a senha. **Com login:** o nome no título, o e-mail, pedidos e avisos. Nos dois casos, a versão do app e as licenças.
 
-**Sair** fica sozinho no pé da tela: "Sair deste aparelho" e, embaixo, o que isso apaga e o que continua ("No site e em outros aparelhos, você continua na conta."). A tela volta às duas portas e avisa "Você saiu da conta neste aparelho." Enquanto só o login se apaga, não pergunta "tem certeza?", porque entrar de novo resolve. Com ingressos guardados (A5) passa a perguntar: na porta do show pode não haver sinal para entrar de novo.
+**Sair** fica sozinho no pé da tela: "Sair deste aparelho" e, embaixo, o que isso apaga e o que continua ("Em outros aparelhos, você continua na conta."). Do site a tela não fala, porque no navegador do mesmo celular ele pode sair junto ([03 §7](03-architecture.md#7-login)). A tela volta às duas portas e avisa "Você saiu da conta neste aparelho." Enquanto só o login se apaga, não pergunta "tem certeza?", porque entrar de novo resolve. Com ingressos guardados (A5) passa a perguntar: na porta do show pode não haver sinal para entrar de novo.
 
 O app só pede login quando precisa: entrar na fila, reservar, ver ingressos ou pedidos. Enquanto a página está aberta, o botão diz "Entrando…". Depois de entrar, a pessoa volta para onde estava e o app termina o que ela pediu. Quem fecha a página volta para o mesmo lugar, sem aviso de erro.
 
