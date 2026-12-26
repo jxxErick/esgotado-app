@@ -21,8 +21,10 @@ const ROCK = "/eventos/de300000-0000-4000-8000-000000000001";
 const SCREENS = [
   { name: "eventos", route: "/eventos", touch: [], says: "Noite do Rock" },
   { name: "evento", route: ROCK, touch: ["Noite do Rock"], says: "livres" },
-  { name: "ingressos", route: "/ingressos", touch: ["Voltar", "Ingressos"], says: "Você ainda não tem ingressos" },
+  { name: "ingressos", route: "/ingressos", touch: ["Voltar", "Ingressos"], says: "Por enquanto, seus ingressos" },
   { name: "conta", route: "/conta", touch: ["Conta"], says: "Isto é uma demonstração" },
+  // Who is in is no address to open: only a touch gets here
+  { name: "conta-dentro", touch: ["Entrar"], says: "Sair deste aparelho" },
   { name: "licencas", route: "/conta/licencas", touch: ["Licenças"], says: "1 licença" },
 ];
 const SERVICE = new URL("http://127.0.0.1:8181");
@@ -50,6 +52,8 @@ const android = {
     openOnAndroid(THE_APP);
     this.pid = await until("o app", pidOnAndroid);
   },
+
+  canGoTo: () => true,
 
   async goTo({ touch, says }) {
     for (const wanted of touch) {
@@ -87,6 +91,8 @@ const iphone = {
     // The time has to fit a clock of 12 hours
     simctl("status_bar", "booted", "override", "--time", "9:41", "--batteryState", "charged", "--batteryLevel", "100");
   },
+
+  canGoTo: ({ route }) => route !== undefined,
 
   async goTo({ route, says }) {
     const service = [`--vm-service-port=${SERVICE.port}`, "--disable-service-auth-codes"];
@@ -143,7 +149,7 @@ mkdirSync(folder, { recursive: true });
 await phone.start(app);
 console.log("instalado");
 const photos = new Map();
-for (const screen of SCREENS) {
+for (const screen of SCREENS.filter((screen) => phone.canGoTo(screen))) {
   await phone.goTo(screen);
   const photo = await keepPhoto(screen.name);
   for (const [name, other] of photos) {
