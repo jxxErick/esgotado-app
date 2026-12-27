@@ -87,7 +87,7 @@ void main() {
             ),
           ),
         ],
-        child: SoldoutApp(router: router),
+        child: SoldoutApp(router: router, screenReader: const Stream.empty()),
       ),
     );
     await settleForReal(tester);

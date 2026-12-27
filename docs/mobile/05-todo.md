@@ -58,7 +58,7 @@ Até o A4 ficar pronto, "Continuar o pagamento" abre o checkout do site no naveg
 
 Conferido no emulador com a stack local e um evento de 5.000 lugares: escolher dois assentos, perder um para outra pessoa, criar a conta no meio e voltar com a reserva feita, passar do limite, a reserva aberta em outro aparelho, soltar, a conexão que cai, e pagar no site e voltar. Um intermediário engoliu a resposta de uma reserva que o servidor já tinha feito: o app repetiu com a mesma chave, e a reserva continuou uma só. Escolher, reservar e soltar foram feitos também só com os gestos do TalkBack, e o mapa e a lista vistos com a letra em 200%.
 
-Só ali apareceram quatro defeitos, já corrigidos: o mapa visto de longe engasgava, a recusa do servidor saía com o tipo do problema na frente ("Conflito."), o TalkBack não contava que os assentos tinham sido soltos, e repetia "Ao vivo" e "Guardado para você" cada vez que uma pergunta fechava.
+Só ali apareceram quatro defeitos, já corrigidos: o mapa visto de longe engasgava, a recusa do servidor saía com o tipo do problema na frente ("Conflito."), o TalkBack não contava que os assentos tinham sido soltos, e repetia "Ao vivo" e "Guardado para você" cada vez que uma pergunta fechava. O quinto apareceu na foto do CI no Android 7: o mapa virava lista quando outro serviço, como um gerenciador de senhas, olhava a tela.
 
 ## Marco A4 — Pagamento
 *Pronto quando:* compro de ponta a ponta no celular, com Pix e com cartão, e mato o app no meio sem perder nada.

@@ -13,7 +13,10 @@ import 'real_time.dart';
 
 void main() {
   /// Starts the app on a phone that says yes to all, and tells what it asked.
-  Future<List<MethodCall>> start(WidgetTester tester) async {
+  Future<List<MethodCall>> start(
+    WidgetTester tester, {
+    bool hasScreenReader = false,
+  }) async {
     final asked = <MethodCall>[];
     final answer =
         tester.binding.defaultBinaryMessenger.setMockMethodCallHandler;
@@ -23,7 +26,7 @@ void main() {
     });
     addTearDown(() => answer(SystemChannels.platform, null));
     await tester.runAsync(() async {
-      await emptyPhone();
+      await emptyPhone(hasScreenReader: hasScreenReader);
       await startApp(
         AppConfig.demo(),
         network: DemoHttpClient(),
@@ -55,6 +58,16 @@ void main() {
         ),
       ),
     );
+    await leave(tester);
+  });
+
+  testWidgets('knows from the phone that somebody listens to it', (
+    tester,
+  ) async {
+    await start(tester, hasScreenReader: true);
+
+    final piece = tester.element(find.byType(EventTicket).first);
+    expect(MediaQuery.accessibleNavigationOf(piece), isTrue);
     await leave(tester);
   });
 

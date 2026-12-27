@@ -13,6 +13,7 @@ import 'package:soldout/config/dependencies.dart';
 import 'package:soldout/config/router.dart';
 import 'package:soldout/config/storage.dart';
 import 'package:soldout/data/services/login_page_service.dart';
+import 'package:soldout/data/services/screen_reader_service.dart';
 
 /// What the app and its demo have in common before the first screen. All that
 /// changes between them is who is on the other side: of the [network], and of
@@ -36,7 +37,10 @@ Future<void> startApp(
   runApp(
     MultiProvider(
       providers: dependencies,
-      child: SoldoutApp(router: buildRouter(config)),
+      child: SoldoutApp(
+        router: buildRouter(config),
+        screenReader: const ScreenReaderService().watch(),
+      ),
     ),
   );
 }
