@@ -1,0 +1,448 @@
+/*
+ * The site's look (frontend/src/styles.scss) on Keycloak's pages: a wall of gig posters. The title is
+ * set like a poster, straight on the paper; the form sits on a framed white card; one loud ink,
+ * vermilion, for what to do next. No perforation here: that one means "this is a ticket". Light only,
+ * on purpose.
+ */
+
+/* The same file that the site uses, from @fontsource-variable/archivo */
+@font-face {
+  font-family: 'Archivo Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+  src: url('../fonts/archivo-latin-wdth-normal.woff2') format('woff2-variations');
+}
+
+/* The site's tokens, by the same names */
+:root {
+  color-scheme: light;
+  --color-background: #f3f2ed;
+  --color-surface: #ffffff;
+  --color-surface-raised: #ebeae4;
+  --color-border: #d3d1c8;
+  --color-rule: #151515;
+  --color-field: #6d6b64;
+  --color-text: #151515;
+  --color-muted: #55534c;
+  --color-accent: #d4311a;
+  --color-accent-soft: #b02512;
+  --color-on-accent: #ffffff;
+  --color-success: #1b7340;
+  --color-warning: #9a5a00;
+  --color-danger: #b3261e;
+  --color-info: #1f4fbf;
+  --radius: 3px;
+  --radius-small: 2px;
+  --display: 'Archivo Variable', sans-serif;
+}
+
+/*
+ * Keycloak draws with PatternFly 5. Its tokens take the site's values, so a page that has no rule of
+ * its own below still comes out in the right colors and letters.
+ */
+:root {
+  --pf-v5-global--FontFamily--text: 'Archivo Variable', system-ui, sans-serif;
+  --pf-v5-global--FontFamily--heading: var(--display);
+  --pf-v5-global--FontSize--sm: 0.9rem;
+  --pf-v5-global--Color--100: var(--color-text);
+  --pf-v5-global--Color--200: var(--color-muted);
+  --pf-v5-global--Color--dark-100: var(--color-text);
+  --pf-v5-global--Color--dark-200: var(--color-muted);
+  --pf-v5-global--BorderColor--100: var(--color-border);
+  --pf-v5-global--BorderColor--dark-100: var(--color-border);
+  --pf-v5-global--BorderColor--200: var(--color-field);
+  --pf-v5-global--BorderColor--300: var(--color-field);
+  --pf-v5-global--BorderRadius--sm: var(--radius-small);
+  --pf-v5-global--primary-color--100: var(--color-accent);
+  --pf-v5-global--primary-color--200: var(--color-accent-soft);
+  --pf-v5-global--primary-color--dark-100: var(--color-accent);
+  --pf-v5-global--link--Color: var(--color-text);
+  --pf-v5-global--link--Color--dark: var(--color-text);
+  --pf-v5-global--link--Color--hover: var(--color-accent-soft);
+  --pf-v5-global--link--Color--dark--hover: var(--color-accent-soft);
+  --pf-v5-global--link--TextDecoration: underline;
+  --pf-v5-global--disabled-color--100: var(--color-muted);
+  --pf-v5-global--disabled-color--200: var(--color-border);
+  --pf-v5-global--disabled-color--300: var(--color-surface-raised);
+  --pf-v5-global--success-color--100: var(--color-success);
+  --pf-v5-global--success-color--200: var(--color-success);
+  --pf-v5-global--warning-color--100: var(--color-warning);
+  --pf-v5-global--warning-color--200: var(--color-warning);
+  --pf-v5-global--danger-color--100: var(--color-danger);
+  --pf-v5-global--danger-color--200: var(--color-danger);
+  --pf-v5-global--info-color--100: var(--color-info);
+  --pf-v5-global--info-color--200: var(--color-info);
+}
+
+.login-pf body {
+  background: var(--color-background);
+  color: var(--color-text);
+  font-variant-numeric: tabular-nums;
+}
+
+::selection {
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-field) transparent;
+}
+
+a {
+  text-decoration-color: var(--color-accent);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-rule);
+  outline-offset: 2px;
+}
+
+/* ---- The page: the site's black bar, then the title and the card ---- */
+
+.pf-v5-c-login,
+.pf-v5-c-login__container {
+  display: block;
+  max-width: none;
+  padding: 0;
+}
+
+/* As tall as the site's bar, so the name stays put on the way here and back */
+.pf-v5-c-login__header {
+  display: flex;
+  align-items: center;
+  min-height: 3.65rem;
+  margin: 0;
+  padding: 0.7rem 1.25rem;
+  background: var(--color-rule);
+}
+
+#kc-header-wrapper {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0;
+  font-family: var(--display);
+  font-size: 1.6rem;
+  font-weight: 900;
+  font-stretch: 62%;
+  letter-spacing: 0.02em;
+  line-height: 1;
+}
+
+#kc-header-wrapper::before {
+  width: 2rem;
+  height: 2rem;
+  background: url('../img/favicon.svg') center / contain no-repeat;
+  content: '';
+}
+
+/* The sides do not grow with the reader's letters: on a phone, the room is for the words */
+.pf-v5-c-login__main {
+  max-width: 32rem;
+  margin: 0 auto;
+  padding: 1.5rem min(1rem, 5vw) 3rem;
+  background: none;
+  box-shadow: none;
+}
+
+.pf-v5-c-login__main-header {
+  display: block;
+  padding: 0 0 1rem;
+  border: 0;
+}
+
+/*
+ * "Entrar na sua conta" fills the width of the paper on a phone, like the title of a poster. The
+ * lines are as close as an accent lets them be: "SESSÃO" may come under another word.
+ */
+#kc-page-title {
+  font-size: clamp(2rem, 10.5vw, 3.4rem);
+  font-weight: 900;
+  font-stretch: 62%;
+  line-height: 1;
+  text-transform: uppercase;
+  text-wrap: balance;
+}
+
+/* Its child and no other: PatternFly's class also comes inside it, on the list of other logins */
+.pf-v5-c-login__main > .pf-v5-c-login__main-body {
+  padding: 1.1rem min(1.1rem, 5.5vw);
+  border: 1.5px solid var(--color-rule);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+
+/* With room, the title becomes the poster and the card hangs beside it, top to top */
+@media (min-width: 64rem) {
+  .pf-v5-c-login__main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 28rem;
+    gap: 0 4rem;
+    align-items: start;
+    max-width: 72rem;
+    padding: 4rem 1rem;
+  }
+
+  .pf-v5-c-login__main-header {
+    position: sticky;
+    top: 4rem;
+    padding: 0;
+  }
+
+  /*
+   * As big as "CONFIGURAÇÃO", the longest word of Keycloak's titles, can be in its column. The margin
+   * takes back the room above the capitals, which the card does not have.
+   */
+  #kc-page-title {
+    margin-top: -0.15em;
+    font-size: min(8vw, 6.4rem);
+  }
+
+  /* The page that everybody sees: three lines, from the top of the card to its foot */
+  [data-page-id='login-login'] #kc-page-title {
+    max-width: 3.6em;
+    margin-top: -0.09em;
+    font-size: min(13vw, 10.5rem);
+    line-height: 0.88;
+  }
+
+  .pf-v5-c-login__main > .pf-v5-c-login__main-body {
+    padding: 1.5rem;
+  }
+}
+
+#kc-logout-confirm .instruction {
+  margin-block-end: 1.1rem;
+}
+
+/*
+ * The page that expired: two sentences in one paragraph, each with a link at its end. Only the line of
+ * the link is tall, with room for a finger, so a sentence that takes more lines still reads as one.
+ */
+#instruction1 {
+  font-stretch: 94%;
+}
+
+#instruction1 a {
+  padding-block: 0.85rem;
+  line-height: 2.75rem;
+  white-space: nowrap;
+}
+
+/* What closes the card: another way in */
+.pf-v5-c-login__main-footer-band {
+  margin-block-start: 1.1rem;
+  padding: 1.1rem 0 0;
+  text-align: start;
+}
+
+/* A link alone on its line is as easy to hit as a button */
+#kc-form-options a {
+  display: inline-block;
+  padding-block: 0.6rem;
+}
+
+#kc-registration span {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+
+/* ---- Fields ---- */
+
+.pf-v5-c-form {
+  --pf-v5-c-form--GridGap: 1.1rem;
+}
+
+.pf-v5-c-form__label {
+  font-size: 1rem;
+}
+
+/* What comes before the form: PatternFly gives it a margin on wide screens only */
+.pf-v5-c-login__main-body > .pf-v5-u-mb-md-on-md {
+  margin-block-end: 1.1rem;
+}
+
+/* PatternFly draws the four sides with ::before and ::after; the site has a plain border */
+.pf-v5-c-form-control {
+  --pf-v5-c-form-control--inset--base: 0.75rem;
+  --pf-v5-c-form-control--PaddingTop: 0.55rem;
+  --pf-v5-c-form-control--PaddingBottom: 0.55rem;
+  align-items: center;
+  border: 1.5px solid var(--color-field);
+  border-radius: var(--radius-small);
+  caret-color: var(--color-accent);
+}
+
+.pf-v5-c-form-control::before,
+.pf-v5-c-form-control::after {
+  content: none;
+}
+
+/* On the sign-up page the class is on the frame and again on the field inside it */
+.pf-v5-c-form-control > input {
+  border: 0;
+  outline: 0;
+}
+
+/* What the browser filled in, on paper instead of its light blue */
+.pf-v5-c-form-control > input:autofill {
+  box-shadow: inset 0 0 0 100rem var(--color-background);
+  -webkit-text-fill-color: var(--color-text);
+}
+
+.pf-v5-c-form-control__icon {
+  padding: 0;
+}
+
+.pf-v5-c-form-control:focus-within {
+  border-color: var(--color-rule);
+  outline: 3px solid var(--color-rule);
+}
+
+.pf-v5-c-form-control.pf-m-error,
+.pf-v5-c-form-control:has(> [aria-invalid='true']) {
+  border-color: var(--color-danger);
+}
+
+.pf-v5-c-helper-text__item-text.pf-m-error {
+  font-weight: 600;
+}
+
+/* Under a password there is always a line of help, even an empty one */
+.pf-v5-c-input-group + .pf-v5-c-form__helper-text {
+  margin-block-start: 0;
+}
+
+/* The eye that shows the password continues the field */
+.pf-v5-c-input-group__item:focus-within {
+  z-index: 1;
+}
+
+.pf-v5-c-input-group__item + .pf-v5-c-input-group__item {
+  margin-inline-start: -1.5px;
+}
+
+.pf-v5-c-button.pf-m-control {
+  min-width: 3rem;
+  padding-inline: 0;
+  border-color: var(--color-field);
+}
+
+/* The tip of the button that starts over hung out of the page, and phones shrank it all to fit */
+.kc-login-tooltip .kc-tooltip-text {
+  inset: auto 0 calc(100% + 0.4rem) auto;
+  padding: 0.3rem 0.6rem;
+  border-radius: var(--radius-small);
+  background: var(--color-rule);
+  box-shadow: none;
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+
+.kc-login-tooltip:is(:hover, :focus-visible) .kc-tooltip-text {
+  visibility: visible;
+  opacity: 1;
+}
+
+.kc-login-tooltip .kc-tooltip-text::after {
+  content: none;
+}
+
+.pf-v5-c-check {
+  align-items: center;
+  min-height: 2.75rem;
+  gap: 0.6rem;
+}
+
+label.pf-v5-c-check {
+  padding-block: 0.35rem;
+}
+
+.pf-v5-c-check__input {
+  align-self: center;
+  width: 1.15rem;
+  height: 1.15rem;
+  accent-color: var(--color-accent);
+  transform: none;
+}
+
+/* ---- Buttons: signing up is one too, the second of its page ---- */
+
+.pf-v5-c-button,
+#kc-registration a {
+  min-height: 2.75rem;
+  padding: 0.55rem 1.15rem;
+  border: 1.5px solid var(--color-rule);
+  border-radius: var(--radius-small);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-weight: 750;
+  letter-spacing: 0.01em;
+  white-space: normal;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+
+.pf-v5-c-button::after {
+  content: none;
+}
+
+#kc-registration a {
+  display: inline-block;
+  text-align: center;
+  text-decoration: none;
+}
+
+.pf-v5-c-button:hover,
+#kc-registration a:hover {
+  background: var(--color-surface-raised);
+}
+
+.pf-v5-c-button.pf-m-primary {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+}
+
+.pf-v5-c-button.pf-m-primary:hover {
+  border-color: var(--color-accent-soft);
+  background: var(--color-accent-soft);
+}
+
+.pf-v5-c-button:disabled {
+  opacity: 0.5;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
+
+/* ---- Notices: a full frame in the color of what they say, never a stripe on one side ---- */
+
+.pf-v5-c-alert {
+  --pf-v5-c-alert--m-inline--m-danger--BackgroundColor: #fbe9e7;
+  --pf-v5-c-alert--m-inline--m-success--BackgroundColor: #e6f3ea;
+  --pf-v5-c-alert--m-inline--m-info--BackgroundColor: #e8eefb;
+  --pf-v5-c-alert--m-inline--m-warning--BackgroundColor: #fbf0dc;
+  padding: 0.85rem 1rem;
+  border: 1.5px solid var(--pf-v5-c-alert--BorderTopColor);
+  border-radius: var(--radius-small);
+  font-size: 1rem;
+}
+
+.pf-v5-c-alert__title {
+  color: var(--color-text);
+  font-weight: 600;
+}
