@@ -49,6 +49,15 @@ void main() {
     expect(opened.single.queryParameters, {'q': place});
   });
 
+  test('a page of the site opens in the browser', () async {
+    final page = Uri.parse('https://esgotado.test/checkout/hold-1');
+
+    expect(await phoneThatKnows({'https'}).openPage(page), isTrue);
+    expect(opened, [page]);
+
+    expect(await phoneThatKnows({}).openPage(page), isFalse);
+  });
+
   test('says when there was nothing to open it with', () async {
     for (final platform in <TargetPlatform>[.android, .iOS]) {
       debugDefaultTargetPlatformOverride = platform;

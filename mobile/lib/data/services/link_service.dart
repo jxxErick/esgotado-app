@@ -22,6 +22,10 @@ class const LinkService({final Launch _launch = launchUrl}) {
         );
   }
 
+  /// Shows a page of the site in the browser of the phone, and tells whether
+  /// there was one.
+  Future<bool> openPage(Uri page) => _open(page);
+
   Future<bool> _open(Uri address) async {
     try {
       return await _launch(address, mode: LaunchMode.externalApplication);
