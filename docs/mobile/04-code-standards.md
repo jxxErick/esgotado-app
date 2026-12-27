@@ -47,14 +47,14 @@ mobile/
 │   └── fixtures/               respostas gravadas da API
 ├── patrol_test/                as quatro jornadas
 ├── tool/                       o que ajuda a conferir: o piso de cobertura, a medida do mapa
-└── android/  ios/              só configuração
+└── android/  ios/              só configuração; no Android, também quem conta que o TalkBack está ligado (§6)
 ```
 
 ### 1.2 O que entra em cada pasta
 
 | Pasta | O que entra | Nome |
 |---|---|---|
-| `data/services/` | Uma classe por porta de saída (API, stream, cofre, avisos, login). Sem estado, sem regra | `*Service` |
+| `data/services/` | Uma classe por porta de saída (API, stream, cofre, avisos, login, leitor de tela). Sem estado, sem regra | `*Service` |
 | `data/services/http/` | Os clientes HTTP do [§6 da arquitetura](03-architecture.md#6-rede), e a interface que eles pedem | `*Client`; `AccessTokenSource` |
 | `data/services/database/` | O banco do `drift` e as tabelas | `AppDatabase`; tabela no plural |
 | `data/repositories/` | A interface e a implementação, em arquivos separados. A implementação diz como faz | `TicketRepository`; `CachedTicketRepository`; e o `SessionReader` (§3) |

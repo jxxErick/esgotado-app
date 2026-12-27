@@ -157,7 +157,7 @@ A escolha pode juntar setores, e aí diz de qual é cada um: "Camarote A1, Cadei
 
 ### T5 Assentos em lista · mesma rota, outro modo · RFM05
 
-As fileiras do setor com quantos livres cada uma tem; tocar abre os números. A lista chega com uma aberta: a dos assentos já escolhidos ou, sem escolha, a primeira que tem lugar. A escolha é a mesma do mapa, e trocar de modo não perde nada. Com o leitor de tela ligado, é este que abre primeiro. A pessoa que preferir a lista continua nela da próxima vez.
+As fileiras do setor com quantos livres cada uma tem; tocar abre os números. A lista chega com uma aberta: a dos assentos já escolhidos ou, sem escolha, a primeira que tem lugar. A escolha é a mesma do mapa, e trocar de modo não perde nada. Com o leitor de tela ligado, é este que abre primeiro. Só o leitor conta: um gerenciador de senhas também olha a tela, e não troca o mapa pela lista. A pessoa que preferir a lista continua nela da próxima vez.
 
 Só aparecem os números que dá para escolher. O que outra pessoa pega com a fileira aberta não some, porque os vizinhos pulariam para debaixo do dedo: fica no lugar, riscado, até a fileira fechar.
 
