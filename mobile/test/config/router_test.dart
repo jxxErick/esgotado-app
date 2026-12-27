@@ -19,10 +19,14 @@ import 'package:soldout/data/services/share_service.dart';
 import 'package:soldout/demo/demo_events.dart';
 import 'package:soldout/demo/demo_http_client.dart';
 import 'package:soldout/demo/demo_login_page_service.dart';
+import 'package:soldout/domain/models/money.dart';
+import 'package:soldout/ui/core/money_words.dart';
 import 'package:soldout/ui/features/account/views/account_screen.dart';
 import 'package:soldout/ui/features/account/views/demo_note.dart';
 import 'package:soldout/ui/features/events/views/event_screen.dart';
 import 'package:soldout/ui/features/events/views/events_screen.dart';
+import 'package:soldout/ui/features/seats/views/seat_number.dart';
+import 'package:soldout/ui/features/seats/views/seats_screen.dart';
 import 'package:soldout/ui/features/tickets/views/tickets_screen.dart';
 
 import '../fakes/fake_phone.dart';
@@ -33,10 +37,12 @@ void main() {
   final rock = '/eventos/${demoEvents.first.id}';
   late List<ShareParams> shared;
   late List<Uri> visited;
+  late bool hasBrowser;
 
   setUp(() {
     shared = [];
     visited = [];
+    hasBrowser = true;
   });
 
   /// What the phone does when somebody touches the icon, or a link.
@@ -76,7 +82,7 @@ void main() {
             value: LinkService(
               launch: (address, {mode = .platformDefault}) async {
                 visited.add(address);
-                return true;
+                return hasBrowser;
               },
             ),
           ),
@@ -242,12 +248,98 @@ void main() {
       expect(visited.single.queryParameters['q'], startsWith('Arena Recife, '));
     });
 
-    testWidgets('cannot be bought here yet, and says so', (tester) async {
+    testWidgets('has its line only on the site yet, and says so', (
+      tester,
+    ) async {
       await open(tester, address: rock);
 
       await touch(tester, 'Entrar na fila');
 
-      expect(find.textContaining('Por enquanto a compra'), findsOneWidget);
+      expect(find.textContaining('Por enquanto a fila'), findsOneWidget);
+    });
+  });
+
+  group('the seats', () {
+    /// The first ones of the demo with no line: a single sector, and two.
+    final sarau = '/eventos/${demoEvents[1].id}';
+    final riso = demoEvents[2];
+
+    testWidgets('open over the event, and go back to it', (tester) async {
+      await open(tester, address: sarau);
+
+      await touch(tester, 'Escolher assentos');
+      expect(find.byType(SeatsScreen), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Voltar'));
+      await settleForReal(tester);
+      expect(find.byType(SeatsScreen), findsNothing);
+      expect(find.byType(EventScreen), findsOneWidget);
+    }, variant: systems);
+
+    testWidgets('open at the sector that was touched', (tester) async {
+      await open(tester, address: '/eventos/${riso.id}');
+      final sector = riso.venue.sectors.last.name;
+
+      await tester.ensureVisible(find.text(sector));
+      await touch(tester, sector);
+
+      expect(find.text('$sector, ${const Money(4500).words}'), findsOneWidget);
+    });
+
+    testWidgets('open from a link, with the event behind them', (tester) async {
+      await open(tester, address: '$sarau/assentos');
+      expect(find.byType(SeatsScreen), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Voltar'));
+      await settleForReal(tester);
+      expect(find.byType(EventScreen), findsOneWidget);
+    });
+
+    testWidgets('of an event that is gone lead to the others', (tester) async {
+      await open(
+        tester,
+        address: '/eventos/00000000-0000-4000-8000-000000000000/assentos',
+      );
+
+      await touch(tester, 'Ver eventos');
+
+      expect(find.byType(EventsScreen), findsOneWidget);
+    });
+
+    /// Takes the first free seat of the list, and signs in on the way.
+    Future<void> hold(WidgetTester tester, {required AppConfig config}) async {
+      await open(tester, address: '$sarau/assentos', config: config);
+      await touch(tester, 'Ver em lista');
+      await tester.tap(find.byType(SeatNumber).first);
+      await settleForReal(tester);
+      await touch(tester, 'Reservar 1 assento');
+    }
+
+    testWidgets('are held here, and paid for on the site', (tester) async {
+      await hold(tester, config: AppConfig(site: 'https://esgotado.test'));
+
+      await touch(tester, 'Continuar o pagamento');
+      expect(
+        '${visited.single}',
+        matches(r'^https://esgotado\.test/checkout/[0-9a-f-]{36}$'),
+      );
+      expect(find.byType(SnackBar), findsNothing);
+
+      hasBrowser = false;
+      await touch(tester, 'Continuar o pagamento');
+      expect(
+        find.text('Não deu para abrir o site neste aparelho.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('are only held in the demo, that says so', (tester) async {
+      await hold(tester, config: AppConfig.demo());
+
+      await touch(tester, 'Continuar o pagamento');
+
+      expect(visited, isEmpty);
+      expect(find.textContaining('Esta é a demonstração'), findsOneWidget);
     });
   });
 

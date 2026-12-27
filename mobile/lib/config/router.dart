@@ -7,6 +7,7 @@ import 'package:soldout/config/app_config.dart';
 import 'package:soldout/data/services/link_service.dart';
 import 'package:soldout/data/services/share_service.dart';
 import 'package:soldout/domain/models/event_details.dart';
+import 'package:soldout/domain/models/hold.dart';
 import 'package:soldout/domain/models/server_clock.dart';
 import 'package:soldout/ui/core/theme/app_motion.dart';
 import 'package:soldout/ui/core/widgets/adaptive_tabs.dart';
@@ -18,6 +19,8 @@ import 'package:soldout/ui/features/events/view_models/events_view_model.dart';
 import 'package:soldout/ui/features/events/views/event_screen.dart';
 import 'package:soldout/ui/features/events/views/event_words.dart';
 import 'package:soldout/ui/features/events/views/events_screen.dart';
+import 'package:soldout/ui/features/seats/view_models/seats_view_model.dart';
+import 'package:soldout/ui/features/seats/views/seats_screen.dart';
 import 'package:soldout/ui/features/tickets/views/tickets_screen.dart';
 
 const _events = '/eventos';
@@ -122,7 +125,43 @@ GoRoute _eventRoute(AppConfig config, GlobalKey<NavigatorState> wholeScreen) =>
               unawaited(_share(context, event, from: from, config: config)),
           onSeeOnMap: (event) =>
               context.read<LinkService>().openMap(event.placeOnMap),
-          onChooseSeats: (_) => _sayNotYet(context),
+          onChooseSeats: (sectorId) => context.go(
+            Uri(
+              path: '$_events/${_idIn(state)}/assentos',
+              queryParameters: sectorId == null ? null : {'setor': sectorId},
+            ).toString(),
+          ),
+          onJoinLine: () => _sayNotYet(context),
+        ),
+      ),
+      routes: [_seatsRoute(config, wholeScreen)],
+    );
+
+GoRoute _seatsRoute(AppConfig config, GlobalKey<NavigatorState> wholeScreen) =>
+    GoRoute(
+      path: 'assentos',
+      parentNavigatorKey: wholeScreen,
+      builder: (_, state) => ChangeNotifierProvider(
+        key: ValueKey(_idIn(state)),
+        create: (context) {
+          final viewModel = SeatsViewModel(
+            eventId: _idIn(state),
+            events: context.read(),
+            seats: context.read(),
+            holds: context.read(),
+            sessions: context.read(),
+            settings: context.read(),
+            clock: context.read(),
+            sectorId: state.uri.queryParameters['setor'],
+          );
+          unawaited(viewModel.load.execute());
+          return viewModel;
+        },
+        builder: (context, _) => SeatsScreen(
+          viewModel: context.read(),
+          onBack: context.pop,
+          onSeeEvents: () => context.go(_events),
+          onPay: (hold) => unawaited(_pay(context, hold, config: config)),
           onJoinLine: () => _sayNotYet(context),
         ),
       ),
@@ -184,9 +223,26 @@ Future<void> _share(
   from: from,
 );
 
-/// The seats come in milestone A3 of docs/mobile/05-todo.md, and the line in
-/// A6.
+/// Until milestone A4 of docs/mobile/05-todo.md, seats are paid for on the site.
+Future<void> _pay(
+  BuildContext context,
+  Hold hold, {
+  required AppConfig config,
+}) async {
+  if (config.isDemo) {
+    return showPassingNotice(
+      context,
+      'Esta é a demonstração: o pagamento ainda não chegou ao app.',
+    );
+  }
+  final page = config.siteUrl.resolve('/checkout/${hold.id}');
+  final hasOpened = await context.read<LinkService>().openPage(page);
+  if (hasOpened || !context.mounted) return;
+  showPassingNotice(context, 'Não deu para abrir o site neste aparelho.');
+}
+
+/// The line comes in milestone A6 of docs/mobile/05-todo.md.
 void _sayNotYet(BuildContext context) => showPassingNotice(
   context,
-  'Por enquanto a compra é pelo site. No app, ela chega em breve.',
+  'Por enquanto a fila é pelo site. No app, ela chega em breve.',
 );
