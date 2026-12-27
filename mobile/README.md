@@ -65,3 +65,22 @@ node scripts/photograph-mobile.mjs android mobile/build/app/outputs/flutter-apk/
 ```
 
 O iPhone só compila num Mac. Quem não tem um olha as fotos que o CI guarda em cada execução do workflow `Mobile`, ao lado das do Android 7 e do 16 e do APK da demonstração.
+
+## Medir o mapa
+
+A meta do mapa de 5.000 lugares (RNFM06) se mede num Android de verdade, ligado no cabo:
+
+```powershell
+cd mobile
+fvm flutter run --profile --flavor demo -t tool/measure_map.dart
+```
+
+O app abre no maior setor da demonstração e mexe no mapa sozinho por meio minuto: arrasta, lança, aproxima e afasta, com gente comprando em volta. O resultado sai no terminal, nas linhas que começam com `RNFM06`. Montar e pintar um quadro são trabalhos de duas threads, ao mesmo tempo, então ele está no prazo quando nenhum dos dois passa de 16 ms.
+
+| | Quadros no prazo | Pintar um quadro: metade em até | 95% em até |
+|---|---|---|---|
+| Arrastar e lançar, com o assento do tamanho do dedo | 100% | 2,3 ms | 3,3 ms |
+| O mesmo, com o mapa afastado | 100% | 1,9 ms | 3,7 ms |
+| Aproximar e afastar | 100% | 2,1 ms | 4,5 ms |
+
+Esses são de 27/12/2026, no emulador do Android 15 deste PC, e **a meta ainda não foi medida num celular**. No emulador quem pinta é a placa de vídeo do PC, então o número só serve para comparar duas versões, uma logo depois da outra: quando o emulador está ligado há muito tempo, as duas pioram juntas.

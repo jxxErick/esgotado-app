@@ -239,13 +239,14 @@ O servidor encerra toda conexão aos 30 minutos. Para o app é só mais uma reco
 
 | Decisão | Por quê |
 |---|---|
-| Um `CustomPainter` por setor, atrás de um `InteractiveViewer` | Arrastar, aproximar e inércia já vêm prontos do Flutter. Os limites são nossos: os dele não deixam afastar até caber o setor inteiro |
+| Um `CustomPainter` por setor, com uma câmera nossa, a `SeatCamera` | O `InteractiveViewer` do Flutter não deixa parar o mapa de fora, e o toque num mapa que ainda desliza pegaria o assento que estivesse passando. A mesma câmera serve à miniatura e às letras das fileiras, que precisam saber o que está na tela |
 | O setor é uma grade: o assento debaixo do dedo sai de uma divisão | Não precisa procurar entre milhares a cada toque |
-| Só as fileiras e colunas que aparecem são desenhadas | Com o mapa no tamanho do dedo são uns 60 assentos |
+| Só as fileiras e colunas que aparecem são desenhadas | Com o mapa no tamanho do dedo são de 60 a 100 assentos |
+| Os assentos são carimbados, todos numa chamada só | Com o mapa afastado são uns mil na tela, e um por um não cabem no tempo de um quadro |
 | Números prontos num cache, e só quando cabem | Texto é o que mais custa desenhar |
 | Letras das fileiras e miniatura em camadas próprias | Uma mudança de assento não redesenha o resto |
 
-A primeira versão desenha um quadrado por assento. Se a medida do RNFM06 não passar, entra o `drawRawAtlas`, que desenha todos numa chamada só a partir de uma imagem com os cinco estados. Medir vem antes de complicar.
+**Por que carimbar.** A primeira versão desenhava um assento por vez. Com o mapa afastado, pintar um quadro levava até 16 ms no emulador, que usa a placa de vídeo do PC. Num celular, mais lento, dificilmente caberia. Agora o `SeatStamps` desenha os cinco estados numa folha, em sete tamanhos, e carimba todos os assentos dali com um `drawRawAtlas`. São 4 ms. A folha é feita uma vez só, quando o mapa abre. A cada tamanho novo ela saía no meio do gesto, e travava a tela por mais tempo do que economizava. Mais perto que o tamanho do dedo os assentos são poucos, e cada um é desenhado na medida exata. Como se mede e os números estão no [README do app](../../mobile/README.md#medir-o-mapa).
 
 **A escolha convive com o que muda.** Os assentos escolhidos ficam no `SeatRepository`, por evento, enquanto o app está aberto: sair do mapa e voltar não recomeça do zero. A cada mudança, o que deixou de estar livre sai da escolha e vira aviso.
 
