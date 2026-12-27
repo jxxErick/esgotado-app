@@ -46,7 +46,7 @@ mobile/
 │   ├── fakes/                  um repositório falso para cada interface
 │   └── fixtures/               respostas gravadas da API
 ├── patrol_test/                as quatro jornadas
-├── tool/                       o que só o CI roda: o piso de cobertura
+├── tool/                       o que ajuda a conferir: o piso de cobertura, a medida do mapa
 └── android/  ios/              só configuração
 ```
 
@@ -221,7 +221,7 @@ Só o `config/` conhece a coluna da direita.
 | Banco | A migração de cada versão para a seguinte, e o arquivo ilegível sem a chave | Todo push |
 | Arquitetura | O §2 | Todo push |
 | Jornada (`patrol`) | As quatro abaixo, com a demonstração | Emulador e simulador, no CI |
-| Medida | Fluidez do mapa e tempo de partida (RNFM06 e RNFM07) | À mão, num Android de verdade |
+| Medida | Fluidez do mapa, com o `tool/measure_map.dart`, e tempo de partida (RNFM06 e RNFM07) | À mão, num Android de verdade |
 
 **As jornadas:**
 
@@ -232,7 +232,7 @@ Só o `config/` conhece a coluna da direita.
 
 **Falso, não mock.** Cada interface de repositório tem um falso em `test/fakes/`, com comportamento de verdade e memória. `mocktail` só para classe de pacote que não dá para trocar de outro jeito.
 
-**As respostas gravadas** saem da stack local, com `node scripts/record-mobile-fixtures.mjs`. Ele publica uns eventos em João Pessoa, faz ao servidor os pedidos que o app faz e guarda cada resposta em `test/fixtures/`. Para ter o que ouvir no stream dos assentos, segura um lugar como o cliente de demonstração e solta logo depois. Grava também o login desse cliente, a renovação, a saída e uma recusa do Keycloak. Nenhum token vai para o arquivo: cada um vira um nome (`refresh_token-1`), e do `id_token` fica o que ele diz, aberto. Os ids são renumerados, então gravar de novo só muda o que mudou na API, e isso aparece no diff.
+**As respostas gravadas** saem da stack local, com `node scripts/record-mobile-fixtures.mjs`. Ele publica uns eventos em João Pessoa, faz ao servidor os pedidos que o app faz e guarda cada resposta em `test/fixtures/`. Para ter o que ouvir no stream dos assentos, segura um lugar como o cliente de demonstração e solta logo depois. Grava também o login desse cliente, a renovação, a saída e uma recusa do Keycloak. Da reserva grava cada resposta que o app precisa entender: a que deu certo, a mesma chave outra vez, e cada recusa. Uma delas pede um assento já vendido, então na primeira vez ele compra um ingresso. Nenhum token vai para o arquivo: cada um vira um nome (`refresh_token-1`), e do `id_token` fica o que ele diz, aberto. Os ids são renumerados, então gravar de novo só muda o que mudou na API, e isso aparece no diff.
 
 **Os testes usam letra de verdade.** Sem ela, o `flutter_test` desenha um quadrado no lugar de cada letra, bem mais largo, e um título que cabe no celular não caberia no teste. A Archivo sai dos `assets`, e a Roboto faz o papel da letra dos dois sistemas.
 
@@ -240,7 +240,9 @@ Só o `config/` conhece a coluna da direita.
 
 **O contraste é medido por um teste nosso** (`ReadableText`). O do `flutter_test` procura na tela o texto do leitor de tela, então pula os títulos em maiúsculas, e mede a borda cinza das letras finas.
 
-**O que o leitor de tela emoldura também** (`EachOnItsOwn`). O Flutter pode juntar um texto ao que está em volta dele, e aí a moldura do leitor abraça os botões vizinhos como se fossem a mesma coisa. Com o que ele diz sozinho, como "Reconectando…", é pior: qualquer toque em volta repete o aviso. Nos dois casos, o texto precisa de um `Semantics(container: true)`.
+**O que o leitor de tela emoldura também** (`EachOnItsOwn`). O Flutter pode juntar um texto ao que está em volta dele, e aí a moldura do leitor abraça os botões vizinhos como se fossem a mesma coisa. Com o que ele diz sozinho, como "Reconectando…", é pior: qualquer toque em volta repete o aviso. Nos dois casos, o texto precisa de um `Semantics(container: true)`. O nome de uma janela fica de fora da regra: ele é falado quando ela abre, e o leitor não para nele.
+
+**O que o leitor de tela diz sozinho, ele diz quando muda** (`SaidOnce`). Uma região sempre viva é falada de novo cada vez que uma pergunta fecha por cima dela, mesmo que já não seja verdade: depois de soltar o assento, o TalkBack ainda dizia "guardado para você".
 
 **O TalkBack de verdade se ouve no emulador**, se a imagem dele tem a Play Store. Nas opções de desenvolvedor do TalkBack, "Display speech output" escreve na tela o que ele fala, e "Log output level" em VERBOSE leva cada fala para o `adb logcat` (marque depois de ligar o leitor uma vez, porque a primeira partida desfaz a escolha). O toque do `adb shell input` passa por fora do leitor; o do `adb emu event mouse` passa por ele, como um dedo. Assim apareceu o que nenhum teste mostrava: ao sair da conta, o título da tela nova cortava o aviso logo na primeira sílaba. Agora o aviso passageiro chega ao leitor um segundo depois.
 
@@ -272,7 +274,7 @@ Roda quando `mobile/` muda. O `ci.yml` do backend ignora o app e os documentos d
 
 O Mac é um Intel porque faltam no GitHub os com processador Apple: o job esperava 15 minutos por um e era cancelado, sem rodar nada ([relato de outros projetos](https://github.com/actions/runner-images/issues/15291)). O Xcode e o iPhone simulado são os mesmos nos dois, e para voltar basta trocar o nome da máquina no `mobile.yml`. Vai ser preciso: o Flutter avisa que uma versão futura não compila mais em Mac com Intel.
 
-**Quem fotografa** é o `scripts/photograph-mobile.mjs`, que também roda no PC, com um emulador ligado. No Android ele acha cada coisa pelo nome, como o TalkBack, e toca nela. No simulador ninguém toca de fora, então o app abre de novo em cada endereço, e a versão de desenvolvimento conta o que um leitor de tela diria. A conta de quem já entrou não tem endereço próprio, então só sai no Android. A foto só sai com o texto certo na tela, e a tela parada.
+**Quem fotografa** é o `scripts/photograph-mobile.mjs`, que também roda no PC, com um emulador ligado. No Android ele acha cada coisa pelo nome, como o TalkBack, e toca nela. No simulador ninguém toca de fora, então o app abre de novo em cada endereço, e a versão de desenvolvimento conta o que um leitor de tela diria. A conta de quem já entrou e os assentos em lista não têm endereço próprio, então só saem no Android. A foto só sai com o texto certo na tela, e a tela parada.
 
 O CI fica vermelho se uma tela não abre, sai em branco ou igual a outra, e se o app fecha sozinho ou reclama no log. O que estava na tela quando o script desistiu fica em `erro.png`. O que é do emulador, e não do app, ele contorna: um aviso do sistema por cima, a tela travada, um comando sem resposta. Nada espera para sempre.
 

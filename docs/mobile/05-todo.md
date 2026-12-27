@@ -1,6 +1,6 @@
 # Esgotado no celular — Plano de tarefas
 
-> **Versão:** 0.1 · **Data:** 24/12/2026 · **Status:** marcos A0 (24/12/2026), A1 (25/12/2026) e A2 (26/12/2026) prontos
+> **Versão:** 0.1 · **Data:** 24/12/2026 · **Status:** marcos A0 (24/12/2026), A1 (25/12/2026), A2 (26/12/2026) e A3 (27/12/2026) prontos; do A3 falta medir o mapa num celular de verdade
 > **Base:** [01-requirements.md](01-requirements.md) · [02-screens.md](02-screens.md) · [03-architecture.md](03-architecture.md) · [04-code-standards.md](04-code-standards.md)
 >
 > Legenda: `[ ]` a fazer · `[~]` em andamento · `[x]` feito · **(RFMxx)** = requisito atendido
@@ -31,7 +31,7 @@ A ordem segue a compra. O mapa vem cedo (A3) porque é a parte com mais chance d
 - [x] **TA1.4** Página do evento com a ação de baixo por situação e os lugares livres ao vivo: leitura do SSE, foto e stream juntos, reconexão e segundo plano **(RFM02, RNFM08 parte)**
 - [x] **TA1.5** Compartilhar e ver no mapa **(RFM03)**
 
-A leitura do SSE era do A3 e veio antes, porque a página do evento já conta os lugares ao vivo. Até o A3 e o A6 ficarem prontos, "Escolher assentos" e "Entrar na fila" só avisam: "Por enquanto a compra é pelo site. No app, ela chega em breve."
+A leitura do SSE era do A3 e veio antes, porque a página do evento já conta os lugares ao vivo. Até o A6 ficar pronto, "Entrar na fila" só avisa: "Por enquanto a fila é pelo site. No app, ela chega em breve."
 
 ## Marco A2 — Login
 *Pronto quando:* entro pela página do Keycloak, fecho o app, volto no dia seguinte e continuo logado; saio, e o aparelho não guarda nada.
@@ -48,13 +48,17 @@ Conferido no emulador com a stack local: entrar, criar conta, desistir, abrir de
 ## Marco A3 — Assentos
 *Pronto quando:* escolho dois assentos com o polegar num mapa de 5.000 lugares, vejo um deles ser tomado por outra pessoa, e a medida do RNFM06 está escrita, batendo ou não.
 
-- [ ] **TA3.1** A tela do mapa em cima dos lugares ao vivo do A1, um setor por vez; o assento escolhido que outra pessoa pegou sai da escolha com aviso **(RFM04, RNFM08)**
-- [ ] **TA3.2** Desenho do setor: fileiras fixas, miniatura, toque que aproxima e toque que escolhe **(RFM04)**
-- [ ] **TA3.3** Medir num Android de verdade com 5.000 lugares; se não passar, `drawRawAtlas` **(RNFM06)**
-- [ ] **TA3.4** Escolha por lista, que abre primeiro com o leitor de tela **(RFM05)**
-- [ ] **TA3.5** Reservar com `Idempotency-Key`, assento perdido, limite, reserva já aberta, soltar **(RFM06)**
+- [x] **TA3.1** A tela do mapa em cima dos lugares ao vivo do A1, um setor por vez; o assento escolhido que outra pessoa pegou sai da escolha com aviso **(RFM04, RNFM08)**
+- [x] **TA3.2** Desenho do setor: fileiras fixas, miniatura, toque que aproxima e toque que escolhe **(RFM04)**
+- [~] **TA3.3** Medir num Android de verdade com 5.000 lugares; se não passar, `drawRawAtlas` **(RNFM06)**. Falta o celular: a ferramenta está pronta (`tool/measure_map.dart`) e o mapa já usa `drawRawAtlas`, porque no emulador só passou assim ([mobile/README.md](../../mobile/README.md#medir-o-mapa))
+- [x] **TA3.4** Escolha por lista, que abre primeiro com o leitor de tela **(RFM05)**
+- [x] **TA3.5** Reservar com `Idempotency-Key`, assento perdido, limite, reserva já aberta, soltar **(RFM06)**
 
 Até o A4 ficar pronto, "Continuar o pagamento" abre o checkout do site no navegador, que é onde dá para pagar, e a demonstração avisa que o pagamento ainda não chegou ao app. Também até lá, a reserva aberta fica só na memória: se o sistema fechar o app, ela volta na próxima tentativa, pela resposta do servidor. Em evento com fila o mapa abre para olhar, e "Entrar na fila" continua só avisando até o A6.
+
+Conferido no emulador com a stack local e um evento de 5.000 lugares: escolher dois assentos, perder um para outra pessoa, criar a conta no meio e voltar com a reserva feita, passar do limite, a reserva aberta em outro aparelho, soltar, a conexão que cai, e pagar no site e voltar. Um intermediário engoliu a resposta de uma reserva que o servidor já tinha feito: o app repetiu com a mesma chave, e a reserva continuou uma só. Escolher, reservar e soltar foram feitos também só com os gestos do TalkBack, e o mapa e a lista vistos com a letra em 200%.
+
+Só ali apareceram quatro defeitos, já corrigidos: o mapa visto de longe engasgava, a recusa do servidor saía com o tipo do problema na frente ("Conflito."), o TalkBack não contava que os assentos tinham sido soltos, e repetia "Ao vivo" e "Guardado para você" cada vez que uma pergunta fechava.
 
 ## Marco A4 — Pagamento
 *Pronto quando:* compro de ponta a ponta no celular, com Pix e com cartão, e mato o app no meio sem perder nada.

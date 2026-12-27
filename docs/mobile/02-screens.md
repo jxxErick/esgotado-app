@@ -145,9 +145,12 @@ A escolha pode juntar setores, e aí diz de qual é cada um: "Camarote A1, Cadei
 | Reservando | "Reservando…". Até a resposta chegar, nada sai da escolha: quem acabou de segurar o C7 pode ser esta própria reserva |
 | Sem resposta | "O servidor não respondeu. Toque em Reservar de novo: se já deu certo, os assentos aparecem guardados." O segundo toque nunca faz outra reserva |
 | Reservado | Os assentos ficam azuis. Embaixo, "Guardados para você até as 10:34", "Continuar o pagamento" e "Soltar os assentos", que pergunta antes, porque outra pessoa pode pegar. Só depois de soltar dá para escolher outros |
+| Soltou | "C7 e C8 voltaram à venda." |
+| Já fechou o pedido no site | Soltar não dá mais, e o servidor diz por quê: "Essa reserva já virou um pedido." |
 | O tempo da reserva acabou | "O tempo da reserva acabou e os assentos voltaram à venda." O mapa volta a aceitar escolha |
+| Pagou no site | Na volta ao app: "Pagamento aprovado. Os assentos são seus." |
 | Já tem reserva aberta | Folha com os assentos dela, "Continuar a reserva" e "Soltar e reservar estes" |
-| Conexão caiu | "Ao vivo" vira "Reconectando…", em âmbar. O mapa fica na tela, e "Reservar" espera |
+| Conexão caiu | "Ao vivo" vira "Reconectando…", em âmbar. O mapa fica na tela, e "Reservar" espera. O leitor de tela só fala da conexão quando ela cai e quando volta |
 | Passe venceu | A faixa vira "Seu passe venceu" e o botão, "Entrar na fila de novo" |
 | Já começou | "Vendas encerradas", desligado |
 | Sem internet, ou o evento não existe | O mesmo da T3 |
@@ -313,7 +316,7 @@ Com "reduzir movimento" ligado, tudo vira troca suave de 200 ms, e o canhoto já
 
 ## 10. Acessibilidade
 
-- **Tudo tem nome para o leitor de tela.** O assento é lido como "Fileira C, assento 7, 180 reais, livre". O cartão do evento é um botão só, lido na ordem título, data, local, preço.
+- **Tudo tem nome para o leitor de tela.** O assento é lido como "Fileira C, assento 7, R$ 180,00, livre". O cartão do evento é um botão só, lido na ordem título, data, local, preço.
 - **O mapa não é lido assento por assento.** São 5.000 botões invisíveis. Com o leitor ligado abre a lista (T5), e o mapa avisa que ela existe.
 - **O número do assento não segue a letra do sistema**, porque não caberia no quadrado. Quem precisa dele maior aproxima com dois dedos, até o dobro, ou usa a lista, que segue.
 - **O que muda sozinho é anunciado** sem roubar o foco: a posição na fila (só quando anda um lote), o assento perdido, o pagamento aprovado e a resposta da portaria. O relógio não é lido a cada segundo: avisa aos 5 minutos, a 1 minuto e no fim.
@@ -336,7 +339,7 @@ Celular deitado segue a mesma regra pela largura. A leitura da portaria, deitada
 
 Frase curta, na ordem em que a pessoa precisa saber: o que aconteceu, o que isso muda, o que fazer. O botão diz o que vai acontecer ("Reservar 2 assentos", não "Continuar"). Hora em vez de duração quando a pessoa vai sair da tela. Nada de "Ops", ponto de exclamação em erro ou código de erro na tela.
 
-A mensagem que vem do servidor já chega em pt-BR (`title` e `detail`) e aparece como veio. O app só escreve as dele: sem internet, sem resposta e permissões.
+A mensagem que vem do servidor já chega em pt-BR (`title` e `detail`) e aparece como veio. No aviso de uma linha vai só o `detail`, porque o `title` dele apenas dá nome ao tipo do problema ("Conflito"). O app só escreve as dele: sem internet, sem resposta e permissões.
 
 ## 13. O que eu supus
 

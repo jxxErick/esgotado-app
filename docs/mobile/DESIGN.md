@@ -374,6 +374,10 @@ Linhas de papel separadas pelo fio suave, a largura toda para o toque: nome, det
 
 Folha branca com fio preto em cima. O título e o X ficam parados, e o que há embaixo rola. Fecha com o X, com um toque fora ou arrastando para baixo. A que tem busca já abre alta, para não pular de tamanho a cada letra.
 
+### Questions
+
+Só antes do que não tem volta, como soltar os assentos. É a janela de cada sistema, no meio da tela. O título é a pergunta, a frase conta o que acontece, e cada botão diz o que faz ("Ficar com eles", "Soltar") em vez de sim e não. O que não tem volta fica em `vermilion-deep` nos dois sistemas, porque o vermelho que o iPhone usa para isso tem 3,08:1 sobre o branco. O outro fica em preto. Fechar a janela é o mesmo que ficar.
+
 ### Event ticket (assinatura)
 
 O item da lista de eventos. Corpo branco com o título do cartaz, a data, o local e o preço, e canhoto vermelhão de 82 px com dia, mês e hora. O cartão inteiro é um botão só, e com o dedo em cima o papel escurece (`sand` no corpo, `vermilion-deep` no canhoto). Etiqueta vem depois do conteúdo, nunca em cima do título. Enquanto a lista não chega, o lugar dela são ingressos em `sand`, com o picote.
@@ -407,9 +411,9 @@ Quadrados de 36 px a cada 44 no iPhone, e de 40 px a cada 48 no Android, com o n
 As marcas são desenhadas pelo app, não são letras. Com o mapa afastado o número some primeiro, depois a marca, e fica a cor, que no livre é a do fio: um quadrado verde. Fora do tamanho do dedo o toque aproxima, não escolhe.
 
 - **Palco:** uma faixa `sand` de pé arredondado, com a palavra em `ink-soft`. Fica parada em cima do mapa, porque diz para que lado ele está.
-- **Letras das fileiras:** uma coluna de papel na borda esquerda, em `ink-soft` e negrito. Também é por ali que o iPhone volta de tela, sem o mapa andar junto. Com as fileiras apertadas, aparecem de duas em duas, de cinco em cinco, e assim por diante.
-- **Miniatura:** o setor inteiro em até 120 px de largura, só cores, com um quadro preto no pedaço que está na tela.
-- **Legenda:** o quadrado de 18 px com a marca, e a palavra. Com uma reserva aberta, "Guardado para você" entra no lugar de "Sua escolha".
+- **Letras das fileiras:** uma coluna de papel na borda esquerda, em `ink-soft` e negrito. Também é por ali que o iPhone volta de tela, sem o mapa andar junto. Com as fileiras apertadas, aparecem de duas em duas, de cinco em cinco, e assim por diante. Num setor mais estreito que a tela, vão para o lado do primeiro assento, porque na borda ficariam longe demais do que nomeiam.
+- **Miniatura:** o setor inteiro em até 120 por 88 px, só cores, com um quadro preto no pedaço que está na tela. O espaço é o mesmo em todo setor, e nele nenhum assento passa de um quarto do tamanho que tem no mapa.
+- **Legenda:** o quadrado de 16 px com a marca, e a palavra. Com uma reserva aberta, "Guardado para você" entra no lugar de "Sua escolha". Com a letra grande ela desce para baixo do botão, que é o que não pode sair da tela.
 - **Na lista,** cada número é um quadrado do tamanho do dedo com o mesmo fio e as mesmas cores, e o escolhido leva o ✓ ao lado do número.
 - **Sem nada escolhido,** o que falta já está escrito logo acima do botão desligado, e a linha de baixo não repete.
 
