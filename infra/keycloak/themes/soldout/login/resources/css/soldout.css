@@ -201,7 +201,7 @@ a {
    */
   #kc-page-title {
     margin-top: -0.15em;
-    font-size: min(8vw, 6.4rem);
+    font-size: min(7.6vw, 6.4rem);
   }
 
   /* The page that everybody sees: three lines, from the top of the card to its foot */
