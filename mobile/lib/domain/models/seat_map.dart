@@ -1,3 +1,4 @@
+import 'package:soldout/domain/models/named_seat.dart';
 import 'package:soldout/domain/models/seat.dart';
 
 /// Every seat of an event, as it is now.
@@ -14,6 +15,27 @@ class const SeatMap({required final List<SectorSeats> sectors}) {
         for (final seat in row.seats)
           if (seatIds.contains(seat.id)) seat.id: seat.status,
   };
+
+  /// The sector that has the seat.
+  String? sectorOf(String seatId) => sectors
+      .where(
+        (sector) => sector.rows.any(
+          (row) => row.seats.any((seat) => seat.id == seatId),
+        ),
+      )
+      .firstOrNull
+      ?.sectorId;
+
+  /// Some seats by where they are: one sector after the other and, in each of
+  /// them, from the stage to the back.
+  List<NamedSeat> inOrder(List<NamedSeat> seats) {
+    final byId = {for (final seat in seats) seat.id: seat};
+    return [
+      for (final sector in sectors)
+        for (final row in sector.rows)
+          for (final seat in row.seats) ?byId[seat.id],
+    ];
+  }
 
   /// The map after some seats changed. A sector with nothing new stays the same
   /// object, and so does a row.

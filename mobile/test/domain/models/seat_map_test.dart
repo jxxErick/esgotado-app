@@ -83,4 +83,25 @@ void main() {
 
     expect(after.of('box'), same(before.of('box')));
   });
+
+  test('knows in which sector a seat is', () {
+    final map = SeatMap(sectors: [wideSector('box'), wideSector('stalls')]);
+
+    expect(map.sectorOf('stalls-C7'), 'stalls');
+    expect(map.sectorOf('stalls-Z99'), isNull);
+  });
+
+  test('puts seats in the order of the venue', () {
+    final map = SeatMap(
+      sectors: [wideSector('box', rows: 28), wideSector('stalls')],
+    );
+    final a10 = aSeat('A10', sector: 'box');
+    final b1 = aSeat('B1', sector: 'box');
+    final a9 = aSeat('A9', sector: 'box');
+    final aa1 = aSeat('AA1', sector: 'box');
+    final c7 = aSeat('C7');
+
+    // By the letters, A10 would come before A9, and AA before B.
+    expect(map.inOrder([c7, aa1, b1, a10, a9]), [a9, a10, b1, aa1, c7]);
+  });
 }
