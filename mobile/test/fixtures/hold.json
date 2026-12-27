@@ -1,0 +1,66 @@
+{
+  "request": "POST /api/booking/holds",
+  "signed": true,
+  "key": "first",
+  "json": {
+    "eventId": "00000000-0000-4000-8000-000000000001",
+    "seatIds": [
+      "00000000-0000-4000-8000-000000000006",
+      "00000000-0000-4000-8000-000000000007"
+    ]
+  },
+  "status": 201,
+  "contentType": "application/json",
+  "body": {
+    "holdId": "00000000-0000-4000-8000-000000000016",
+    "eventId": "00000000-0000-4000-8000-000000000001",
+    "status": "ACTIVE",
+    "expiresAt": "2035-03-18T00:10:00Z",
+    "seats": [
+      {
+        "seatId": "00000000-0000-4000-8000-000000000006",
+        "sectorName": "Plateia",
+        "row": "A",
+        "number": 2,
+        "price": 50.00,
+        "options": [
+          {
+            "type": "FULL",
+            "unitPrice": 50.00,
+            "serviceFee": 5.00,
+            "total": 55.00
+          },
+          {
+            "type": "HALF",
+            "unitPrice": 25.00,
+            "serviceFee": 2.50,
+            "total": 27.50
+          }
+        ]
+      },
+      {
+        "seatId": "00000000-0000-4000-8000-000000000007",
+        "sectorName": "Plateia",
+        "row": "A",
+        "number": 3,
+        "price": 50.00,
+        "options": [
+          {
+            "type": "FULL",
+            "unitPrice": 50.00,
+            "serviceFee": 5.00,
+            "total": 55.00
+          },
+          {
+            "type": "HALF",
+            "unitPrice": 25.00,
+            "serviceFee": 2.50,
+            "total": 27.50
+          }
+        ]
+      }
+    ],
+    "total": 100.00,
+    "coupon": null
+  }
+}

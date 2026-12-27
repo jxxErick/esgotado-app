@@ -1,34 +1,31 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:soldout/demo/demo_event.dart';
+import 'package:soldout/demo/demo_venue.dart';
 
-enum _Status(final String code) {
+enum DemoSeatStatus(final String code) {
   available('AVAILABLE'),
   held('HELD'),
   sold('SOLD'),
 }
 
-class _Seat({
+class DemoSeat({
   required final String id,
+  required final String sector,
   required final String row,
   required final int number,
-  required var _Status status,
+  required final double price,
+  required var DemoSeatStatus status,
 }) {
-  Map<String, Object?> toNewsJson() => {'seatId': id, 'status': status.code};
-
-  Map<String, Object?> toMapJson() => {
-    'seatId': id,
-    'row': row,
-    'number': number,
-    'status': status.code,
-  };
+  bool get isFree => status == .available;
 }
 
 /// The seats of an event of the demo, with other people buying them. Each event
 /// has a draw of its own, always the same.
-class DemoSeats(final DemoEvent _event) {
+class DemoSeats(final DemoEvent event) {
   this {
-    if (_event.isSoldOut) return;
+    if (event.isSoldOut) return;
     while (_holds.length < _fewestHolds) {
       _holds.add(_pick());
     }
@@ -36,115 +33,157 @@ class DemoSeats(final DemoEvent _event) {
 
   static const _fewestHolds = 4;
 
-  late final _random = Random(_event.number);
-  late final List<List<List<_Seat>>> _sectors = [
-    for (var sector = 0; sector < _event.venue.sectors.length; sector++)
+  /// How far from the best seat somebody may want to be, in rows.
+  static const _taste = 5;
+
+  late final _random = Random(event.number);
+  late final List<List<List<DemoSeat>>> _sectors = [
+    for (var sector = 0; sector < event.venue.sectors.length; sector++)
       _rowsOf(sector),
   ];
 
-  /// The seats that somebody has picked and not paid for yet.
-  final _holds = <List<_Seat>>[];
+  /// The seats that somebody else has picked and not paid for yet.
+  final _holds = <List<DemoSeat>>[];
+  final _changes = StreamController<Map<String, Object?>>.broadcast();
+
+  /// What changes, as it does.
+  Stream<Map<String, Object?>> get changes => _changes.stream;
+
+  Iterable<DemoSeat> get _all => _sectors.expand((it) => it).expand((it) => it);
 
   Map<String, Object?> toMapJson(DateTime today) => {
-    'eventId': _event.id,
-    'title': _event.title,
-    'venueName': _event.venue.name,
-    'city': _event.venue.city,
-    'startsAt': _event.startsAt(today).toIso8601String(),
+    'eventId': event.id,
+    'title': event.title,
+    'venueName': event.venue.name,
+    'city': event.venue.city,
+    'startsAt': event.startsAt(today).toIso8601String(),
     'maxSeatsPerOrder': DemoEvent.maxSeatsPerOrder,
     'sectors': [
       for (final (index, rows) in _sectors.indexed)
         {
-          'sectorId': _event.sectorId(index),
-          'name': _event.venue.sectors[index].name,
-          'price': _event.prices[index],
+          'sectorId': event.sectorId(index),
+          'name': event.venue.sectors[index].name,
+          'price': event.prices[index],
           'availableSeats': rows
               .expand((row) => row)
-              .where((seat) => seat.status == .available)
+              .where((seat) => seat.isFree)
               .length,
           'seats': [
             for (final row in rows)
-              for (final seat in row) seat.toMapJson(),
+              for (final seat in row)
+                {
+                  'seatId': seat.id,
+                  'row': seat.row,
+                  'number': seat.number,
+                  'status': seat.status.code,
+                },
           ],
         },
     ],
   };
 
+  /// All of the seats for whoever asks, or null and none of them.
+  List<DemoSeat>? hold(List<String> seatIds) {
+    final wanted = {...seatIds};
+    final seats = [
+      for (final seat in _all)
+        if (wanted.contains(seat.id)) seat,
+    ];
+    if (seats.any((seat) => !seat.isFree)) return null;
+    turn(seats, .held);
+    return seats;
+  }
+
+  /// Whoever is looking gets to know.
+  void turn(List<DemoSeat> seats, DemoSeatStatus status) {
+    for (final seat in seats) {
+      seat.status = status;
+    }
+    _changes.add({
+      'eventId': event.id,
+      'seats': [
+        for (final seat in seats)
+          {'seatId': seat.id, 'status': seat.status.code},
+      ],
+    });
+  }
+
   /// Somebody somewhere picks some seats, pays for them or gives up on them.
-  /// When there is nothing left, nothing happens.
-  Map<String, Object?>? change() {
-    if (_event.isSoldOut) return null;
-    final List<_Seat> seats;
+  /// False when there is nothing left to happen.
+  bool change() {
+    if (event.isSoldOut) return false;
     final isPicking =
         _hasPlenty && (_holds.length < _fewestHolds || _random.nextBool());
     if (isPicking || _holds.isEmpty) {
-      _holds.add(seats = _pick());
+      _holds.add(_pick());
     } else {
-      seats = _holds.removeAt(0);
       final hasPaid = _hasPlenty && _random.nextInt(3) == 0;
-      for (final seat in seats) {
-        seat.status = hasPaid ? .sold : .available;
-      }
+      turn(_holds.removeAt(0), hasPaid ? .sold : .available);
     }
-    return {
-      'eventId': _event.id,
-      'seats': [for (final seat in seats) seat.toNewsJson()],
-    };
+    return true;
   }
 
   /// Below a quarter of the seats, everyone gives up: whoever leaves the app
   /// open will not see the event sell out by itself.
   bool get _hasPlenty {
-    final seats = [
-      for (final rows in _sectors)
-        for (final row in rows) ...row,
-    ];
-    final free = seats.where((seat) => seat.status == .available).length;
-    return free > seats.length / 4;
+    final free = _all.where((seat) => seat.isFree).length;
+    return free > _all.length / 4;
   }
 
-  /// One to three free seats, side by side.
-  List<_Seat> _pick() {
-    final rows = [
+  /// One to three free seats, side by side. Everybody wants to be close to the
+  /// stage and in the middle, and so does whoever is looking at the map: now
+  /// and then it is the same seat.
+  List<DemoSeat> _pick() {
+    final sectors = [
       for (final rows in _sectors)
-        for (final row in rows)
-          if (row.any((seat) => seat.status == .available)) row,
+        if (rows.any((row) => row.any((seat) => seat.isFree))) rows,
     ];
-    final row = rows[_random.nextInt(rows.length)];
-    final free = [
-      for (final seat in row)
-        if (seat.status == .available) seat,
-    ];
-    final first = free[_random.nextInt(free.length)];
-    final picked = row
-        .skip(first.number - 1)
-        .take(1 + _random.nextInt(3))
-        .takeWhile((seat) => seat.status == .available)
-        .toList();
-    for (final seat in picked) {
-      seat.status = .held;
+    final rows = sectors[_random.nextInt(sectors.length)];
+    var best = double.infinity;
+    var picked = <DemoSeat>[];
+    for (final (index, row) in rows.indexed) {
+      final middle = (row.length + 1) / 2;
+      for (final seat in row.where((seat) => seat.isFree)) {
+        final toTheSide = (seat.number - middle).abs();
+        final far = index + toTheSide / 2 + _random.nextDouble() * _taste;
+        if (far >= best) continue;
+        best = far;
+        picked = row.skip(seat.number - 1).toList();
+      }
     }
-    return picked;
+    final seats = picked
+        .take(1 + _random.nextInt(3))
+        .takeWhile((seat) => seat.isFree)
+        .toList();
+    turn(seats, .held);
+    return seats;
   }
 
   /// The rows near the stage go first.
-  List<List<_Seat>> _rowsOf(int sector) {
-    final size = _event.venue.sectors[sector];
+  List<List<DemoSeat>> _rowsOf(int index) {
+    final DemoSector(:name, :rows, :seatsPerRow) = event.venue.sectors[index];
     return [
-      for (var row = 0; row < size.rows; row++)
+      for (var row = 0; row < rows; row++)
         [
-          for (var number = 1; number <= size.seatsPerRow; number++)
-            _Seat(
-              id: _event.seatId(sector: sector, row: row, number: number),
-              row: String.fromCharCode(0x41 + row),
+          for (var number = 1; number <= seatsPerRow; number++)
+            DemoSeat(
+              id: event.seatId(sector: index, row: row, number: number),
+              sector: name,
+              row: _labelOf(row),
               number: number,
+              price: event.prices[index],
               status:
-                  _event.isSoldOut ||
-                      _random.nextDouble() < 0.7 * pow(1 - row / size.rows, 2)
+                  event.isSoldOut ||
+                      _random.nextDouble() < 0.7 * pow(1 - row / rows, 2)
                   ? .sold
                   : .available,
             ),
         ],
     ];
   }
+
+  /// A, B… Z, AA, AB…, as in the catalog.
+  static String _labelOf(int row) =>
+      '${row < 26 ? '' : _labelOf(row ~/ 26 - 1)}'
+      '${String.fromCharCode(0x41 + row % 26)}';
 }

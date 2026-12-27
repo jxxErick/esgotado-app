@@ -1,0 +1,21 @@
+{
+  "request": "POST /api/booking/holds",
+  "after": "hold",
+  "signed": true,
+  "key": "second",
+  "json": {
+    "eventId": "00000000-0000-4000-8000-000000000001",
+    "seatIds": [
+      "00000000-0000-4000-8000-000000000008"
+    ]
+  },
+  "status": 409,
+  "contentType": "application/problem+json",
+  "body": {
+    "detail": "Você já tem assentos seguros neste evento. Solte-os ou feche o pedido antes de escolher outros.",
+    "status": 409,
+    "title": "Conflito",
+    "type": "urn:soldout:problem:active-hold",
+    "holdId": "00000000-0000-4000-8000-000000000016"
+  }
+}

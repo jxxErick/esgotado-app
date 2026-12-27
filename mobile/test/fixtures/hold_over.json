@@ -1,0 +1,16 @@
+{
+  "request": "GET /api/booking/holds/00000000-0000-4000-8000-000000000016",
+  "after": "hold_released",
+  "signed": true,
+  "status": 200,
+  "contentType": "application/json",
+  "body": {
+    "holdId": "00000000-0000-4000-8000-000000000016",
+    "eventId": "00000000-0000-4000-8000-000000000001",
+    "status": "RELEASED",
+    "expiresAt": "2035-03-18T00:10:00Z",
+    "seats": [],
+    "total": 0,
+    "coupon": null
+  }
+}

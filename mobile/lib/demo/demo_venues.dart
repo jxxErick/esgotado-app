@@ -75,7 +75,8 @@ abstract final class DemoVenues {
     address: 'Av. do Mar, 980',
     sectors: [
       DemoSector('Cadeira', rows: 5, seatsPerRow: 20),
-      DemoSector('Arquibancada', rows: 12, seatsPerRow: 24),
+      // The 5,000 seats that the map has to walk over without a stumble.
+      DemoSector('Arquibancada', rows: 50, seatsPerRow: 100),
     ],
   );
 }

@@ -14,13 +14,13 @@
         "sectorId": "00000000-0000-4000-8000-000000000004",
         "name": "Plateia",
         "price": 50.00,
-        "availableSeats": 10,
+        "availableSeats": 9,
         "seats": [
           {
             "seatId": "00000000-0000-4000-8000-000000000005",
             "row": "A",
             "number": 1,
-            "status": "AVAILABLE"
+            "status": "SOLD"
           },
           {
             "seatId": "00000000-0000-4000-8000-000000000006",

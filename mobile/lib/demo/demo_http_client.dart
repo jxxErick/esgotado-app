@@ -1,10 +1,13 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
 import 'package:clock/clock.dart';
 import 'package:http/http.dart' as http;
+import 'package:soldout/demo/demo_answer.dart';
 import 'package:soldout/demo/demo_event.dart';
 import 'package:soldout/demo/demo_events.dart';
+import 'package:soldout/demo/demo_holds.dart';
 import 'package:soldout/demo/demo_login.dart';
 import 'package:soldout/demo/demo_seats.dart';
 
@@ -29,6 +32,7 @@ class DemoHttpClient extends http.BaseClient {
     for (final event in demoEvents) event.id: event,
   };
   final _seats = <String, DemoSeats>{};
+  final _holds = DemoHolds();
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
@@ -37,21 +41,31 @@ class DemoHttpClient extends http.BaseClient {
       ('GET', ['api', 'catalog', 'events']) => _showcase(url.queryParameters),
       ('GET', ['api', 'catalog', 'events', final id]) => _of(
         id,
-        (event) => _ok(event.toDetailsJson(clock.now())),
+        (event) => DemoAnswer.json(event.toDetailsJson(clock.now())),
       ),
       ('GET', ['api', 'booking', 'events', final id, 'seats']) => _of(
         id,
-        (event) => _ok(_seatsOf(event).toMapJson(clock.now())),
+        (event) => DemoAnswer.json(_seatsOf(event).toMapJson(clock.now())),
       ),
       ('GET', ['api', 'booking', 'events', final id, 'seats', 'stream']) => _of(
         id,
         (event) => _live(_seatsOf(event)),
       ),
+      (_, ['api', 'booking', 'holds', ...])
+          when !request.headers.containsKey(HttpHeaders.authorizationHeader) =>
+        _nobody,
+      ('POST', ['api', 'booking', 'holds']) => _hold(
+        jsonDecode(await request.finalize().bytesToString()),
+        key: request.headers['Idempotency-Key'],
+      ),
+      ('GET', ['api', 'booking', 'holds', final id]) => _holds.find(id),
+      ('DELETE', ['api', 'booking', 'holds', final id]) => _holds.release(id),
       ('POST', ['auth', 'realms', 'soldout', ..., 'token']) => _login(
         Uri.splitQueryString(await request.finalize().bytesToString()),
       ),
-      ('POST', ['auth', 'realms', 'soldout', ..., 'logout']) => _nothing,
-      _ => _notFound('Esse endereço não existe.'),
+      ('POST', ['auth', 'realms', 'soldout', ..., 'logout']) =>
+        const DemoAnswer(HttpStatus.noContent),
+      _ => DemoAnswer.notFound('Esse endereço não existe.'),
     };
     return http.StreamedResponse(
       answer.body,
@@ -64,7 +78,7 @@ class DemoHttpClient extends http.BaseClient {
     );
   }
 
-  _Answer _showcase(Map<String, String> query) {
+  DemoAnswer _showcase(Map<String, String> query) {
     final text = (query['q'] ?? '').trim();
     final city = (query['city'] ?? '').trim();
     final category = query['category'];
@@ -80,7 +94,7 @@ class DemoHttpClient extends http.BaseClient {
       for (final event in demoEvents)
         if (event.isFoundBy(text: text, city: city, category: category)) event,
     ]..sort((a, b) => a.startsAt(today).compareTo(b.startsAt(today)));
-    return _ok({
+    return DemoAnswer.json({
       'events': [
         for (final event in found.skip(page * size).take(size))
           event.toShowcaseJson(today),
@@ -92,77 +106,68 @@ class DemoHttpClient extends http.BaseClient {
     });
   }
 
-  _Answer _of(String eventId, _Answer Function(DemoEvent event) answer) =>
+  DemoAnswer _of(String eventId, DemoAnswer Function(DemoEvent event) answer) =>
       switch (_events[eventId]) {
         final event? => answer(event),
-        null => _notFound('Evento não encontrado.'),
+        null => DemoAnswer.notFound('Evento não encontrado.'),
       };
-
-  _Answer _login(Map<String, String> form) => switch (form) {
-    {'grant_type': 'authorization_code'} => _ok(
-      DemoLogin.toJson(isRenewal: false),
-    ),
-    {'grant_type': 'refresh_token', 'refresh_token': DemoLogin.refreshToken} =>
-      _ok(DemoLogin.toJson(isRenewal: true)),
-    _ => _say(HttpStatus.badRequest, 'application/json', {
-      'error': 'invalid_grant',
-      'error_description': 'Invalid refresh token',
-    }),
-  };
-
-  _Answer get _nothing =>
-      (status: HttpStatus.noContent, type: null, body: const Stream.empty());
 
   DemoSeats _seatsOf(DemoEvent event) =>
       _seats.putIfAbsent(event.id, () => DemoSeats(event));
 
   /// Things only happen while there is somebody to see them.
-  _Answer _live(DemoSeats seats) => (
-    status: HttpStatus.ok,
+  DemoAnswer _live(DemoSeats seats) => DemoAnswer(
+    HttpStatus.ok,
     type: 'text/event-stream',
-    body: Stream.periodic(
-      _pace,
-      (_) => utf8.encode(switch (seats.change()) {
-        final change? => 'event:seats-changed\ndata: ${jsonEncode(change)}\n\n',
-        null => ':keep-alive\n\n',
-      }),
+    body: Stream.multi((watcher) {
+      void say(String text) => watcher.add(utf8.encode('$text\n\n'));
+      final changes = seats.changes.listen(
+        (change) => say('event:seats-changed\ndata: ${jsonEncode(change)}'),
+      );
+      final pace = Timer.periodic(_pace, (_) {
+        _holds.endLate();
+        if (!seats.change()) say(':keep-alive');
+      });
+      watcher.onCancel = () {
+        pace.cancel();
+        return changes.cancel();
+      };
+    }),
+  );
+
+  DemoAnswer _hold(Object? body, {required String? key}) => switch (body) {
+    {'eventId': final String eventId, 'seatIds': final List<Object?> seatIds}
+        when key != null =>
+      _of(
+        eventId,
+        (event) => _holds.hold(_seatsOf(event), seatIds.cast(), key: key),
+      ),
+    _ => _refused,
+  };
+
+  DemoAnswer _login(Map<String, String> form) => switch (form) {
+    {'grant_type': 'authorization_code'} => DemoAnswer.json(
+      DemoLogin.toJson(isRenewal: false),
     ),
+    {'grant_type': 'refresh_token', 'refresh_token': DemoLogin.refreshToken} =>
+      DemoAnswer.json(DemoLogin.toJson(isRenewal: true)),
+    _ => DemoAnswer.json(status: HttpStatus.badRequest, {
+      'error': 'invalid_grant',
+      'error_description': 'Invalid refresh token',
+    }),
+  };
+
+  DemoAnswer get _nobody => DemoAnswer.problem(
+    HttpStatus.unauthorized,
+    type: 'unauthenticated',
+    title: 'Não autenticado',
+    detail: 'Entre na sua conta para continuar.',
   );
 
-  _Answer _ok(Map<String, Object?> json) =>
-      _say(HttpStatus.ok, 'application/json', json);
-
-  _Answer _notFound(String detail) => _problem(
-    HttpStatus.notFound,
-    type: 'not-found',
-    title: 'Não encontrado',
-    detail: detail,
-  );
-
-  _Answer get _refused => _problem(
+  DemoAnswer get _refused => DemoAnswer.problem(
     HttpStatus.badRequest,
     type: 'bad-request',
     title: 'Dados inválidos',
     detail: 'Confira os dados enviados.',
   );
-
-  _Answer _problem(
-    int status, {
-    required String type,
-    required String title,
-    required String detail,
-  }) => _say(status, 'application/problem+json', {
-    'type': 'urn:soldout:problem:$type',
-    'title': title,
-    'status': status,
-    'detail': detail,
-  });
-
-  _Answer _say(int status, String type, Map<String, Object?> json) => (
-    status: status,
-    type: type,
-    body: Stream.value(utf8.encode(jsonEncode(json))),
-  );
 }
-
-typedef _Answer = ({int status, String? type, Stream<List<int>> body});

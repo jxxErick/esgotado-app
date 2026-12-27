@@ -196,6 +196,143 @@ void main() {
     });
   });
 
+  group('the seats that the person holds', () {
+    late FakeTime time;
+    late DemoHttpClient server;
+    late String event;
+
+    setUp(() async {
+      time = FakeTime();
+      server = DemoHttpClient();
+      event = '${(await eventsOn(DateTime(2027))).first['id']}';
+    });
+
+    /// The answer to a request that leaves now, on the clock of the test.
+    Future<Map<String, Object?>> ask(
+      String method,
+      String path, {
+      Object? body,
+      String? key,
+    }) async {
+      final request = http.Request(
+        method,
+        Uri.https('esgotado.invalid', '/api/booking/$path'),
+      )..headers['Authorization'] = 'Bearer of-the-demo';
+      if (body != null) request.body = jsonEncode(body);
+      if (key != null) request.headers['Idempotency-Key'] = key;
+      final answer = time.run(
+        () => Outcome(server.send(request).then(http.Response.fromStream)),
+      );
+      await time.pass(const Duration(seconds: 1));
+      return jsonOf(answer.value ?? fail('No answer to $path'));
+    }
+
+    Future<List<String>> freeSeatsIn(String event) async {
+      final map = jsonOf(await server.get(seatsOf(event)));
+      return [
+        for (final sector
+            in (map['sectors']! as List).cast<Map<String, Object?>>())
+          for (final seat
+              in (sector['seats']! as List).cast<Map<String, Object?>>())
+            if (seat['status'] == 'AVAILABLE') '${seat['seatId']}',
+      ];
+    }
+
+    Future<Map<String, Object?>> hold(String event, List<String> seats) => ask(
+      'POST',
+      'holds',
+      body: {'eventId': event, 'seatIds': seats},
+      key: seats.join(),
+    );
+
+    test('are told at once to whoever is looking', () async {
+      final heard = <String>[];
+      time.run(
+        () => server
+            .send(http.Request('GET', streamOf(event)))
+            .asStream()
+            .asyncExpand((answer) => answer.stream)
+            .transform(utf8.decoder)
+            .listen(heard.add),
+      );
+      final [seat, ...] = await freeSeatsIn(event);
+
+      await hold(event, [seat]);
+
+      expect(time.elapsed, const Duration(seconds: 1));
+      expect(heard.single, contains('{"seatId":"$seat","status":"HELD"}'));
+    });
+
+    test('go back when nobody pays for them in time', () async {
+      final looking = time.run(
+        () => server
+            .send(http.Request('GET', streamOf(event)))
+            .asStream()
+            .asyncExpand((answer) => answer.stream)
+            .listen((_) {}),
+      );
+      final seats = (await freeSeatsIn(event)).take(2).toList();
+      final {'holdId': id, 'status': status} = await hold(event, seats);
+      expect(status, 'ACTIVE');
+
+      await time.pass(const Duration(minutes: 9, seconds: 50));
+      expect((await ask('GET', 'holds/$id'))['status'], 'ACTIVE');
+
+      await time.pass(const Duration(seconds: 10));
+      expect((await ask('GET', 'holds/$id'))['status'], 'EXPIRED');
+      await looking.cancel();
+    });
+
+    test('are one hold in each event', () async {
+      final events = await eventsOn(DateTime(2027));
+      final other = '${events[2]['id']}';
+
+      final first = await hold(event, [(await freeSeatsIn(event)).first]);
+      final second = await hold(other, [(await freeSeatsIn(other)).first]);
+      final third = await hold(other, [(await freeSeatsIn(other)).last]);
+
+      expect(first['status'], 'ACTIVE');
+      expect(second['status'], 'ACTIVE');
+      expect(third['type'], 'urn:soldout:problem:active-hold');
+      expect(third['holdId'], second['holdId']);
+    });
+  });
+
+  test('the best seats go first', () async {
+    final server = DemoHttpClient();
+    final time = FakeTime();
+    final events = await eventsOn(DateTime(2027));
+    final stadium = events.firstWhere(
+      (event) => event['title'] == 'Clássico da Praia',
+    )['id'];
+    final map = jsonOf(await server.get(seatsOf(stadium)));
+    final stand = (map['sectors']! as List).cast<Map<String, Object?>>().last;
+    final seats = (stand['seats']! as List).cast<Map<String, Object?>>();
+    expect(seats, hasLength(5000));
+    expect(seats.last['row'], 'AX');
+
+    final heard = <String>[];
+    time.run(
+      () => server
+          .send(http.Request('GET', streamOf(stadium)))
+          .asStream()
+          .asyncExpand((answer) => answer.stream)
+          .transform(utf8.decoder)
+          .listen(heard.add),
+    );
+    await time.pass(const Duration(minutes: 5));
+
+    final wanted = [
+      for (final seat in seats)
+        if (heard.any((news) => news.contains('${seat['seatId']}'))) seat,
+    ];
+    expect(wanted, isNotEmpty);
+    for (final seat in wanted) {
+      expect('${seat['row']}'.length, 1, reason: '$seat is far away');
+      expect(seat['number'], inInclusiveRange(30, 70));
+    }
+  });
+
   test('tells the time, which the app sets its clock by', () async {
     final answer = await withClock(
       Clock.fixed(DateTime.utc(2027, 1, 16, 21)),

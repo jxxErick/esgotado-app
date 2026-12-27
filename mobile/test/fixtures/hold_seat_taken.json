@@ -1,0 +1,19 @@
+{
+  "request": "POST /api/booking/holds",
+  "signed": true,
+  "key": "taken",
+  "json": {
+    "eventId": "00000000-0000-4000-8000-000000000001",
+    "seatIds": [
+      "00000000-0000-4000-8000-000000000005"
+    ]
+  },
+  "status": 409,
+  "contentType": "application/problem+json",
+  "body": {
+    "detail": "Alguém acabou de segurar um dos assentos escolhidos. Escolha outros.",
+    "status": 409,
+    "title": "Conflito",
+    "type": "urn:soldout:problem:seat-unavailable"
+  }
+}

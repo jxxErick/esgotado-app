@@ -4,11 +4,14 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:soldout/data/models/event_category_api_model.dart';
+import 'package:soldout/data/models/hold_api_model.dart';
+import 'package:soldout/data/models/hold_status_api_model.dart';
 import 'package:soldout/data/models/seat_status_api_model.dart';
 import 'package:soldout/data/models/seats_changed_api_model.dart';
 import 'package:soldout/data/services/booking_api_service.dart';
 import 'package:soldout/data/services/catalog_api_service.dart';
 import 'package:soldout/data/services/http/api_http_client.dart';
+import 'package:soldout/data/services/http/authenticated_client.dart';
 import 'package:soldout/data/services/login_api_service.dart';
 import 'package:soldout/data/services/login_page_service.dart';
 import 'package:soldout/data/services/seat_stream_service.dart';
@@ -17,6 +20,7 @@ import 'package:soldout/demo/demo_login.dart';
 import 'package:soldout/domain/models/failure.dart';
 import 'package:soldout/domain/models/result.dart';
 
+import '../fakes/fake_access_token_source.dart';
 import '../fakes/fake_time.dart';
 import '../fakes/recorded_http_client.dart';
 import 'json_shape.dart';
@@ -34,19 +38,11 @@ void main() {
 
     for (final real in Recording.all) {
       test('answers like the real API: ${real.name}', () async {
-        final request = http.Request(
-          real.method,
-          _site.resolve(await _inTheDemo('${real.address}')),
-        );
-        if (real.form.isNotEmpty) request.bodyFields = _filledIn(real.form);
-        final answer = await DemoHttpClient().send(request);
-        final body = <int>[];
-        final time = FakeTime()..run(() => answer.stream.listen(body.addAll));
-        await time.pass(const Duration(seconds: 30));
+        final demo = await _TheSameInTheDemo.open();
+        final (:answer, :said) = await demo.ask(real);
 
         expect(answer.statusCode, real.status);
         expect(answer.headers['content-type'], real.contentType);
-        final said = utf8.decode(body);
         if (real.contentType == null) return expect(said, real.text);
         final read = real.contentType == 'text/event-stream'
             ? messagesIn
@@ -61,29 +57,105 @@ void main() {
 
 final _site = Uri.https('esgotado.invalid');
 
-/// The same address in the demo, where the same events go by other ids.
-Future<String> _inTheDemo(String address) async {
-  final demo = await _idsIn(DemoHttpClient());
-  final recorded = await _idsIn(RecordedHttpClient());
-  var translated = address;
-  for (final MapEntry(key: title, value: id) in recorded.entries) {
-    final itsId = demo[title] ?? fail('The demo has no $title');
-    translated = translated.replaceAll(id, itsId);
+/// Asks the demo what the real API was asked. There the same things go by other
+/// ids.
+class _TheSameInTheDemo._(
+  final http.Client _demo,
+  final Map<String, String> _ids,
+) {
+  static Future<_TheSameInTheDemo> open() async {
+    final demo = DemoHttpClient();
+    final real = await _namesIn(RecordedHttpClient());
+    final same = await _namesIn(demo);
+    return _TheSameInTheDemo._(demo, {
+      for (final MapEntry(key: name, value: id) in real.entries)
+        id: same[name] ?? fail('The demo has no $name'),
+    });
   }
-  return translated;
+
+  Future<({http.StreamedResponse answer, String said})> ask(
+    Recording real,
+  ) async {
+    if (real.after case final before?) {
+      final recording = Recording.named(before);
+      final (answer: _, :said) = await ask(recording);
+      _learn(recording.text, said);
+    }
+    final request = http.Request(
+      real.method,
+      _site.resolve(_translated('${real.address}')),
+    );
+    if (real.isSigned) request.headers['Authorization'] = 'Bearer of-the-demo';
+    if (real.key case final key?) request.headers['Idempotency-Key'] = key;
+    if (real.form.isNotEmpty) request.bodyFields = _filledIn(real.form);
+    if (real.json != null) request.body = _translated(jsonEncode(real.json));
+    final answer = await _demo.send(request);
+    final body = <int>[];
+    final time = FakeTime()..run(() => answer.stream.listen(body.addAll));
+    await time.pass(const Duration(seconds: 30));
+    return (answer: answer, said: utf8.decode(body));
+  }
+
+  /// A hold gets its id when it is made.
+  void _learn(String real, String demo) {
+    if ((_holdIn(real), _holdIn(demo)) case (final id?, final same?)) {
+      _ids[id] = same;
+    }
+  }
+
+  static String? _holdIn(String text) =>
+      RegExp('"holdId":"([^"]+)"').firstMatch(text)?[1];
+
+  String _translated(String text) =>
+      _ids.entries.fold(text, (text, id) => text.replaceAll(id.key, id.value));
+
+  /// The demo has the same login for everybody.
+  static Map<String, String> _filledIn(Map<String, String> form) => form.map(
+    (name, value) => MapEntry(
+      name,
+      value.replaceAll(
+        RegExp(r'^refresh_token-[1-9]$'),
+        DemoLogin.refreshToken,
+      ),
+    ),
+  );
+
+  /// The events by their titles, and the seats of one of them by how they are:
+  /// the first free one, the second free one, the first taken one…
+  static Future<Map<String, String>> _namesIn(http.Client client) async {
+    final page = _valueOf(
+      await _catalogOf(client).showcase(city: 'joao pessoa'),
+    );
+    final api = ApiHttpClient(inner: client, siteUrl: _site);
+    final event = page.events.firstWhere((it) => it.title.contains('Sertão'));
+    final (:free, :taken) = await _seatsIn(
+      BookingApiService(http: api, signed: api),
+      event.id,
+    );
+    return {
+      for (final event in page.events) event.title: event.id,
+      for (final (index, id) in free.take(5).indexed) 'free ${index + 1}': id,
+      'taken': taken.first,
+    };
+  }
 }
 
-/// The same form in the demo, that has the same login for everybody.
-Map<String, String> _filledIn(Map<String, String> form) => form.map(
-  (name, value) => MapEntry(
-    name,
-    value.replaceAll(RegExp(r'^refresh_token-[1-9]$'), DemoLogin.refreshToken),
-  ),
-);
-
-Future<Map<String, String>> _idsIn(http.Client client) async {
-  final page = _valueOf(await _catalogOf(client).showcase(city: 'joao pessoa'));
-  return {for (final event in page.events) event.title: event.id};
+Future<({List<String> free, List<String> taken})> _seatsIn(
+  BookingApiService booking,
+  String eventId,
+) async {
+  final map = _valueOf(await booking.seatMap(eventId));
+  final seats = [for (final sector in map.sectors) ...sector.seats];
+  return (
+    free: [
+      for (final seat in seats)
+        if (seat.status == .available) seat.seatId,
+    ],
+    taken: [
+      for (final seat in seats)
+        if (seat.status == .sold) seat.seatId,
+    ],
+  );
 }
 
 CatalogApiService _catalogOf(http.Client client) => CatalogApiService(
@@ -98,14 +170,27 @@ void soldoutApiContract(
 }) {
   late CatalogApiService catalog;
   late BookingApiService booking;
+
+  /// The same, with nobody in.
+  late BookingApiService nobody;
   late SeatStreamService seatStream;
   late LoginApiService login;
 
   setUp(() {
     final server = client();
     catalog = _catalogOf(server);
-    final api = ApiHttpClient(inner: server, siteUrl: _site);
-    booking = BookingApiService(http: api, signed: api);
+    final open = ApiHttpClient(inner: server, siteUrl: _site);
+    booking = BookingApiService(
+      http: open,
+      signed: ApiHttpClient(
+        inner: AuthenticatedClient(
+          tokens: FakeAccessTokenSource(['a-token']),
+          inner: server,
+        ),
+        siteUrl: _site,
+      ),
+    );
+    nobody = BookingApiService(http: open, signed: open);
     seatStream = SeatStreamService(http: server, siteUrl: _site);
     login = LoginApiService(http: server, siteUrl: _site);
   });
@@ -269,6 +354,120 @@ void soldoutApiContract(
       expect(seats, contains(change.seatId));
       expect(change.status, isNot(SeatStatusApiModel.unknown));
     }
+  });
+
+  group('holding seats', () {
+    late String event;
+    late List<String> free;
+    late List<String> taken;
+
+    setUp(() async {
+      event = await anEvent();
+      (:free, :taken) = await _seatsIn(booking, event);
+    });
+
+    Future<Result<HoldApiModel>> hold(
+      List<String> seats, {
+      String key = 'first',
+    }) async => await booking.hold(event, seats, key: key);
+
+    /// The first ones, always with the same key.
+    Future<HoldApiModel> twoSeats() async {
+      final held = await hold(free.take(2).toList());
+      return _valueOf<HoldApiModel>(held);
+    }
+
+    ServerFailure refusalOf(Result<Object?> result) =>
+        switch (_failureOf(result)) {
+          final ServerFailure failure => failure,
+          final other => fail('Got $other'),
+        };
+
+    test('gives them by name, and says until when', () async {
+      final held = await twoSeats();
+
+      expect(held.holdId, isNotEmpty);
+      expect(held.eventId, event);
+      expect(held.status, HoldStatusApiModel.active);
+      expect(held.expiresAt.isUtc, isTrue);
+      expect(held.expiresAt.isAfter(DateTime.now()), isTrue);
+      expect(held.seats.map((seat) => seat.seatId), free.take(2));
+      for (final seat in held.seats) {
+        expect(seat.sectorName, isNotEmpty);
+        expect(seat.row, isNotEmpty);
+        expect(seat.number, greaterThan(0));
+        expect(seat.price, greaterThan(0));
+      }
+    });
+
+    test('with the same key gives the same hold', () async {
+      final first = await twoSeats();
+      final again = await twoSeats();
+
+      expect(again.holdId, first.holdId);
+      expect(again.seats, hasLength(2));
+    });
+
+    test('is one at a time, and says which one is there', () async {
+      final first = await twoSeats();
+
+      final refusal = refusalOf(await hold([free[2]], key: 'second'));
+
+      expect(refusal.status, 409);
+      expect(refusal.isA('active-hold'), isTrue);
+      expect(refusal.extras, {'holdId': first.holdId});
+    });
+
+    test('lasts until somebody lets it go', () async {
+      final HoldApiModel(:holdId) = await twoSeats();
+      final found = _valueOf(await booking.findHold(holdId));
+      expect(found.status, HoldStatusApiModel.active);
+      expect(found.seats, hasLength(2));
+
+      expect(await booking.release(holdId), isA<Ok<void>>());
+
+      final after = _valueOf(await booking.findHold(holdId));
+      expect(after.status, HoldStatusApiModel.released);
+      expect(after.seats, isEmpty);
+      final refusal = refusalOf(await booking.release(holdId));
+      expect(refusal.status, 409);
+      expect(refusal.isA('conflict'), isTrue);
+    });
+
+    test('is refused when one of them is taken', () async {
+      final refusal = refusalOf(await hold([taken.first], key: 'taken'));
+
+      expect(refusal.status, 409);
+      expect(refusal.isA('seat-unavailable'), isTrue);
+      expect(refusal.detail, contains('Escolha outros.'));
+    });
+
+    test('is refused beyond what one person can buy', () async {
+      final refusal = refusalOf(await hold(free.take(5).toList(), key: 'many'));
+
+      expect(refusal.status, 422);
+      expect(refusal.isA('business-rule'), isTrue);
+      expect(refusal.detail, contains('até 4 assentos'));
+    });
+
+    test('is for who is in', () async {
+      final result = await nobody.hold(
+        event,
+        free.take(2).toList(),
+        key: 'first',
+      );
+
+      expect(_failureOf(result), isA<SessionEndedFailure>());
+    });
+
+    test('says when there is no such hold', () async {
+      final refusal = refusalOf(
+        await booking.findHold('00000000-0000-4000-8000-000000000000'),
+      );
+
+      expect(refusal.status, 404);
+      expect(refusal.isA('not-found'), isTrue);
+    });
   });
 
   test('gives a login for the code, and says who came in', () async {

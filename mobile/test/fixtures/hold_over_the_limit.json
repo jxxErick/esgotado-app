@@ -1,0 +1,23 @@
+{
+  "request": "POST /api/booking/holds",
+  "signed": true,
+  "key": "many",
+  "json": {
+    "eventId": "00000000-0000-4000-8000-000000000001",
+    "seatIds": [
+      "00000000-0000-4000-8000-000000000006",
+      "00000000-0000-4000-8000-000000000007",
+      "00000000-0000-4000-8000-000000000008",
+      "00000000-0000-4000-8000-000000000009",
+      "00000000-0000-4000-8000-000000000010"
+    ]
+  },
+  "status": 422,
+  "contentType": "application/problem+json",
+  "body": {
+    "detail": "Neste evento dá para segurar até 4 assentos por vez.",
+    "status": 422,
+    "title": "Não foi possível concluir",
+    "type": "urn:soldout:problem:business-rule"
+  }
+}
