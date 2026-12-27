@@ -11,6 +11,7 @@ import 'package:soldout/ui/core/theme/app_text.dart';
 import 'package:soldout/ui/core/widgets/action_button.dart';
 import 'package:soldout/ui/core/widgets/bottom_area.dart';
 import 'package:soldout/ui/core/widgets/link_button.dart';
+import 'package:soldout/ui/core/widgets/said_once.dart';
 import 'package:soldout/ui/features/seats/view_models/seats_view_model.dart';
 import 'package:soldout/ui/features/seats/views/seat_legend.dart';
 
@@ -107,10 +108,9 @@ class const SeatsBottom({
       .soldOut => (null, 'Se alguém desistir, o lugar volta a aparecer aqui.'),
       .over => (null, 'Este evento já começou.'),
     };
-    return Semantics(
-      container: true,
+    return SaidOnce(
       // The rest changes under the finger of the person, who knows of it.
-      liveRegion: hold != null,
+      news: hold?.id,
       child: Column(
         crossAxisAlignment: .start,
         children: [

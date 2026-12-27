@@ -368,6 +368,21 @@ void main() {
       expect(asked, ['pay hold-1']);
     });
 
+    testWidgets('is said when it is made, and not after each question', (
+      tester,
+    ) async {
+      final deadline = find.textContaining('Guardados para você até as');
+      await open(tester, chosen: two);
+
+      await touch(tester, 'Reservar 2 assentos');
+      expect(tester.getSemantics(deadline), isSemantics(isLiveRegion: true));
+      await tester.pump(const Duration(seconds: 1));
+      await touch(tester, 'Soltar os assentos');
+      await touch(tester, 'Ficar com eles');
+
+      expect(tester.getSemantics(deadline), isSemantics(isLiveRegion: false));
+    });
+
     testWidgets('that did not work says why, and may be asked again', (
       tester,
     ) async {
