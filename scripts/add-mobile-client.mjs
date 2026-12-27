@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-// Puts the phone app's client in a Keycloak that is already running: node scripts/add-mobile-client.mjs
+// Puts the phone app's client and the login page's look in a Keycloak that is already running:
+// node scripts/add-mobile-client.mjs
 //
 // Keycloak reads infra/keycloak/realm-soldout.json only while the realm does not exist, so a stack from before the app
-// does not know the soldout-mobile client, and its login page goes dark along with the phone. This copies both from that
-// same file, creating the client or putting it back as it is there, and then asks for the login page the way the app
-// does. It can run again, and changes nothing else.
+// does not know the soldout-mobile client, and its login page has Keycloak's own look and goes dark along with the
+// phone. This copies all three from that same file, creating the client or putting it back as it is there, and asks for
+// the login page the way the app does. It can run again, and changes nothing else.
 //
 // It reads KEYCLOAK_ADMIN_PASSWORD (and PORT) from .env, or from the environment, and never prints passwords or tokens.
 
@@ -33,9 +34,18 @@ if (current) {
 
 // Keycloak drops the attributes that are left out, so the ones that it has go back along
 const { attributes } = await keycloakAdmin("GET", REALM);
-await keycloakAdmin("PUT", REALM, { attributes: { ...attributes, ...realm.attributes } });
+await keycloakAdmin("PUT", REALM, {
+  loginTheme: realm.loginTheme,
+  attributes: { ...attributes, ...realm.attributes },
+});
 
 const { page } = await openLoginPage();
-expect(!(await page.text()).includes("prefers-color-scheme: dark"), "a página de login ainda escurece com o celular");
-console.log(`ok  a página de login abre para o app, sempre clara, e volta por ${RETURN_ADDRESS}`);
+const html = await page.text();
+// Without the theme's folder Keycloak falls back to its own look, and says so only in the log
+expect(
+  html.includes("/css/soldout.css"),
+  "o contêiner do Keycloak é de antes do tema: rode docker compose up -d --no-deps keycloak e depois este script",
+);
+expect(!html.includes("prefers-color-scheme: dark"), "a página de login ainda escurece com o celular");
+console.log(`ok  a página de login abre para o app com a cara do site, sempre clara, e volta por ${RETURN_ADDRESS}`);
 console.log("tudo certo");
