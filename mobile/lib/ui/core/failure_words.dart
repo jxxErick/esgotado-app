@@ -28,9 +28,10 @@ extension FailureWords on Failure {
     ),
   };
 
-  /// The [words] in a single line, for a notice that passes.
-  String get sentence {
-    final (:title, :detail) = words;
-    return '$title. $detail';
-  }
+  /// The [words] in a single line, for a notice that passes. The title of the
+  /// server only names the kind of problem ("Conflito"), and stays out of it.
+  String get sentence => switch (this) {
+    ServerFailure(:final detail) => detail,
+    _ => '${words.title}. ${words.detail}',
+  };
 }

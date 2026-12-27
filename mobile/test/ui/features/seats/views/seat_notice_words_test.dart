@@ -13,8 +13,8 @@ void main() {
   const refusal = ServerFailure(
     status: 422,
     type: 'urn:soldout:problem:seat-limit',
-    title: 'Limite de assentos',
-    detail: 'São até 4 por pedido.',
+    title: 'Não foi possível concluir',
+    detail: 'Neste evento dá para segurar até 4 assentos por vez.',
   );
 
   for (final (notice, words) in <(SeatNotice, String?)>[
@@ -72,7 +72,10 @@ void main() {
       const ReleaseRefused(NoAnswerFailure()),
       'O servidor não respondeu. Toque em Soltar de novo.',
     ),
-    (const HoldRefused(refusal), 'Limite de assentos. São até 4 por pedido.'),
+    (
+      const HoldRefused(refusal),
+      'Neste evento dá para segurar até 4 assentos por vez.',
+    ),
     (
       const ReleaseRefused(OfflineFailure()),
       'Sem internet. Confira a conexão e tente de novo.',

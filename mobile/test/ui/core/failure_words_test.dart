@@ -22,6 +22,17 @@ void main() {
     );
   });
 
+  test('in a line, the server goes straight to what happened', () {
+    const failure = ServerFailure(
+      status: 409,
+      type: 'urn:soldout:problem:conflict',
+      title: 'Conflito',
+      detail: 'Essa reserva já virou um pedido.',
+    );
+
+    expect(failure.sentence, 'Essa reserva já virou um pedido.');
+  });
+
   test('of the others, the app says what happened and what to do', () {
     for (final failure in const <Failure>[
       OfflineFailure(),
