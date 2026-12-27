@@ -462,8 +462,11 @@ void main() {
   });
 
   group('a hold from before', () {
-    /// The server keeps C4 and C5, and the person has just asked for C7 and C8.
-    Future<void> meet(WidgetTester tester) async {
+    /// The server keeps C4 and C5, and the person has just asked for others.
+    Future<void> meet(
+      WidgetTester tester, {
+      required List<NamedSeat> chosen,
+    }) async {
       holds
         ..failures.add(_hasAnother)
         ..truth = someHold(
@@ -471,14 +474,14 @@ void main() {
           expiresAt: until,
           seats: [aSeat('C4'), aSeat('C5')],
         );
-      await open(tester, chosen: two);
-      await touch(tester, 'Reservar 2 assentos');
+      await open(tester, chosen: chosen);
+      await tester.tap(find.textContaining('Reservar '));
+      await tester.pumpAndSettle();
       expect(find.text('Você já tem uma reserva aberta'), findsOneWidget);
-      expect(find.textContaining('Para ficar com C7 e C8,'), findsOneWidget);
     }
 
     testWidgets('may go on', (tester) async {
-      await meet(tester);
+      await meet(tester, chosen: two);
 
       await touch(tester, 'Continuar a reserva');
 
@@ -488,9 +491,19 @@ void main() {
       expect(seats.choices['event-1'], isEmpty);
     });
 
-    testWidgets('may give its place to the new one', (tester) async {
-      await meet(tester);
+    testWidgets('speaks of one when a single seat is asked for', (
+      tester,
+    ) async {
+      await meet(tester, chosen: [aSeat('C7')]);
 
+      expect(find.textContaining('Para ficar com C7,'), findsOneWidget);
+      expect(find.text('Soltar e reservar este'), findsOneWidget);
+    });
+
+    testWidgets('may give its place to the new one', (tester) async {
+      await meet(tester, chosen: two);
+
+      expect(find.textContaining('Para ficar com C7 e C8,'), findsOneWidget);
       await touch(tester, 'Soltar e reservar estes');
 
       expect(holds.released, ['hold-0']);
@@ -500,7 +513,7 @@ void main() {
     });
 
     testWidgets('may wait, and nothing is lost', (tester) async {
-      await meet(tester);
+      await meet(tester, chosen: two);
 
       await tester.tap(find.byTooltip('Fechar'));
       await tester.pumpAndSettle();

@@ -64,7 +64,9 @@ class const _OpenHoldSheet({
       ),
       const SizedBox(height: AppSpacing.sm),
       ActionButton(
-        label: 'Soltar e reservar estes',
+        label: chosen.length == 1
+            ? 'Soltar e reservar este'
+            : 'Soltar e reservar estes',
         kind: .secondary,
         onPressed: () => Navigator.pop(context, true),
       ),
