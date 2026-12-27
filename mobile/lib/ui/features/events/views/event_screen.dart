@@ -2,16 +2,15 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:soldout/domain/models/event_details.dart';
-import 'package:soldout/domain/models/failure.dart';
 import 'package:soldout/domain/models/result.dart';
 import 'package:soldout/ui/core/failure_words.dart';
 import 'package:soldout/ui/core/widgets/adaptive_bar.dart';
 import 'package:soldout/ui/core/widgets/adaptive_icon_button.dart';
+import 'package:soldout/ui/core/widgets/event_failure_page.dart';
 import 'package:soldout/ui/core/widgets/page_margins.dart';
 import 'package:soldout/ui/core/widgets/passing_notice.dart';
 import 'package:soldout/ui/features/events/view_models/event_view_model.dart';
 import 'package:soldout/ui/features/events/views/event_action.dart';
-import 'package:soldout/ui/features/events/views/event_failure_note.dart';
 import 'package:soldout/ui/features/events/views/event_page.dart';
 import 'package:soldout/ui/features/events/views/event_poster.dart';
 
@@ -79,11 +78,14 @@ class _EventScreenState extends State<EventScreen> {
           onBack: widget.onBack,
           actions: [if (event != null) _shareButton(event)],
         ),
-        body: PageMargins(
-          builder: (context, margins) => failure == null
-              ? _page(event, margins)
-              : _failure(failure, margins),
-        ),
+        body: failure == null
+            ? PageMargins(builder: (_, margins) => _page(event, margins))
+            : EventFailurePage(
+                failure: failure,
+                isTryingAgain: _viewModel.load.isRunning,
+                onTryAgain: () => unawaited(_viewModel.load.execute()),
+                onSeeEvents: widget.onBack,
+              ),
         bottomNavigationBar: event == null ? null : _action(event),
       );
     },
@@ -119,16 +121,6 @@ class _EventScreenState extends State<EventScreen> {
           ),
         ),
       );
-
-  Widget _failure(Failure failure, EdgeInsets margins) => SingleChildScrollView(
-    padding: margins,
-    child: EventFailureNote(
-      failure: failure,
-      isTryingAgain: _viewModel.load.isRunning,
-      onTryAgain: () => unawaited(_viewModel.load.execute()),
-      onSeeEvents: widget.onBack,
-    ),
-  );
 
   Widget? _action(EventDetails event) => switch (_viewModel.situation) {
     null => null,
@@ -168,8 +160,7 @@ class _EventScreenState extends State<EventScreen> {
       case Ok(value: true):
         widget.onJoinLine();
       case Failed(:final failure):
-        final (:title, :detail) = failure.words;
-        showPassingNotice(context, '$title. $detail');
+        showPassingNotice(context, failure.sentence);
       case Ok() || null:
         break;
     }

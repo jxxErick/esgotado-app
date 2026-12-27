@@ -15,6 +15,13 @@ void main() {
     expect(failure.words.detail, 'Evento não encontrado.');
   });
 
+  test('both fit in a line', () {
+    expect(
+      const OfflineFailure().sentence,
+      'Sem internet. Confira a conexão e tente de novo.',
+    );
+  });
+
   test('of the others, the app says what happened and what to do', () {
     for (final failure in const <Failure>[
       OfflineFailure(),

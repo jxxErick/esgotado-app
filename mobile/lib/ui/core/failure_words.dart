@@ -27,4 +27,10 @@ extension FailureWords on Failure {
           'instantes.',
     ),
   };
+
+  /// The [words] in a single line, for a notice that passes.
+  String get sentence {
+    final (:title, :detail) = words;
+    return '$title. $detail';
+  }
 }
