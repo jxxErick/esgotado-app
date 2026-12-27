@@ -18,10 +18,25 @@ import { setTimeout as sleep } from "node:timers/promises";
 
 const APP = "br.dev.erick.soldout.demo";
 const ROCK = "/eventos/de300000-0000-4000-8000-000000000001";
+const LOWER_STALLS = "de300000-0000-4000-8002-000000000001";
 const SCREENS = [
   { name: "eventos", route: "/eventos", touch: [], says: "Noite do Rock" },
   { name: "evento", route: ROCK, touch: ["Noite do Rock"], says: "livres" },
-  { name: "ingressos", route: "/ingressos", touch: ["Voltar", "Ingressos"], says: "Por enquanto, seus ingressos" },
+  {
+    name: "assentos",
+    route: `${ROCK}/assentos?setor=${LOWER_STALLS}`,
+    // On a small phone only the first sector is in sight, so the map opens there
+    touch: ["Camarote", "Cadeira Inferior"],
+    says: "Ao vivo",
+  },
+  // The address does not tell the map from the list
+  { name: "assentos-lista", touch: ["Ver em lista"], says: "Fileira A" },
+  {
+    name: "ingressos",
+    route: "/ingressos",
+    touch: ["Voltar", "Voltar", "Ingressos"],
+    says: "Por enquanto, seus ingressos",
+  },
   { name: "conta", route: "/conta", touch: ["Conta"], says: "Isto é uma demonstração" },
   // Who is in is no address to open: only a touch gets here
   { name: "conta-dentro", touch: ["Entrar"], says: "Sair deste aparelho" },
