@@ -3,6 +3,7 @@ import 'package:soldout/domain/models/seat.dart';
 import 'package:soldout/ui/core/theme/app_colors.dart';
 import 'package:soldout/ui/core/theme/app_text.dart';
 import 'package:soldout/ui/features/seats/views/seat_camera.dart';
+import 'package:soldout/ui/features/seats/views/seat_stamps.dart';
 import 'package:soldout/ui/features/seats/views/sector_drawing.dart';
 import 'package:soldout/ui/features/seats/views/sector_painter.dart';
 import 'package:soldout/ui/features/seats/views/text_stamps.dart';
@@ -23,8 +24,15 @@ class const SectorMap({
 class _SectorMapState extends State<SectorMap> {
   /// The finger came to stop what was moving, not to pick what was passing.
   var _isCatching = false;
+  final _stamps = SeatStamps();
 
   SeatCamera get _camera => widget.camera;
+
+  @override
+  void dispose() {
+    _stamps.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -67,7 +75,9 @@ class _SectorMapState extends State<SectorMap> {
         painter: SectorPainter(
           drawing: drawing,
           camera: _camera,
+          stamps: _stamps,
           numbers: numbers,
+          pixelRatio: MediaQuery.devicePixelRatioOf(context),
         ),
       ),
     );

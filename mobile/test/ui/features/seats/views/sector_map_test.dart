@@ -1,4 +1,7 @@
+import 'dart:ui' as ui;
+
 import 'package:alchemist/alchemist.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:soldout/domain/models/seat.dart';
@@ -146,6 +149,63 @@ Future<void> main() async {
 
     expect(camera.scale, inExclusiveRange(1.5, SeatCamera.closest + 0.01));
     expect(touched, isEmpty);
+  });
+
+  /// Brings the map to [zoom], little by little.
+  Future<void> pinch(WidgetTester tester, {required double zoom}) async {
+    const steps = 20;
+    final from = camera.scale;
+    camera.grab(.zero);
+    for (var step = 1; step <= steps; step++) {
+      camera.drag(.zero, zoom: 1 + (zoom / from - 1) * step / steps);
+      await tester.pump();
+    }
+    expect(camera.scale, moreOrLessEquals(zoom));
+  }
+
+  testWidgets('from afar, all the seats are one single call', (tester) async {
+    await open(tester);
+    expect(map, paintsExactlyCountTimes(#drawRawAtlas, 1));
+
+    await pinch(tester, zoom: 0.3);
+    expect(map, paintsExactlyCountTimes(#drawRawAtlas, 1));
+    expect(map, paintsExactlyCountTimes(#drawRRect, 0));
+
+    // Too small to have a mark.
+    await pinch(tester, zoom: 0.1);
+    expect(map, paintsExactlyCountTimes(#drawRawAtlas, 0));
+    expect(map, paintsExactlyCountTimes(#drawRawPoints, 1));
+  });
+
+  testWidgets('the stamps are made once, and leave with the map', (
+    tester,
+  ) async {
+    var made = 0;
+    final alive = <Object>{};
+    void listen(ObjectEvent event) {
+      if (event.object is! ui.Image) return;
+      if (event is ObjectCreated) {
+        made++;
+        alive.add(event.object);
+      } else {
+        alive.remove(event.object);
+      }
+    }
+
+    FlutterMemoryAllocations.instance.addListener(listen);
+    addTearDown(() => FlutterMemoryAllocations.instance.removeListener(listen));
+    await open(tester);
+    expect(made, 1);
+
+    // In the middle of a pinch there would be no time for another sheet.
+    await pinch(tester, zoom: 0.1);
+    await pinch(tester, zoom: 2);
+    await pinch(tester, zoom: 1);
+    expect(made, 1);
+    expect(alive, hasLength(1));
+
+    await tester.pumpWidget(const SizedBox());
+    expect(alive, isEmpty);
   });
 
   testWidgets('the miniature takes the map to where it is touched', (

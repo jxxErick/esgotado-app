@@ -57,6 +57,27 @@ void main() {
     expect(drawing.seatUnder(const Offset(144, 60)), isNull);
   });
 
+  test('tells what a piece of it shows, even if only by the edge', () {
+    final drawing = drawingOf(uneven, also: {'B2': .chosen});
+    List<String> seatsIn(Rect piece) => [
+      for (final (:seat, :situation, :center) in drawing.seatsIn(piece))
+        '${seat.id} ${situation.name} ${center.dx},${center.dy}',
+    ];
+
+    expect(seatsIn(const Rect.fromLTRB(47, 0, 96, 49)), [
+      'A-1 free 24.0,24.0',
+      'A-2 free 72.0,24.0',
+      'B-1 free 24.0,72.0',
+      'B-2 chosen 72.0,72.0',
+    ]);
+    expect(seatsIn(const Rect.fromLTRB(96, 0, 144, 96)), [
+      'B-3 free 120.0,72.0',
+    ]);
+    // A sector smaller than the screen has nothing around it.
+    expect(seatsIn(const Rect.fromLTRB(-500, -500, 500, 500)), hasLength(5));
+    expect(seatsIn(const Rect.fromLTRB(500, 0, 900, 96)), isEmpty);
+  });
+
   test('has a dot for each seat, in the color of what it is', () {
     final drawing = drawingOf(uneven, also: {'B2': .chosen, 'B3': .sold});
 

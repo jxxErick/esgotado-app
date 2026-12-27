@@ -7,6 +7,8 @@ import 'package:soldout/domain/models/seat_map.dart';
 import 'package:soldout/domain/models/seat_situation.dart';
 import 'package:soldout/ui/core/theme/app_metrics.dart';
 
+typedef DrawnSeat = ({Seat seat, SeatSituation situation, Offset center});
+
 /// A sector ready to be drawn: where each seat is, and what it is to the
 /// person.
 ///
@@ -55,16 +57,32 @@ class SectorDrawing._({
       Offset((column + 0.5) * pitch, (row + 0.5) * pitch);
 
   /// Null where the row is shorter than the others.
-  ({Seat seat, SeatSituation situation})? at(int row, int column) {
+  DrawnSeat? _at(int row, int column) {
     if (row < 0 || row >= rows || column < 0) return null;
     final seats = sector.rows[row].seats;
     if (column >= seats.length) return null;
-    return (seat: seats[column], situation: _situations[row][column]);
+    return (
+      seat: seats[column],
+      situation: _situations[row][column],
+      center: centerOf(row, column),
+    );
   }
 
   /// The one under a finger. The room around a seat is also its own.
   Seat? seatUnder(Offset point) =>
-      at((point.dy / pitch).floor(), (point.dx / pitch).floor())?.seat;
+      _at((point.dy / pitch).floor(), (point.dx / pitch).floor())?.seat;
+
+  /// All that a piece of the sector shows, even if only by the edge.
+  List<DrawnSeat> seatsIn(Rect piece) {
+    final Rect(:left, :top, :right, :bottom) = piece;
+    final lastRow = min(rows, (bottom / pitch).ceil());
+    final lastColumn = min(columns, (right / pitch).ceil());
+    return [
+      for (var row = max(0, top ~/ pitch); row < lastRow; row++)
+        for (var column = max(0, left ~/ pitch); column < lastColumn; column++)
+          ?_at(row, column),
+    ];
+  }
 
   static Map<SeatSituation, Float32List> _dotsOf(
     List<List<SeatSituation>> situations,
