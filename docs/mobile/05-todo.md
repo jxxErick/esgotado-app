@@ -54,10 +54,12 @@ Conferido no emulador com a stack local: entrar, criar conta, desistir, abrir de
 - [ ] **TA3.4** Escolha por lista, que abre primeiro com o leitor de tela **(RFM05)**
 - [ ] **TA3.5** Reservar com `Idempotency-Key`, assento perdido, limite, reserva já aberta, soltar **(RFM06)**
 
+Até o A4 ficar pronto, "Continuar o pagamento" abre o checkout do site no navegador, que é onde dá para pagar, e a demonstração avisa que o pagamento ainda não chegou ao app. Também até lá, a reserva aberta fica só na memória: se o sistema fechar o app, ela volta na próxima tentativa, pela resposta do servidor. Em evento com fila o mapa abre para olhar, e "Entrar na fila" continua só avisando até o A6.
+
 ## Marco A4 — Pagamento
 *Pronto quando:* compro de ponta a ponta no celular, com Pix e com cartão, e mato o app no meio sem perder nada.
 
-- [ ] **TA4.1** Pagamento com inteira, meia, cupom e o tempo da reserva **(RFM10)**
+- [ ] **TA4.1** Pagamento com inteira, meia, cupom e o tempo da reserva; a página do evento passa a levar à reserva aberta **(RFM10)**
 - [ ] **TA4.2** Pedido ao vivo com todos os estados, e o Pix com copia e cola primeiro **(RFM11, RFM12)**
 - [ ] **TA4.3** O canhoto que destaca, com a versão de "reduzir movimento"
 - [ ] **TA4.4** Barra de pendência gravada no banco, e apagada ao sair da conta **(RFM13, RFM25 parte)**

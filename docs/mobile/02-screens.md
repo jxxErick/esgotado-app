@@ -120,31 +120,43 @@ A ação de baixo é uma só, e muda com a situação:
 
 **Para quê:** pegar os lugares antes dos outros.
 
-De cima para baixo: a faixa com o tempo do passe (só em evento com fila), os setores com o preço, o palco e o setor escolhido. Embaixo: legenda, o setor inteiro em miniatura com um quadro no pedaço que está na tela, a escolha, "Ver em lista" e "Reservar".
+De cima para baixo: a faixa com o tempo do passe (só em evento com fila), os setores, com o preço no que está aberto, o palco e as fileiras. Embaixo: legenda, o setor inteiro em miniatura com um quadro no pedaço que está na tela, a escolha com a soma, "Ver em lista" e "Reservar".
 
-O mapa abre no tamanho do dedo, na fileira livre mais perto do palco. As letras das fileiras ficam paradas do lado enquanto o mapa anda.
+O mapa abre no tamanho do dedo, na fileira livre mais perto do palco. Quem volta com assentos já escolhidos cai neles. O palco e as letras das fileiras ficam parados na borda enquanto o mapa anda.
+
+A escolha pode juntar setores, e aí diz de qual é cada um: "Camarote A1, Cadeira Inferior C7 e C8".
 
 | Gesto | O que faz |
 |---|---|
 | Arrastar | Anda pelo setor |
-| Dois dedos | Aproxima e afasta, até caber o setor inteiro |
+| Dois dedos | Aproxima e afasta: de caber o setor inteiro até o dobro do tamanho do dedo |
 | Toque com o mapa afastado | Aproxima ali. Não escolhe nada |
 | Toque num livre | Escolhe, com vibração curta. Outro toque tira |
 | Toque num vendido ou reservado | Diz por que não dá: "C2 já foi vendido." ou "C3 está reservado. Se a pessoa desistir, ele fica livre." |
-| Toque na miniatura | Leva o mapa para lá |
+| Toque na miniatura | Leva o mapa para lá, no tamanho do dedo |
 
 | Estado | O que aparece |
 |---|---|
 | Carregando | O palco e a grade em `sand`, já no tamanho certo |
+| Evento com fila, sem o passe | O mapa é só para olhar, com "Entrar na fila" embaixo. Tocar num livre diz "Você escolhe os assentos na sua vez." |
 | Alguém pegou o seu | Sai da escolha, vibra, e o aviso: "C7 acabou de ser reservado por outra pessoa." |
 | Passou do limite | "São até 4 assentos por pedido. Tire um para escolher outro." |
-| Já tem reserva aberta | Folha com "Continuar a reserva" e "Soltar e reservar estes" |
+| Sem login | O botão diz "Entrando…", e na volta a reserva segue sozinha |
+| Reservando | "Reservando…". Até a resposta chegar, nada sai da escolha: quem acabou de segurar o C7 pode ser esta própria reserva |
+| Sem resposta | "O servidor não respondeu. Toque em Reservar de novo: se já deu certo, os assentos aparecem guardados." O segundo toque nunca faz outra reserva |
+| Reservado | Os assentos ficam azuis. Embaixo, "Guardados para você até as 10:34", "Continuar o pagamento" e "Soltar os assentos", que pergunta antes, porque outra pessoa pode pegar. Só depois de soltar dá para escolher outros |
+| O tempo da reserva acabou | "O tempo da reserva acabou e os assentos voltaram à venda." O mapa volta a aceitar escolha |
+| Já tem reserva aberta | Folha com os assentos dela, "Continuar a reserva" e "Soltar e reservar estes" |
 | Conexão caiu | "Ao vivo" vira "Reconectando…", em âmbar. O mapa fica na tela, e "Reservar" espera |
 | Passe venceu | A faixa vira "Seu passe venceu" e o botão, "Entrar na fila de novo" |
+| Já começou | "Vendas encerradas", desligado |
+| Sem internet, ou o evento não existe | O mesmo da T3 |
 
 ### T5 Assentos em lista · mesma rota, outro modo · RFM05
 
-As fileiras do setor com quantos livres cada uma tem; tocar abre os números. A escolha é a mesma do mapa, e trocar de modo não perde nada. Com o leitor de tela ligado, é este que abre primeiro. A pessoa que preferir a lista continua nela da próxima vez.
+As fileiras do setor com quantos livres cada uma tem; tocar abre os números. A lista chega com uma aberta: a dos assentos já escolhidos ou, sem escolha, a primeira que tem lugar. A escolha é a mesma do mapa, e trocar de modo não perde nada. Com o leitor de tela ligado, é este que abre primeiro. A pessoa que preferir a lista continua nela da próxima vez.
+
+Só aparecem os números que dá para escolher. O que outra pessoa pega com a fileira aberta não some, porque os vizinhos pulariam para debaixo do dedo: fica no lugar, riscado, até a fileira fechar.
 
 ### T6 Fila virtual · `/eventos/:id/fila` · RFM07, RFM08, RFM09
 
@@ -303,6 +315,7 @@ Com "reduzir movimento" ligado, tudo vira troca suave de 200 ms, e o canhoto já
 
 - **Tudo tem nome para o leitor de tela.** O assento é lido como "Fileira C, assento 7, 180 reais, livre". O cartão do evento é um botão só, lido na ordem título, data, local, preço.
 - **O mapa não é lido assento por assento.** São 5.000 botões invisíveis. Com o leitor ligado abre a lista (T5), e o mapa avisa que ela existe.
+- **O número do assento não segue a letra do sistema**, porque não caberia no quadrado. Quem precisa dele maior aproxima com dois dedos, até o dobro, ou usa a lista, que segue.
 - **O que muda sozinho é anunciado** sem roubar o foco: a posição na fila (só quando anda um lote), o assento perdido, o pagamento aprovado e a resposta da portaria. O relógio não é lido a cada segundo: avisa aos 5 minutos, a 1 minuto e no fim.
 - **Texto até 200%.** A área de baixo cresce até metade da tela; daí em diante ela rola por dentro.
 - **Alvos** de 44 px no iPhone e 48 px no Android, com 8 px entre eles.

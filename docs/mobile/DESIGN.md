@@ -404,7 +404,14 @@ Quadrados de 36 px a cada 44 no iPhone, e de 40 px a cada 48 no Android, com o n
 | Reservado | Amarelo, fio âmbar, ponto preto |
 | Vendido | Cinza com × desenhado |
 
-As marcas são desenhadas pelo app, não são letras. Com o mapa afastado o número some primeiro, depois a marca, e fica a cor: nesse ponto o toque aproxima, não escolhe.
+As marcas são desenhadas pelo app, não são letras. Com o mapa afastado o número some primeiro, depois a marca, e fica a cor, que no livre é a do fio: um quadrado verde. Fora do tamanho do dedo o toque aproxima, não escolhe.
+
+- **Palco:** uma faixa `sand` de pé arredondado, com a palavra em `ink-soft`. Fica parada em cima do mapa, porque diz para que lado ele está.
+- **Letras das fileiras:** uma coluna de papel na borda esquerda, em `ink-soft` e negrito. Também é por ali que o iPhone volta de tela, sem o mapa andar junto. Com as fileiras apertadas, aparecem de duas em duas, de cinco em cinco, e assim por diante.
+- **Miniatura:** o setor inteiro em até 120 px de largura, só cores, com um quadro preto no pedaço que está na tela.
+- **Legenda:** o quadrado de 18 px com a marca, e a palavra. Com uma reserva aberta, "Guardado para você" entra no lugar de "Sua escolha".
+- **Na lista,** cada número é um quadrado do tamanho do dedo com o mesmo fio e as mesmas cores, e o escolhido leva o ✓ ao lado do número.
+- **Sem nada escolhido,** o que falta já está escrito logo acima do botão desligado, e a linha de baixo não repete.
 
 ### Inputs / Fields
 

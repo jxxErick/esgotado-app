@@ -85,6 +85,8 @@ A árvore completa, com o nome de cada tipo de classe, está nos [padrões, §1]
 | `ScheduleTurnNoticeUseCase` | Fila, ajustes e avisos |
 | `SignOutUseCase` | Login, ingressos, pendências e avisos: apaga tudo |
 
+Cada um nasce no marco em que passa a ter o que juntar. No A3 já existe o `SignOutUseCase`, porque sair da conta precisa esquecer também a reserva aberta e a escolha; o `HoldSeatsUseCase` espera a pendência (A4), e até lá o mapa fala direto com o `HoldRepository`.
+
 ## 4. O estado da tela
 
 Cada ViewModel tem **um** estado imutável e um `Command` por ação (o construtor no cabeçalho da classe é do Dart 3.13 para cima). O `Command` e o `Result` são os da documentação do Flutter: ele sabe se está rodando, guarda o resultado e **ignora o segundo toque** enquanto o primeiro não voltou.
@@ -225,7 +227,7 @@ O mapa são duas respostas: a foto (`GET …/seats`) e o stream do que muda (`GE
 3. Caiu, ou ficou 40 s calado: a tela diz "Reconectando…" e o app tenta em 1, 2, 4, 8 segundos, até 30, com um sorteio em cima. Quando volta, busca a foto de novo, porque o que mudou no meio não chega depois.
 4. App em segundo plano: fecha o stream. De volta: recomeça do passo 1.
 
-A tela do evento usa o mesmo `watch` para contar os lugares livres de cada setor.
+A tela do evento usa o mesmo `watch` para contar os lugares livres de cada setor. **É uma conexão só por evento**, enquanto alguém olha: quem chega depois recebe na hora o que já se sabe. Assim o mapa aberto a partir do evento não busca outra foto nem começa vazio.
 
 O servidor encerra toda conexão aos 30 minutos. Para o app é só mais uma reconexão.
 
@@ -237,7 +239,7 @@ O servidor encerra toda conexão aos 30 minutos. Para o app é só mais uma reco
 
 | Decisão | Por quê |
 |---|---|
-| Um `CustomPainter` por setor, dentro de um `InteractiveViewer` | Arrastar, aproximar, inércia e limites já vêm prontos do Flutter |
+| Um `CustomPainter` por setor, atrás de um `InteractiveViewer` | Arrastar, aproximar e inércia já vêm prontos do Flutter. Os limites são nossos: os dele não deixam afastar até caber o setor inteiro |
 | O setor é uma grade: o assento debaixo do dedo sai de uma divisão | Não precisa procurar entre milhares a cada toque |
 | Só as fileiras e colunas que aparecem são desenhadas | Com o mapa no tamanho do dedo são uns 60 assentos |
 | Números prontos num cache, e só quando cabem | Texto é o que mais custa desenhar |
@@ -246,6 +248,8 @@ O servidor encerra toda conexão aos 30 minutos. Para o app é só mais uma reco
 A primeira versão desenha um quadrado por assento. Se a medida do RNFM06 não passar, entra o `drawRawAtlas`, que desenha todos numa chamada só a partir de uma imagem com os cinco estados. Medir vem antes de complicar.
 
 **A escolha convive com o que muda.** Os assentos escolhidos ficam no `SeatRepository`, por evento, enquanto o app está aberto: sair do mapa e voltar não recomeça do zero. A cada mudança, o que deixou de estar livre sai da escolha e vira aviso.
+
+**Menos enquanto a reserva está no caminho.** O stream pode contar que o C7 foi segurado antes de o `POST /holds` responder, e quem segurou foi esta pessoa. Então, do toque em "Reservar" até chegar uma resposta, nada sai da escolha. Depois dela, tudo se acerta: se deu certo, os assentos são da reserva; se alguém chegou antes (`seat-unavailable`), os que não estão mais livres saem com o aviso.
 
 ## 9. A fila e o aviso da vez
 
@@ -282,7 +286,9 @@ A regra que atravessa tudo: **sem resposta não é erro.** Se a rede cair depois
 | Passo | O que protege |
 |---|---|
 | Reservar | A `Idempotency-Key` nasce no toque e vale até chegar uma resposta. Repetir com ela devolve a mesma reserva |
+| Outros assentos depois de um pedido sem resposta | São outro pedido, com outra chave. Se o primeiro tinha dado certo, o servidor responde `active-hold` |
 | O app foi fechado no meio da reserva | O servidor responde `active-hold` com o `holdId` na próxima tentativa, e a tela oferece continuar |
+| A reserva acabou em outro lugar: no site, em outro aparelho, no relógio | O app lê a reserva de novo quando volta para a frente, quando a conexão volta e quando um dos assentos dela muda no mapa. O prazo ele mesmo conta, na hora do servidor |
 | Fechar pedido | Uma reserva vira um pedido só. Sem resposta, inteira, meia e cupom ficam travados na tela até o servidor responder, porque ele pode já ter fechado com aquelas escolhas |
 | Ver se pagou | Pergunta a cada 2 s com a tela aberta, e na hora em que o app volta para a frente. Para quando o estado é final |
 | O Pix ainda não existe | A cobrança é criada por mensagem, logo depois do pedido. O 404 nesse meio é "Gerando o Pix…" |
