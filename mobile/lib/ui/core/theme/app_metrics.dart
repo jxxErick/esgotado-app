@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 import 'package:soldout/ui/core/theme/app_colors.dart';
 
@@ -35,6 +36,12 @@ abstract final class AppLines {
 abstract final class AppSizes {
   static const button = 52.0;
   static const icon = 24.0;
+
+  /// The least that a finger hits without trouble, by the rules of each system.
+  static double fingerOn(TargetPlatform platform) => switch (platform) {
+    .iOS || .macOS => 44,
+    _ => 48,
+  };
 
   /// The side stub of a ticket in a list.
   static const stub = 82.0;
