@@ -282,8 +282,11 @@ void main() {
       200,
     );
 
-    final event = valueOf(await events().details('e1'));
+    final catalog = events();
+    expect(catalog.seen('e1'), isNull);
+    final event = valueOf(await catalog.details('e1'));
 
+    expect(catalog.seen('e1'), event);
     expect(asked.single.path, '/api/catalog/events/e1');
     expect(event.title, 'Noite do Rock');
     expect(event.description, isNull);
@@ -305,9 +308,11 @@ void main() {
       404,
     );
 
-    final result = await events().details('e1');
+    final catalog = events();
+    final result = await catalog.details('e1');
 
     expect((result as Failed).failure, isA<ServerFailure>());
+    expect(catalog.seen('e1'), isNull);
   });
 
   group('the cities', () {

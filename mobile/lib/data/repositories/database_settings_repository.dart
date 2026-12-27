@@ -1,6 +1,7 @@
 import 'package:logging/logging.dart';
 import 'package:soldout/data/repositories/settings_repository.dart';
 import 'package:soldout/data/services/database/app_database.dart';
+import 'package:soldout/domain/models/seat_view.dart';
 
 /// Keeps each setting in a line of the database. None is worth an error: when
 /// the phone does not cooperate, the app goes on as if it were the first time.
@@ -8,12 +9,20 @@ class DatabaseSettingsRepository({required final AppDatabase _database})
     implements SettingsRepository {
   static final _log = Logger('DatabaseSettingsRepository');
   static const _city = 'city';
+  static const _seatView = 'seatView';
 
   @override
   Future<String> city() async => await _read(_city) ?? '';
 
   @override
   Future<void> rememberCity(String city) => _write(_city, city);
+
+  @override
+  Future<SeatView> seatView() async =>
+      SeatView.values.asNameMap()[await _read(_seatView)] ?? .map;
+
+  @override
+  Future<void> rememberSeatView(SeatView view) => _write(_seatView, view.name);
 
   Future<String?> _read(String name) async {
     try {

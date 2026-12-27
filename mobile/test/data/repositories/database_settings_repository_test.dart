@@ -2,6 +2,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:soldout/data/repositories/database_settings_repository.dart';
 import 'package:soldout/data/services/database/app_database.dart';
+import 'package:soldout/domain/models/seat_view.dart';
 
 void main() {
   late AppDatabase database;
@@ -31,11 +32,23 @@ void main() {
     expect(await settings.city(), isEmpty);
   });
 
+  test('the seats open in the map, until the person prefers a list', () async {
+    expect(await settings.seatView(), SeatView.map);
+
+    await settings.rememberSeatView(.list);
+    expect(await settings.seatView(), SeatView.list);
+
+    await settings.rememberSeatView(.map);
+    expect(await settings.seatView(), SeatView.map);
+  });
+
   test('a database that does not work forgets, and nothing else', () async {
     await database.customStatement('DROP TABLE settings');
 
     await settings.rememberCity('Recife');
+    await settings.rememberSeatView(.list);
 
     expect(await settings.city(), isEmpty);
+    expect(await settings.seatView(), SeatView.map);
   });
 }

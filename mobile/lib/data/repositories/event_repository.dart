@@ -14,6 +14,10 @@ abstract interface class EventRepository {
 
   Future<Result<EventDetails>> details(String eventId);
 
+  /// The last answer to [details] since the app opened, to show while the next
+  /// one is on its way.
+  EventDetails? seen(String eventId);
+
   /// Where the next events are, in alphabetical order.
   Future<Result<List<String>>> cities();
 }

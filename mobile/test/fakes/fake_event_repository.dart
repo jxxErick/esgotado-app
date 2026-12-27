@@ -50,8 +50,14 @@ class FakeEventRepository({
   Future<Showcase?> saved(EventFilter filter) async =>
       kept?.filter == filter ? kept : null;
 
+  /// What came before the test.
+  EventDetails? seenBefore;
+
   @override
   Future<Result<EventDetails>> details(String eventId) => _answer(event);
+
+  @override
+  EventDetails? seen(String eventId) => seenBefore;
 
   @override
   Future<Result<List<String>>> cities() =>

@@ -28,6 +28,8 @@ class CachedEventRepository({
   /// The largest page that the catalog gives.
   static const _largestPage = 50;
 
+  final _seen = <String, EventDetails>{};
+
   @override
   Future<Result<Showcase>> find(EventFilter filter, {int page = 0}) async {
     final answer = await _catalog.showcase(
@@ -71,9 +73,12 @@ class CachedEventRepository({
   @override
   Future<Result<EventDetails>> details(String eventId) async =>
       switch (await _catalog.details(eventId)) {
-        Ok(:final value) => Ok(_detailsOf(value)),
+        Ok(:final value) => Ok(_seen[eventId] = _detailsOf(value)),
         Failed(:final failure) => Failed(failure),
       };
+
+  @override
+  EventDetails? seen(String eventId) => _seen[eventId];
 
   @override
   Future<Result<List<String>>> cities() async =>

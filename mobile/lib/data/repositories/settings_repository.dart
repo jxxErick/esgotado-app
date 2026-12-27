@@ -1,7 +1,15 @@
+import 'package:soldout/domain/models/seat_view.dart';
+
 /// How the person left things the last time.
 abstract interface class SettingsRepository {
   /// The city of the events, or an empty text for all of them.
   Future<String> city();
 
   Future<void> rememberCity(String city);
+
+  /// The way of choosing the seats, which is the map until the person says
+  /// otherwise.
+  Future<SeatView> seatView();
+
+  Future<void> rememberSeatView(SeatView view);
 }
