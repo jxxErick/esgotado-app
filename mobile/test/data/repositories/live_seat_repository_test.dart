@@ -29,6 +29,7 @@ void main() {
     () => LiveSeatRepository(
       booking: BookingApiService(
         http: ApiHttpClient(inner: booking.client, siteUrl: _site),
+        signed: ApiHttpClient(inner: booking.client, siteUrl: _site),
       ),
       stream: SeatStreamService(http: booking.client, siteUrl: _site),
     ).watch('e1').listen((seats) => seen.add(words(seats))),

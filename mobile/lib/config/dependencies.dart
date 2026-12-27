@@ -37,7 +37,6 @@ Future<List<SingleChildWidget>> buildDependencies({
   required AppDatabase database,
 }) async {
   final clock = ServerClock();
-  // All that the app asks for so far is open to anyone.
   final client = buildClient(network: network, clock: clock);
   final api = ApiHttpClient(siteUrl: config.siteUrl, inner: client);
   final sessions = KeycloakSessionRepository(
@@ -47,6 +46,13 @@ Future<List<SingleChildWidget>> buildDependencies({
     clock: clock,
   );
   await sessions.restore();
+  final booking = BookingApiService(
+    http: api,
+    signed: ApiHttpClient(
+      siteUrl: config.siteUrl,
+      inner: buildClient(network: network, clock: clock, tokens: sessions),
+    ),
+  );
   return [
     Provider(
       lazy: false,
@@ -64,7 +70,7 @@ Future<List<SingleChildWidget>> buildDependencies({
     ),
     Provider<SeatRepository>(
       create: (_) => LiveSeatRepository(
-        booking: BookingApiService(http: api),
+        booking: booking,
         stream: SeatStreamService(
           siteUrl: config.siteUrl,
           // The repository opens the stream again by itself, in its own time.

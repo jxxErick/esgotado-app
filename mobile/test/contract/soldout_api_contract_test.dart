@@ -104,9 +104,8 @@ void soldoutApiContract(
   setUp(() {
     final server = client();
     catalog = _catalogOf(server);
-    booking = BookingApiService(
-      http: ApiHttpClient(inner: server, siteUrl: _site),
-    );
+    final api = ApiHttpClient(inner: server, siteUrl: _site);
+    booking = BookingApiService(http: api, signed: api);
     seatStream = SeatStreamService(http: server, siteUrl: _site);
     login = LoginApiService(http: server, siteUrl: _site);
   });
