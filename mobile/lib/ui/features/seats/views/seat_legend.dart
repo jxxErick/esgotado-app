@@ -12,7 +12,7 @@ class const SeatLegend({
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Wrap(
-    spacing: AppSpacing.md,
+    spacing: AppSpacing.sm,
     runSpacing: AppSpacing.xs,
     children: [
       const _Key(.free, 'Livre'),
@@ -28,12 +28,12 @@ class const SeatLegend({
 
 class const _Key(final SeatSituation situation, final String word)
     extends StatelessWidget {
-  static const _side = 18.0;
+  static const _side = 16.0;
 
   @override
   Widget build(BuildContext context) => Row(
     mainAxisSize: .min,
-    spacing: 5,
+    spacing: AppSpacing.xs,
     children: [
       CustomPaint(size: const .square(_side), painter: _KeyPainter(situation)),
       Flexible(child: Text(word, style: AppText.supportOf(context))),

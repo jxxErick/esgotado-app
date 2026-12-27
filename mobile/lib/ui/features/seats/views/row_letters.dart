@@ -11,7 +11,8 @@ import 'package:soldout/ui/features/seats/views/text_stamps.dart';
 /// it, and stay where they are when it goes to the sides.
 ///
 /// The edge is also where the iPhone goes back from: no finger drags the map by
-/// mistake there.
+/// mistake there. When the sector is too small to reach it, they go to where
+/// the seats are.
 class const RowLetters({
   required final SectorDrawing drawing,
   required final SeatCamera camera,
@@ -55,8 +56,10 @@ class _LettersPainter({
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.clipRect(Offset.zero & size);
     final SeatCamera(:scale, :origin, :view) = _camera;
+    canvas
+      ..translate(max(0, -origin.dx * scale), 0)
+      ..clipRect(Offset.zero & size);
     final SectorDrawing(:sector, :pitch, :rows) = _drawing;
     final height = _letters.sizeOf('A').height;
     final fitsAll = pitch * scale >= height;

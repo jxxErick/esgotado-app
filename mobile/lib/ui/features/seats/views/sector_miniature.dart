@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter/widgets.dart';
+import 'package:soldout/ui/core/theme/app_colors.dart';
 import 'package:soldout/ui/core/theme/app_metrics.dart';
 import 'package:soldout/ui/features/seats/views/seat_camera.dart';
 import 'package:soldout/ui/features/seats/views/sector_drawing.dart';
@@ -9,6 +10,7 @@ import 'package:soldout/ui/features/seats/views/sector_painter.dart';
 /// The whole sector in a corner of the screen, with a frame around the piece
 /// that the map is showing. A touch takes the map there.
 class const SectorMiniature({
+  /// Null while the seats do not come.
   required final SectorDrawing? drawing,
   required final SeatCamera camera,
   super.key,
@@ -29,7 +31,7 @@ class const SectorMiniature({
           alignment: .centerLeft,
           child: _sector(context, drawing),
         ),
-        null => null,
+        null => const ColoredBox(color: AppColors.sand),
       },
     ),
   );

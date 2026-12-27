@@ -8,7 +8,10 @@ import 'package:soldout/ui/core/widgets/lettering.dart';
 class const StageStrip({super.key}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const .symmetric(horizontal: AppSpacing.xl),
+    padding: const .symmetric(
+      horizontal: AppSpacing.xl,
+      vertical: AppSpacing.xs,
+    ),
     child: CustomPaint(
       painter: const _StagePainter(),
       child: Padding(
