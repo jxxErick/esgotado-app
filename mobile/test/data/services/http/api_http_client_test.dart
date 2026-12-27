@@ -73,6 +73,28 @@ void main() {
     expect(jsonDecode(sent.body), {'eventId': 'e1'});
   });
 
+  test('a write may carry more than its body', () async {
+    await saying(201, '{"title":"ok"}').post(
+      '/api/booking/holds',
+      headers: {'Idempotency-Key': 'k1'},
+      read: title,
+    );
+
+    expect(sent.headers['idempotency-key'], 'k1');
+    expect(sent.headers['content-type'], startsWith('application/json'));
+  });
+
+  test('what was deleted has nothing to say', () async {
+    final result = await saying(204, '').delete('/api/booking/holds/h1');
+
+    expect(result, isA<Ok<void>>());
+    expect(sent.method, 'DELETE');
+    expect(
+      sent.url.toString(),
+      'https://esgotado.invalid/api/booking/holds/h1',
+    );
+  });
+
   test('a redirect is not followed, or the token would go with it', () async {
     final failure = await failureOf(saying(302, '').get('/', read: title));
 
@@ -175,6 +197,7 @@ void main() {
             await failureOf(client.post('/', read: title)),
             isA<NoAnswerFailure>(),
           );
+          expect(await failureOf(client.delete('/')), isA<NoAnswerFailure>());
         },
       );
     }

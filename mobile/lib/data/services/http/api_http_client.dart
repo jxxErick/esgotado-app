@@ -46,17 +46,33 @@ class ApiHttpClient({
     String path, {
     required T Function(Json json) read,
     Json body = const {},
+    Map<String, String> headers = const {},
   }) => _send(
     http.Request('POST', _siteUrl.replace(path: path))
+      ..headers.addAll(headers)
       ..headers[HttpHeaders.contentTypeHeader] = 'application/json'
       ..body = jsonEncode(body),
     read,
   );
 
+  /// What is gone has nothing to say.
+  Future<Result<void>> delete(String path) async => switch (await _ask(
+    http.Request('DELETE', _siteUrl.replace(path: path)),
+  )) {
+    Ok() => const Ok(null),
+    Failed(:final failure) => Failed(failure),
+  };
+
   Future<Result<T>> _send<T>(
     http.Request request,
     T Function(Json json) read,
-  ) async {
+  ) async => switch (await _ask(request)) {
+    Ok(:final value) => await _read(value, read, of: request),
+    Failed(:final failure) => Failed(failure),
+  };
+
+  /// The answer as it came, once it is a good one.
+  Future<Result<http.Response>> _ask(http.Request request) async {
     request
       ..headers[HttpHeaders.acceptHeader] =
           'application/json, application/problem+json'
@@ -74,7 +90,7 @@ class ApiHttpClient({
       return Failed(isWrite ? const NoAnswerFailure() : const OfflineFailure());
     }
     return switch (answer.statusCode) {
-      >= 200 && < 300 => await _read(answer, read, of: request),
+      >= 200 && < 300 => Ok(answer),
       HttpStatus.unauthorized => const Failed(SessionEndedFailure()),
       // The gateway gave up on a service that may still be working on it.
       HttpStatus.badGateway ||
