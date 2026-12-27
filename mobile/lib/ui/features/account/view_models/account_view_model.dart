@@ -1,12 +1,15 @@
 import 'package:soldout/data/repositories/session_repository.dart';
 import 'package:soldout/domain/models/result.dart';
 import 'package:soldout/domain/models/sign_in_page.dart';
+import 'package:soldout/domain/use_cases/sign_out_use_case.dart';
 import 'package:soldout/ui/core/command.dart';
 import 'package:soldout/ui/core/state_notifier.dart';
 import 'package:soldout/ui/features/account/view_models/account_state.dart';
 
-class AccountViewModel({required final SessionRepository _sessions})
-    extends StateNotifier<AccountState> {
+class AccountViewModel({
+  required final SessionRepository _sessions,
+  required final SignOutUseCase _signOut,
+}) extends StateNotifier<AccountState> {
   this : super(AccountState(session: _sessions.session.value)) {
     _sessions.session.addListener(_showWhoIsIn);
   }
@@ -14,7 +17,7 @@ class AccountViewModel({required final SessionRepository _sessions})
   /// Tells whether the person came in.
   late final signIn = Command1<bool, SignInPage>(_signIn);
 
-  late final signOut = Command0<void>(_signOut);
+  late final signOut = Command0<void>(_leave);
 
   @override
   void dispose() {
@@ -37,8 +40,8 @@ class AccountViewModel({required final SessionRepository _sessions})
     return answer;
   }
 
-  Future<Result<void>> _signOut() async {
-    await _sessions.signOut();
+  Future<Result<void>> _leave() async {
+    await _signOut();
     return const Ok(null);
   }
 

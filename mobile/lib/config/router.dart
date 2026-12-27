@@ -141,7 +141,8 @@ GoRoute _accountRoute(ScrollController scroll, AppConfig config) => GoRoute(
   builder: (_, _) => PrimaryScrollController(
     controller: scroll,
     child: ChangeNotifierProvider(
-      create: (context) => AccountViewModel(sessions: context.read()),
+      create: (context) =>
+          AccountViewModel(sessions: context.read(), signOut: context.read()),
       builder: (context, _) => AccountScreen(
         viewModel: context.read(),
         isDemo: config.isDemo,

@@ -4,9 +4,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:soldout/domain/models/failure.dart';
 import 'package:soldout/domain/models/result.dart';
 import 'package:soldout/domain/models/sign_in_page.dart';
+import 'package:soldout/domain/use_cases/sign_out_use_case.dart';
 import 'package:soldout/ui/features/account/view_models/account_state.dart';
 import 'package:soldout/ui/features/account/view_models/account_view_model.dart';
 
+import '../../../../fakes/fake_hold_repository.dart';
+import '../../../../fakes/fake_seat_repository.dart';
 import '../../../../fakes/fake_session_repository.dart';
 
 void main() {
@@ -15,8 +18,17 @@ void main() {
 
   setUp(() => sessions = FakeSessionRepository());
 
+  AccountViewModel ofTheAccount() => AccountViewModel(
+    sessions: sessions,
+    signOut: SignOutUseCase(
+      sessions: sessions,
+      holds: FakeHoldRepository(),
+      seats: FakeSeatRepository(),
+    ),
+  );
+
   AccountViewModel open() {
-    final viewModel = AccountViewModel(sessions: sessions);
+    final viewModel = ofTheAccount();
     addTearDown(viewModel.dispose);
     return viewModel;
   }
@@ -97,7 +109,7 @@ void main() {
   });
 
   test('after closing, it does not listen anymore', () {
-    AccountViewModel(sessions: sessions).dispose();
+    ofTheAccount().dispose();
 
     expect(() => sessions.session.value = ana, returnsNormally);
   });

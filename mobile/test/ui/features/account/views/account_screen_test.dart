@@ -5,11 +5,14 @@ import 'package:soldout/domain/models/failure.dart';
 import 'package:soldout/domain/models/result.dart';
 import 'package:soldout/domain/models/session.dart';
 import 'package:soldout/domain/models/sign_in_page.dart';
+import 'package:soldout/domain/use_cases/sign_out_use_case.dart';
 import 'package:soldout/ui/core/widgets/action_button.dart';
 import 'package:soldout/ui/features/account/view_models/account_view_model.dart';
 import 'package:soldout/ui/features/account/views/account_screen.dart';
 import 'package:soldout/ui/features/account/views/demo_note.dart';
 
+import '../../../../fakes/fake_hold_repository.dart';
+import '../../../../fakes/fake_seat_repository.dart';
 import '../../../../fakes/fake_session_repository.dart';
 import '../../../for_everyone.dart';
 
@@ -28,7 +31,14 @@ void main() {
     void Function(AccountViewModel viewModel)? after,
   }) {
     sessions.session.value = whoIsIn;
-    final viewModel = AccountViewModel(sessions: sessions);
+    final viewModel = AccountViewModel(
+      sessions: sessions,
+      signOut: SignOutUseCase(
+        sessions: sessions,
+        holds: FakeHoldRepository(),
+        seats: FakeSeatRepository(),
+      ),
+    );
     addTearDown(viewModel.dispose);
     after?.call(viewModel);
     return AccountScreen(

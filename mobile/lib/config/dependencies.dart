@@ -8,6 +8,8 @@ import 'package:soldout/config/network.dart';
 import 'package:soldout/data/repositories/cached_event_repository.dart';
 import 'package:soldout/data/repositories/database_settings_repository.dart';
 import 'package:soldout/data/repositories/event_repository.dart';
+import 'package:soldout/data/repositories/hold_repository.dart';
+import 'package:soldout/data/repositories/idempotent_hold_repository.dart';
 import 'package:soldout/data/repositories/keycloak_session_repository.dart';
 import 'package:soldout/data/repositories/live_seat_repository.dart';
 import 'package:soldout/data/repositories/seat_repository.dart';
@@ -24,6 +26,7 @@ import 'package:soldout/data/services/seat_stream_service.dart';
 import 'package:soldout/data/services/share_service.dart';
 import 'package:soldout/data/services/vault_service.dart';
 import 'package:soldout/domain/models/server_clock.dart';
+import 'package:soldout/domain/use_cases/sign_out_use_case.dart';
 
 /// Everything that the screens ask for. They ask by the interface, and only
 /// here someone knows who answers.
@@ -78,8 +81,18 @@ Future<List<SingleChildWidget>> buildDependencies({
         ),
       ),
     ),
+    Provider<HoldRepository>(
+      create: (_) => IdempotentHoldRepository(booking: booking, clock: clock),
+    ),
     Provider<SettingsRepository>(
       create: (_) => DatabaseSettingsRepository(database: database),
+    ),
+    Provider(
+      create: (context) => SignOutUseCase(
+        sessions: context.read(),
+        holds: context.read(),
+        seats: context.read(),
+      ),
     ),
     Provider(create: (_) => const LinkService()),
     Provider(create: (_) => ShareService()),
