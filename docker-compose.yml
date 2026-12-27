@@ -281,7 +281,7 @@ services:
       - "127.0.0.1:${MAILPIT_PORT:-8041}:8025"
 
   otel-lgtm:
-    image: grafana/otel-lgtm:0.43.0
+    image: grafana/otel-lgtm:0.44.0
     profiles: [observability]
     restart: unless-stopped
     environment:
