@@ -7,8 +7,16 @@ class const SeatMap({required final List<SectorSeats> sectors}) {
   SectorSeats? of(String sectorId) =>
       sectors.where((sector) => sector.sectorId == sectorId).firstOrNull;
 
+  /// How some seats are now. One that is not here is not there either.
+  Map<String, SeatStatus> statusesOf(Set<String> seatIds) => {
+    for (final sector in sectors)
+      for (final row in sector.rows)
+        for (final seat in row.seats)
+          if (seatIds.contains(seat.id)) seat.id: seat.status,
+  };
+
   /// The map after some seats changed. A sector with nothing new stays the same
-  /// object.
+  /// object, and so does a row.
   SeatMap changed(Map<String, SeatStatus> statusById) => SeatMap(
     sectors: [for (final sector in sectors) sector.changed(statusById)],
   );
@@ -16,17 +24,31 @@ class const SeatMap({required final List<SectorSeats> sectors}) {
 
 class SectorSeats({
   required final String sectorId,
-  required final List<Seat> seats,
+
+  /// The one closest to the stage comes first.
+  required final List<SeatRow> rows,
 }) {
+  /// How many can be taken.
+  final int available = rows.fold(0, (sum, row) => sum + row.available);
+
+  SectorSeats changed(Map<String, SeatStatus> statusById) {
+    final next = [for (final row in rows) row.changed(statusById)];
+    final hasNews = next.indexed.any((it) => !identical(it.$2, rows[it.$1]));
+    return hasNews ? SectorSeats(sectorId: sectorId, rows: next) : this;
+  }
+}
+
+/// Seats side by side.
+class SeatRow({required final String label, required final List<Seat> seats}) {
   /// How many can be taken.
   final int available = seats.where((seat) => seat.status == .available).length;
 
-  SectorSeats changed(Map<String, SeatStatus> statusById) {
+  SeatRow changed(Map<String, SeatStatus> statusById) {
     bool isNews(Seat seat) =>
         (statusById[seat.id] ?? seat.status) != seat.status;
     if (!seats.any(isNews)) return this;
-    return SectorSeats(
-      sectorId: sectorId,
+    return SeatRow(
+      label: label,
       seats: [
         for (final seat in seats)
           seat.turned(statusById[seat.id] ?? seat.status),

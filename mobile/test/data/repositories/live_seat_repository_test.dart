@@ -12,9 +12,11 @@ import 'package:soldout/domain/models/live_seats.dart';
 import 'package:soldout/domain/models/seat_map.dart';
 
 import '../../fakes/fake_time.dart';
+import '../../fakes/some_seats.dart';
 
 void main() {
   late _Booking booking;
+  late LiveSeatRepository seats;
   late FakeTime time;
   late List<String> seen;
 
@@ -22,21 +24,23 @@ void main() {
   String words(LiveSeats seats) => [
     if (seats.isLive) 'live' else 'fallen',
     for (final sector in seats.map?.sectors ?? <SectorSeats>[])
-      for (final seat in sector.seats) '${seat.id} ${seat.status.name}',
+      for (final row in sector.rows)
+        for (final seat in row.seats) '${seat.id} ${seat.status.name}',
   ].join(' ');
 
-  StreamSubscription<LiveSeats> look() => time.run(
-    () => LiveSeatRepository(
-      booking: BookingApiService(
-        http: ApiHttpClient(inner: booking.client, siteUrl: _site),
-        signed: ApiHttpClient(inner: booking.client, siteUrl: _site),
-      ),
-      stream: SeatStreamService(http: booking.client, siteUrl: _site),
-    ).watch('e1').listen((seats) => seen.add(words(seats))),
-  );
+  StreamSubscription<LiveSeats> look({String at = 'e1', List<String>? into}) =>
+      time.run(
+        () =>
+            seats.watch(at).listen((seats) => (into ?? seen).add(words(seats))),
+      );
 
   setUp(() {
     booking = _Booking();
+    final api = ApiHttpClient(inner: booking.client, siteUrl: _site);
+    seats = LiveSeatRepository(
+      booking: BookingApiService(http: api, signed: api),
+      stream: SeatStreamService(http: booking.client, siteUrl: _site),
+    );
     time = FakeTime();
     seen = [];
   });
@@ -214,12 +218,80 @@ void main() {
     });
   });
 
-  test('two that look have a connection each', () async {
+  group('two that look at the same event', () {
+    test('share the connection, and the second one is not late', () async {
+      look();
+      await aMoment();
+      booking.streams.single.open();
+      await aMoment();
+      booking.photos.single.give({'c7': 'AVAILABLE'});
+      await aMoment();
+
+      final alsoSeen = <String>[];
+      look(into: alsoSeen);
+      await aMoment();
+      expect(alsoSeen, ['live c7 available']);
+
+      booking.streams.single.say({'c7': 'HELD'});
+      await aMoment();
+      expect(alsoSeen.last, 'live c7 held');
+      expect(seen.last, 'live c7 held');
+      expect(booking.asked, ['stream', 'photo']);
+    });
+
+    test('keep it until the last one leaves', () async {
+      final first = look();
+      final second = look();
+      await aMoment();
+      booking.streams.single.open();
+      await aMoment();
+
+      await first.cancel();
+      await aMoment();
+      expect(booking.streams.single.isOpen, isTrue);
+
+      await second.cancel();
+      await aMoment();
+      expect(booking.streams.single.isOpen, isFalse);
+    });
+
+    test('who comes after everybody left starts over', () async {
+      final first = look();
+      await aMoment();
+      booking.streams.single.open();
+      await aMoment();
+      booking.photos.single.give({'c7': 'AVAILABLE'});
+      await aMoment();
+      await first.cancel();
+      seen.clear();
+
+      look();
+      await aMoment();
+
+      expect(seen, isEmpty);
+      expect(booking.streams, hasLength(2));
+    });
+  });
+
+  test('each event has its own connection', () async {
     look();
-    look();
+    look(at: 'e2');
     await aMoment();
 
     expect(booking.streams, hasLength(2));
+  });
+
+  test('keeps the choice of each event, until told to forget', () {
+    expect(seats.choiceIn('e1'), isEmpty);
+
+    seats
+      ..keepChoice('e1', [aSeat('C7')])
+      ..keepChoice('e2', [aSeat('A1')]);
+    expect(seats.choiceIn('e1'), [aSeat('C7')]);
+    expect(seats.choiceIn('e2'), [aSeat('A1')]);
+
+    seats.forgetChoices();
+    expect(seats.choiceIn('e1'), isEmpty);
   });
 }
 

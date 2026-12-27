@@ -7,57 +7,95 @@ import 'package:soldout/data/repositories/seat_repository.dart';
 import 'package:soldout/data/services/booking_api_service.dart';
 import 'package:soldout/data/services/seat_stream_service.dart';
 import 'package:soldout/domain/models/live_seats.dart';
+import 'package:soldout/domain/models/named_seat.dart';
 import 'package:soldout/domain/models/result.dart';
 import 'package:soldout/domain/models/seat.dart';
 import 'package:soldout/domain/models/seat_map.dart';
 
 /// Makes one thing of two answers: the photo with every seat, and the stream of
 /// what changes after it.
-class const LiveSeatRepository({
+class LiveSeatRepository({
   required final BookingApiService _booking,
   required final SeatStreamService _stream,
 }) implements SeatRepository {
+  final _watches = <String, _Watch>{};
+  final _choices = <String, List<NamedSeat>>{};
+
   @override
   Stream<LiveSeats> watch(String eventId) => Stream.multi((listener) {
-    final watch = _Watch(
+    final watch = _watches[eventId] ??= _Watch(
       eventId,
       booking: _booking,
       stream: _stream,
-      tell: listener.add,
     );
-    listener.onCancel = watch.end;
-    unawaited(watch.connect());
+    listener.onCancel = () {
+      watch.leave(listener);
+      if (watch.isOver) _watches.remove(eventId);
+    };
+    watch.join(listener);
   });
+
+  @override
+  List<NamedSeat> choiceIn(String eventId) => _choices[eventId] ?? const [];
+
+  @override
+  void keepChoice(String eventId, List<NamedSeat> seats) =>
+      _choices[eventId] = seats;
+
+  @override
+  void forgetChoices() => _choices.clear();
 }
 
-/// Someone looking at an event, through as many connections as it takes.
+/// The screens that look at an event, all through the same connection, or as
+/// many of them as it takes.
 class _Watch(
   final String _eventId, {
   required final BookingApiService _booking,
   required final SeatStreamService _stream,
-  required final void Function(LiveSeats seats) _tell,
 }) {
   static final _random = Random();
+
+  final _listeners = <MultiStreamController<LiveSeats>>{};
+  LiveSeats? _last;
 
   /// Completes when the connection of the moment is over.
   var _connection = Completer<void>();
   Timer? _nextTry;
   SeatMap? _map;
   var _falls = 0;
-  var _isOver = false;
 
-  Future<void> connect() async {
-    _connection = Completer();
-    await _follow(_connection);
-    if (_isOver) return;
-    _tell(LiveSeats(isLive: false, map: _map));
-    _nextTry = Timer(_pause(), connect);
+  /// The last one has left.
+  bool isOver = false;
+
+  /// Whoever comes later hears at once what the others already know.
+  void join(MultiStreamController<LiveSeats> listener) {
+    final isFirst = _listeners.isEmpty;
+    _listeners.add(listener);
+    if (_last case final last?) listener.add(last);
+    if (isFirst) unawaited(_connect());
   }
 
-  void end() {
-    _isOver = true;
+  void leave(MultiStreamController<LiveSeats> listener) {
+    _listeners.remove(listener);
+    if (_listeners.isNotEmpty) return;
+    isOver = true;
     _nextTry?.cancel();
     _close(_connection);
+  }
+
+  Future<void> _connect() async {
+    _connection = Completer();
+    await _follow(_connection);
+    if (isOver) return;
+    _tell(LiveSeats(isLive: false, map: _map));
+    _nextTry = Timer(_pause(), _connect);
+  }
+
+  void _tell(LiveSeats seats) {
+    _last = seats;
+    for (final listener in _listeners) {
+      listener.add(seats);
+    }
   }
 
   /// Opens the stream before asking for the photo, and applies on top of it
@@ -98,7 +136,7 @@ class _Watch(
 
   void _show(SeatMap? map) {
     _map = map;
-    if (!_isOver) _tell(LiveSeats(isLive: true, map: map));
+    if (!isOver) _tell(LiveSeats(isLive: true, map: map));
   }
 
   /// 1, 2, 4, 8, 16 and then 30 seconds, plus a draw: when the server falls,
@@ -115,20 +153,28 @@ class _Watch(
   static SeatMap _mapOf(SeatMapApiModel map) => SeatMap(
     sectors: [
       for (final sector in map.sectors)
-        SectorSeats(
-          sectorId: sector.sectorId,
-          seats: [
-            for (final seat in sector.seats)
-              Seat(
-                id: seat.seatId,
-                row: seat.row,
-                number: seat.number,
-                status: _statusOf(seat.status),
-              ),
-          ],
-        ),
+        SectorSeats(sectorId: sector.sectorId, rows: _rowsOf(sector.seats)),
     ],
   );
+
+  /// The server gives one seat after the other, from the stage to the back.
+  static List<SeatRow> _rowsOf(List<SeatApiModel> seats) {
+    final rows = <String, List<Seat>>{};
+    for (final seat in seats) {
+      (rows[seat.row] ??= []).add(
+        Seat(
+          id: seat.seatId,
+          row: seat.row,
+          number: seat.number,
+          status: _statusOf(seat.status),
+        ),
+      );
+    }
+    return [
+      for (final MapEntry(key: label, value: seats) in rows.entries)
+        SeatRow(label: label, seats: seats),
+    ];
+  }
 
   static SeatStatus _statusOf(SeatStatusApiModel status) => switch (status) {
     .available => .available,

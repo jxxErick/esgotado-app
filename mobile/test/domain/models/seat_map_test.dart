@@ -53,11 +53,23 @@ void main() {
       'of-another-event': SeatStatus.sold,
     });
 
-    expect(
-      [for (final seat in after.of('stalls')?.seats ?? <Seat>[]) seat.status],
-      [SeatStatus.sold, SeatStatus.available],
-    );
+    expect(after.statusesOf({'stalls-1', 'stalls-2', 'balcony-1'}), {
+      'stalls-1': SeatStatus.sold,
+      'stalls-2': SeatStatus.available,
+    });
     expect(after.of('box'), same(before.of('box')));
+  });
+
+  test('a change touches only the row where it happens', () {
+    final before = wideSector('stalls', rows: 3);
+
+    final after = before.changed({'stalls-B2': SeatStatus.held});
+
+    expect(after.rows[0], same(before.rows[0]));
+    expect(after.rows[1].seats[1].status, SeatStatus.held);
+    expect(after.rows[1].available, before.rows[1].available - 1);
+    expect(after.rows[2], same(before.rows[2]));
+    expect(after.available, before.available - 1);
   });
 
   test('hearing again what is already known changes nothing', () {
