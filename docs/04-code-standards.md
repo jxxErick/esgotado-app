@@ -20,7 +20,7 @@ esgotado-app/
 ├── architecture-rules/      as regras do §2 em ArchUnit (só em teste), iguais para todos
 ├── message-contracts/       o JSON Schema de cada mensagem entre serviços (só em teste)
 ├── frontend/                Angular
-├── infra/                   init do Postgres, realm do Keycloak, Grafana
+├── infra/                   init do Postgres, realm e tema de login do Keycloak, Grafana
 ├── load-tests/              k6
 ├── docs/                    specs e adr/
 ├── docker-compose.yml
