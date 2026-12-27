@@ -5,6 +5,22 @@ import 'each_on_its_own.dart';
 import 'for_everyone.dart';
 
 void main() {
+  testWidgets('the name of a window is not joined to it', (tester) async {
+    await pumpScreen(
+      tester,
+      Semantics(
+        scopesRoute: true,
+        namesRoute: true,
+        explicitChildNodes: true,
+        label: 'Alerta',
+        child: const Text('Soltar os assentos?'),
+      ),
+    );
+
+    final Evaluation(:passed) = const EachOnItsOwn().evaluate(tester);
+    expect(passed, isTrue);
+  });
+
   /// A page with a button and, above it, some words.
   Future<Evaluation> evaluate(WidgetTester tester, Widget words) async {
     await pumpScreen(

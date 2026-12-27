@@ -53,9 +53,23 @@ abstract final class AppTheme {
       bottomSheetTheme: const BottomSheetThemeData(
         backgroundColor: AppColors.card,
         elevation: 0,
-        modalBarrierColor: Color(0x66000000),
+        modalBarrierColor: _veil,
         shape: Border(top: AppLines.ink),
         constraints: BoxConstraints(maxWidth: AppSizes.column),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: AppColors.card,
+        elevation: 0,
+        barrierColor: _veil,
+        shape: const RoundedRectangleBorder(
+          borderRadius: .all(AppRadii.md),
+          side: AppLines.ink,
+        ),
+        titleTextStyle: AppText.section.copyWith(color: AppColors.ink),
+        contentTextStyle: body.copyWith(color: AppColors.ink),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(textStyle: body.strong),
       ),
       navigationBarTheme: _bar(AppText.tab(platform)),
       navigationRailTheme: _rail(platform),
@@ -104,6 +118,9 @@ abstract final class AppTheme {
       unselectedLabelTextStyle: label.copyWith(color: AppColors.inkSoft),
     );
   }
+
+  /// Over the screen that a sheet or a question waits on.
+  static const _veil = Color(0x66000000);
 
   static const _colors = ColorScheme.light(
     primary: AppColors.vermilion,
