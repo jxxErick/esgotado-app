@@ -423,6 +423,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(holds.released, ['hold-1']);
       expect(find.text('Escolha seus assentos'), findsOneWidget);
+      expect(find.text('C7 e C8 voltaram à venda.'), findsOneWidget);
     });
 
     testWidgets('of one seat speaks of one', (tester) async {

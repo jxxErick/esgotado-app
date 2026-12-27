@@ -34,6 +34,9 @@ class FakeHoldRepository({Hold? open}) implements HoldRepository {
   /// How the server has the holds, when it is not how the phone does.
   Hold? truth;
   Failure? releaseFailure;
+
+  /// How the hold that is let go ended: it may have been over by then.
+  HoldStatus releaseStatus = .released;
   Set<String> awaited = const {};
 
   @override
@@ -74,12 +77,12 @@ class FakeHoldRepository({Hold? open}) implements HoldRepository {
   }
 
   @override
-  Future<Result<void>> release(Hold hold) async {
+  Future<Result<HoldStatus>> release(Hold hold) async {
     await delay;
     if (releaseFailure case final failure?) return Failed(failure);
     released.add(hold.id);
     open.value = {...open.value}..remove(hold.eventId);
-    return const Ok(null);
+    return Ok(releaseStatus);
   }
 
   @override

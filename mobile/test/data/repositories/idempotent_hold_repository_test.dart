@@ -362,27 +362,39 @@ void main() {
       await hold(['c7']);
     });
 
-    Future<Result<void>> release() => at(now, () => holds.release(open()));
+    Future<Result<HoldStatus>> release() =>
+        at(now, () => holds.release(open()));
+
+    HoldStatus? endOf(Result<HoldStatus> answer) => switch (answer) {
+      Ok(:final value) => value,
+      Failed() => null,
+    };
 
     test('ends the hold', () async {
       answers = [() => say(204)];
 
-      expect(await release(), isA<Ok<void>>());
+      expect(endOf(await release()), HoldStatus.released);
 
       expect(asked.last.method, 'DELETE');
       expect(asked.last.url.path, '/api/booking/holds/h1');
       expect(holds.open.value, isEmpty);
     });
 
-    test('is done if they were already gone', () async {
-      answers = [
-        () => refuse(409, 'conflict'),
-        () => give(status: 'RELEASED', http: 200),
-      ];
+    for (final (code, status) in [
+      ('RELEASED', HoldStatus.released),
+      ('EXPIRED', HoldStatus.expired),
+      ('CONVERTED', HoldStatus.paid),
+    ]) {
+      test('comes late for one that is $code, and says so', () async {
+        answers = [
+          () => refuse(409, 'conflict'),
+          () => give(status: code, http: 200),
+        ];
 
-      expect(await release(), isA<Ok<void>>());
-      expect(holds.open.value, isEmpty);
-    });
+        expect(endOf(await release()), status);
+        expect(holds.open.value, isEmpty);
+      });
+    }
 
     test('is not possible after the order', () async {
       answers = [() => refuse(409, 'conflict'), () => give(http: 200)];

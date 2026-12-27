@@ -36,6 +36,9 @@ extension SeatNoticeWords on SeatNotice {
       .released => 'Os assentos foram soltos e voltaram à venda.',
       .open || .unknown => 'A reserva não está mais aberta.',
     },
+    SeatsReleased(seats: [final seat]) =>
+      '${[seat].wordsIn(sector)} voltou à venda.',
+    SeatsReleased(:final seats) => '${seats.wordsIn(sector)} voltaram à venda.',
     // The second touch never makes a second hold.
     HoldRefused(failure: NoAnswerFailure()) =>
       'O servidor não respondeu. Toque em Reservar de novo: se já deu certo, '

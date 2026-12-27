@@ -72,18 +72,19 @@ class IdempotentHoldRepository({
       });
 
   @override
-  Future<Result<void>> release(Hold hold) async {
-    final answer = await _booking.release(hold.id);
-    switch (answer) {
+  Future<Result<HoldStatus>> release(Hold hold) async {
+    switch (await _booking.release(hold.id)) {
       case Ok():
         _drop(hold);
-      // Either there is nothing left to release, or it has become an order.
-      case Failed(failure: ServerFailure(status: 409)):
-        if (!(await refresh(hold)).isOpen) return const Ok(null);
-      case Failed():
-        break;
+        return const Ok(.released);
+      case Failed(:final failure):
+        // Either there is nothing left to release, or it has become an order.
+        if (failure case ServerFailure(status: 409)) {
+          final now = await refresh(hold);
+          if (!now.isOpen) return Ok(now.status);
+        }
+        return Failed(failure);
     }
-    return answer;
   }
 
   @override

@@ -38,5 +38,8 @@ final class const HoldEnded(final HoldStatus status) extends SeatNotice;
 /// The seats were not held.
 final class const HoldRefused(final Failure failure) extends SeatNotice;
 
+/// The person let go of the seats that were kept for them.
+final class const SeatsReleased(final List<NamedSeat> seats) extends SeatNotice;
+
 /// The seats were not let go.
 final class const ReleaseRefused(final Failure failure) extends SeatNotice;

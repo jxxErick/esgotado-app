@@ -54,7 +54,7 @@ class SeatsViewModel({
   /// Asks the server for the chosen seats, all or none. Null when the person
   /// gives up on the login.
   late final reserve = Command0<Hold?>(_reserve);
-  late final release = Command0<void>(_release);
+  late final release = Command0<HoldStatus?>(_release);
 
   /// Lets go of the seats that are kept, and asks for the chosen ones.
   late final swap = Command0<Hold?>(_swap);
@@ -280,7 +280,19 @@ class SeatsViewModel({
     return found;
   }
 
-  Future<Result<void>> _release() async {
+  Future<Result<HoldStatus?>> _release() async {
+    final seats = state.hold?.seats ?? const [];
+    final answer = await _letGo();
+    if (answer case Ok(value: final how) when state.hold == null) {
+      if (!_dropLost() && how != null) {
+        _tell(how == .released ? SeatsReleased(seats) : HoldEnded(how));
+      }
+    }
+    return answer;
+  }
+
+  /// How the hold ended. Null when it did not.
+  Future<Result<HoldStatus?>> _letGo() async {
     final hold = state.hold;
     if (hold == null) return const Ok(null);
     final answer = await _signedIn(() => _holds.release(hold));
@@ -288,15 +300,16 @@ class SeatsViewModel({
       _tell(ReleaseRefused(failure));
     } else if (state.hold == null) {
       _ended.add(hold.id);
-      _dropLost();
     }
     return answer;
   }
 
   Future<Result<Hold?>> _swap() async {
-    final released = await _release();
-    if (released case Failed(:final failure)) return Failed(failure);
-    return state.hold == null ? await _reserve() : const Ok(null);
+    final answer = await _letGo();
+    if (answer case Failed(:final failure)) return Failed(failure);
+    if (state.hold != null) return const Ok(null);
+    _dropLost();
+    return await _reserve();
   }
 
   void _onHolds() {

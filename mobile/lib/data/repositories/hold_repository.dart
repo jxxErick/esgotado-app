@@ -23,8 +23,9 @@ abstract interface class HoldRepository {
   /// The hold as it is now. When the server does not say, as the clock tells.
   Future<Hold> refresh(Hold hold);
 
-  /// Lets the seats go. It is fine if the hold was already over.
-  Future<Result<void>> release(Hold hold);
+  /// Lets the seats go, and says how the hold ended: it may already have been
+  /// over, paid on the site for one.
+  Future<Result<HoldStatus>> release(Hold hold);
 
   /// Nothing of the person stays on this phone.
   void forget();

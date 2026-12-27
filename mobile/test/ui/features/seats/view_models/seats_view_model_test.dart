@@ -586,6 +586,33 @@ void main() {
 
       expect(holds.released, ['hold-1']);
       expect(viewModel.state.hold, isNull);
+      expect(told, [
+        isA<SeatsReleased>().having((it) => it.seats, 'seats', [
+          aSeat('C7'),
+          aSeat('C8'),
+        ]),
+      ]);
+    });
+
+    test('says how the hold ended, when it was before this', () async {
+      holds.releaseStatus = .paid;
+
+      await viewModel.release.execute();
+
+      expect(told, [
+        isA<HoldEnded>().having((it) => it.status, 'status', HoldStatus.paid),
+      ]);
+    });
+
+    test('says nothing to who gives up on the login', () async {
+      sessions
+        ..session.value = null
+        ..answer = const Ok(false);
+
+      await viewModel.release.execute();
+
+      expect(holds.released, isEmpty);
+      expect(viewModel.state.hold, isNotNull);
       expect(told, isEmpty);
     });
 
@@ -670,6 +697,7 @@ void main() {
     test('is not news when it was this person who ended it', () async {
       await hold();
       await viewModel.release.execute();
+      told.clear();
 
       await hear(live());
 

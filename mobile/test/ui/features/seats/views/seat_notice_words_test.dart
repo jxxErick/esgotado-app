@@ -63,6 +63,8 @@ void main() {
       'Os assentos foram soltos e voltaram à venda.',
     ),
     (const HoldEnded(.unknown), 'A reserva não está mais aberta.'),
+    (SeatsReleased([aSeat('C7')]), 'C7 voltou à venda.'),
+    (SeatsReleased([aSeat('C7'), aSeat('C8')]), 'C7 e C8 voltaram à venda.'),
     (
       const HoldRefused(NoAnswerFailure()),
       'O servidor não respondeu. Toque em Reservar de novo: se já deu certo, '
