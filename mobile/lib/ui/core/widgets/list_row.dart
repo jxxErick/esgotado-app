@@ -17,6 +17,10 @@ class const ListRow({
   /// At the end, saying what a touch does.
   final AppIcon? icon,
 
+  /// Whether the place of the [icon] stays when it does not come, for the
+  /// values of a list to be one below the other.
+  final bool keepsIconPlace = false,
+
   /// One of many, and this is the one. Null when it is not a choice.
   final bool? isSelected,
   super.key,
@@ -35,7 +39,9 @@ class const ListRow({
             children: [
               Expanded(child: _words(context)),
               if (icon case final icon?)
-                AdaptiveIcon(icon, color: AppColors.inkSoft),
+                AdaptiveIcon(icon, color: AppColors.inkSoft)
+              else if (keepsIconPlace)
+                SizedBox.square(dimension: IconTheme.of(context).size),
             ],
           ),
         ),
