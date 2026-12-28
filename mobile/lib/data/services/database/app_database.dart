@@ -4,6 +4,7 @@ import 'dart:isolate';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:soldout/data/services/database/cached_events.dart';
+import 'package:soldout/data/services/database/pending_items.dart';
 import 'package:soldout/data/services/database/settings.dart';
 import 'package:sqlite3/sqlite3.dart';
 
@@ -11,7 +12,7 @@ part 'app_database.g.dart';
 
 /// What the phone keeps for when there is no internet. On the disk it is all
 /// scrambled: without the key, nobody reads it.
-@DriftDatabase(tables: [CachedEvents, Settings])
+@DriftDatabase(tables: [CachedEvents, PendingItems, Settings])
 class AppDatabase extends _$AppDatabase {
   new(super.e);
 
@@ -29,7 +30,15 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
+
+  /// Step by step, for whoever skipped some updates.
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    onUpgrade: (tables, from, _) async {
+      if (from < 2) await tables.createTable(pendingItems);
+    },
+  );
 }
 
 void _deleteUnlessOpenedBy(String key, String path) {

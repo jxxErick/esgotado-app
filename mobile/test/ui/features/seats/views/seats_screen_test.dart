@@ -14,6 +14,7 @@ import 'package:soldout/domain/models/seat.dart';
 import 'package:soldout/domain/models/seat_map.dart';
 import 'package:soldout/domain/models/seat_view.dart';
 import 'package:soldout/domain/models/server_clock.dart';
+import 'package:soldout/domain/use_cases/hold_seats_use_case.dart';
 import 'package:soldout/ui/core/date_words.dart';
 import 'package:soldout/ui/core/money_words.dart';
 import 'package:soldout/ui/core/widgets/action_button.dart';
@@ -26,6 +27,7 @@ import 'package:soldout/ui/features/seats/views/sector_map.dart';
 
 import '../../../../fakes/fake_event_repository.dart';
 import '../../../../fakes/fake_hold_repository.dart';
+import '../../../../fakes/fake_pending_repository.dart';
 import '../../../../fakes/fake_seat_repository.dart';
 import '../../../../fakes/fake_session_repository.dart';
 import '../../../../fakes/fake_settings_repository.dart';
@@ -52,6 +54,7 @@ void main() {
   late FakeEventRepository events;
   late FakeSeatRepository seats;
   late FakeHoldRepository holds;
+  late FakePendingRepository pending;
   late FakeSessionRepository sessions;
   late FakeSettingsRepository settings;
   late List<Object> asked;
@@ -63,6 +66,7 @@ void main() {
     events = FakeEventRepository();
     seats = FakeSeatRepository();
     holds = FakeHoldRepository();
+    pending = FakePendingRepository();
     sessions = FakeSessionRepository(whoIsIn: FakeSessionRepository.ana);
     settings = FakeSettingsRepository();
     asked = [];
@@ -110,6 +114,8 @@ void main() {
       events: events,
       seats: seats,
       holds: holds,
+      holdSeats: HoldSeatsUseCase(holds: holds, pending: pending),
+      pending: pending,
       sessions: sessions,
       settings: settings,
       clock: ServerClock()..learn(at ?? now, trip: Duration.zero),

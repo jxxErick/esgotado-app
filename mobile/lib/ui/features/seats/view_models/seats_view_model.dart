@@ -1,13 +1,14 @@
 import 'dart:async';
 
+import 'package:collection/collection.dart';
 import 'package:soldout/data/repositories/event_repository.dart';
 import 'package:soldout/data/repositories/hold_repository.dart';
+import 'package:soldout/data/repositories/pending_repository.dart';
 import 'package:soldout/data/repositories/seat_repository.dart';
 import 'package:soldout/data/repositories/session_repository.dart';
 import 'package:soldout/data/repositories/settings_repository.dart';
 import 'package:soldout/domain/models/event_details.dart';
 import 'package:soldout/domain/models/event_situation.dart';
-import 'package:soldout/domain/models/failure.dart';
 import 'package:soldout/domain/models/hold.dart';
 import 'package:soldout/domain/models/live_seats.dart';
 import 'package:soldout/domain/models/named_seat.dart';
@@ -17,6 +18,7 @@ import 'package:soldout/domain/models/seat_map.dart';
 import 'package:soldout/domain/models/seat_notice.dart';
 import 'package:soldout/domain/models/seat_view.dart';
 import 'package:soldout/domain/models/server_clock.dart';
+import 'package:soldout/domain/use_cases/hold_seats_use_case.dart';
 import 'package:soldout/ui/core/command.dart';
 import 'package:soldout/ui/core/state_notifier.dart';
 import 'package:soldout/ui/features/seats/view_models/seats_state.dart';
@@ -26,6 +28,8 @@ class SeatsViewModel({
   required final EventRepository _events,
   required final SeatRepository _seats,
   required final HoldRepository _holds,
+  required final HoldSeatsUseCase _holdSeats,
+  required final PendingRepository _pending,
   required final SessionRepository _sessions,
   required final SettingsRepository _settings,
   required final ServerClock _clock,
@@ -49,7 +53,9 @@ class SeatsViewModel({
 
   /// The line is for who is in, so the login may come first. False when the
   /// person gives up on it.
-  late final joinLine = Command0<bool>(_signIn);
+  late final joinLine = Command0<bool>(
+    () => _sessions.comeIn(onLogin: _onLogin),
+  );
 
   /// Asks the server for the chosen seats, all or none. Null when the person
   /// gives up on the login.
@@ -213,72 +219,34 @@ class SeatsViewModel({
     return true;
   }
 
-  Future<Result<bool>> _signIn() async {
-    if (_sessions.session.value != null) return const Ok(true);
-    state = state.copyWith(isSigningIn: true);
-    final answer = await _sessions.signIn(.signIn);
-    state = state.copyWith(isSigningIn: false);
-    return answer;
-  }
+  void _onLogin(bool isSigningIn) =>
+      state = state.copyWith(isSigningIn: isSigningIn);
 
-  /// Does what only somebody who is in can do. A login that ends halfway takes
-  /// another one, and what the person asked for goes on after it. Null when
-  /// they give up on it.
-  Future<Result<T?>> _signedIn<T>(
-    Future<Result<T>> Function() act, {
-    bool isAgain = false,
-  }) async {
-    switch (await _signIn()) {
-      case Ok(value: true):
-        break;
-      case Ok():
-        return const Ok(null);
-      case Failed(:final failure):
-        return Failed(failure);
-    }
-    final answer = await act();
-    if (answer case Failed(failure: SessionEndedFailure()) when !isAgain) {
-      return await _signedIn<T>(act, isAgain: true);
-    }
-    return answer;
-  }
-
-  Future<Result<Hold?>> _reserve({bool isAgain = false}) async {
-    final answer = await _signedIn<Hold?>(() async {
+  Future<Result<Hold?>> _reserve() async {
+    final answer = await _sessions.whenIn<Hold?>(() async {
+      final event = state.event;
       final seats = [for (final seat in state.chosen) seat.id];
       // Somebody may have taken them all during the login.
-      if (seats.isEmpty) return const Ok(null);
-      return await _holds.hold(_eventId, seats);
-    });
+      if (event == null || seats.isEmpty) return const Ok(null);
+      return await _holdSeats(event, seats);
+    }, onLogin: _onLogin);
     switch (answer) {
-      case Ok(value: Hold()):
-        _choose(const []);
+      case Ok(value: final hold?):
+        // The server may keep other seats for the person, and does not keep
+        // more until they choose between the two.
+        _isTheChoice(hold) ? _choose(const []) : _tell(HoldFound(hold));
       case Ok():
         break;
-      case Failed(failure: ServerFailure(extras: {'holdId': final String id}))
-          when !isAgain:
-        return await _findOther(id);
       case Failed(:final failure):
         if (!_dropLost()) _tell(HoldRefused(failure));
     }
     return answer;
   }
 
-  /// The server keeps other seats for the person, and does not keep more until
-  /// they choose between the two.
-  Future<Result<Hold?>> _findOther(String holdId) async {
-    final found = await _holds.find(holdId);
-    switch (found) {
-      case Ok(:final value) when value.isOpen:
-        _tell(HoldFound(value));
-      // It ended on the way.
-      case Ok():
-        return await _reserve(isAgain: true);
-      case Failed(:final failure):
-        _tell(HoldRefused(failure));
-    }
-    return found;
-  }
+  bool _isTheChoice(Hold hold) => const SetEquality<String>().equals(
+    {for (final seat in hold.seats) seat.id},
+    {for (final seat in state.chosen) seat.id},
+  );
 
   Future<Result<HoldStatus?>> _release() async {
     final seats = state.hold?.seats ?? const [];
@@ -295,11 +263,15 @@ class SeatsViewModel({
   Future<Result<HoldStatus?>> _letGo() async {
     final hold = state.hold;
     if (hold == null) return const Ok(null);
-    final answer = await _signedIn(() => _holds.release(hold));
+    final answer = await _sessions.whenIn(
+      () => _holds.release(hold),
+      onLogin: _onLogin,
+    );
     if (answer case Failed(:final failure)) {
       _tell(ReleaseRefused(failure));
     } else if (state.hold == null) {
       _ended.add(hold.id);
+      await _pending.drop(hold.id);
     }
     return answer;
   }
@@ -349,7 +321,9 @@ class SeatsViewModel({
     // The answer on its way may say it all, and then there is nothing to ask.
     if (isBusy) return _countDown();
     final now = await _holds.refresh(hold);
-    if (!now.isOpen && _ended.add(hold.id)) _tell(HoldEnded(now.status));
+    if (now.isOpen || !_ended.add(hold.id)) return;
+    _tell(HoldEnded(now.status));
+    await _pending.drop(hold.id);
   }
 
   void _tell(SeatNotice notice) => state = state.copyWith(notice: notice);

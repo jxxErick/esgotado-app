@@ -13,6 +13,7 @@ import 'package:soldout/ui/features/account/views/demo_note.dart';
 
 import '../../../../fakes/fake_hold_repository.dart';
 import '../../../../fakes/fake_order_repository.dart';
+import '../../../../fakes/fake_pending_repository.dart';
 import '../../../../fakes/fake_seat_repository.dart';
 import '../../../../fakes/fake_session_repository.dart';
 import '../../../for_everyone.dart';
@@ -39,6 +40,7 @@ void main() {
         seats: FakeSeatRepository(),
         holds: FakeHoldRepository(),
         orders: FakeOrderRepository(),
+        pending: FakePendingRepository(),
       ),
     );
     addTearDown(viewModel.dispose);

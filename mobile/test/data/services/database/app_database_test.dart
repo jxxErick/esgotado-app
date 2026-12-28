@@ -103,16 +103,18 @@ void main() {
       );
     });
 
-    test('have nothing of who is in', () async {
+    test('are left alone or emptied when the person leaves', () async {
       final database = AppDatabase(NativeDatabase.memory());
       addTearDown(database.close);
 
+      const leftAlone = {'cached_events', 'settings'};
+      const emptied = {'pending_items'};
       expect(
         {for (final table in database.allTables) table.actualTableName},
-        {'cached_events', 'settings'},
+        {...leftAlone, ...emptied},
         reason:
-            'Signing out leaves these tables as they are. One that keeps '
-            'something of the person has to be emptied there.',
+            'A new table has to be in one of the two lists. One that keeps '
+            'something of the person has to be emptied by SignOutUseCase.',
       );
     });
 

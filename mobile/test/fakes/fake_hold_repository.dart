@@ -35,12 +35,6 @@ class FakeHoldRepository({Hold? open}) implements HoldRepository {
   /// While there is one, the answers wait for it.
   Future<void>? delay;
 
-  /// The seats by their names, for the hold to have them.
-  Map<String, NamedSeat> seats = {
-    for (final name in ['C1', 'C4', 'C5', 'C6', 'C7', 'C8'])
-      'stalls-$name': aSeat(name),
-  };
-
   /// How the server has the holds, when it is not how the phone does.
   Hold? truth;
   Failure? releaseFailure;
@@ -65,12 +59,15 @@ class FakeHoldRepository({Hold? open}) implements HoldRepository {
     awaited = const {};
     return Ok(
       _keep(
-        someHold(
-          id: 'hold-${asked.length}',
-          seats: [for (final id in seatIds) ?seats[id]],
-        ),
+        someHold(id: 'hold-${asked.length}', seats: [...seatIds.map(_seatOf)]),
       ),
     );
+  }
+
+  /// `stalls-C7` is the C7 of the sector `stalls`.
+  static NamedSeat _seatOf(String id) {
+    final [sector, name] = id.split('-');
+    return aSeat(name, sector: sector);
   }
 
   @override

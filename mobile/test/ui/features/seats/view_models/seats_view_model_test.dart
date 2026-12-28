@@ -12,16 +12,19 @@ import 'package:soldout/domain/models/seat_notice.dart';
 import 'package:soldout/domain/models/seat_view.dart';
 import 'package:soldout/domain/models/server_clock.dart';
 import 'package:soldout/domain/models/sign_in_page.dart';
+import 'package:soldout/domain/use_cases/hold_seats_use_case.dart';
 import 'package:soldout/ui/features/seats/view_models/seats_state.dart';
 import 'package:soldout/ui/features/seats/view_models/seats_view_model.dart';
 
 import '../../../../fakes/fake_event_repository.dart';
 import '../../../../fakes/fake_hold_repository.dart';
+import '../../../../fakes/fake_pending_repository.dart';
 import '../../../../fakes/fake_seat_repository.dart';
 import '../../../../fakes/fake_session_repository.dart';
 import '../../../../fakes/fake_settings_repository.dart';
 import '../../../../fakes/fake_time.dart';
 import '../../../../fakes/some_events.dart';
+import '../../../../fakes/some_pending.dart';
 import '../../../../fakes/some_seats.dart';
 
 const _taken = ServerFailure(
@@ -43,6 +46,7 @@ void main() {
   late FakeEventRepository events;
   late FakeSeatRepository seats;
   late FakeHoldRepository holds;
+  late FakePendingRepository pending;
   late FakeSessionRepository sessions;
   late FakeSettingsRepository settings;
   late SeatsViewModel viewModel;
@@ -59,6 +63,8 @@ void main() {
       events: events,
       seats: seats,
       holds: holds,
+      holdSeats: HoldSeatsUseCase(holds: holds, pending: pending),
+      pending: pending,
       sessions: sessions,
       settings: settings,
       clock: ServerClock()..learn(now, trip: Duration.zero),
@@ -76,6 +82,7 @@ void main() {
     events = FakeEventRepository();
     seats = FakeSeatRepository();
     holds = FakeHoldRepository();
+    pending = FakePendingRepository();
     sessions = FakeSessionRepository(whoIsIn: FakeSessionRepository.ana);
     settings = FakeSettingsRepository();
     told = [];
@@ -326,6 +333,7 @@ void main() {
       expect(viewModel.state.hold?.seats, [aSeat('C7'), aSeat('C8')]);
       expect(chosen(), isEmpty);
       expect(told, isEmpty);
+      expect(pending.items.single.id, 'hold-1');
     });
 
     test('is not a reason to lose the seats', () async {
@@ -511,6 +519,16 @@ void main() {
       expect(chosen(), ['D1', 'D2']);
     });
 
+    test('is the choice itself, when the app was closed halfway', () async {
+      holds.truth = someHold(id: 'hold-0', seats: [aSeat('D2'), aSeat('D1')]);
+
+      await viewModel.reserve.execute();
+
+      expect(told, isEmpty);
+      expect(chosen(), isEmpty);
+      expect(viewModel.state.hold?.id, 'hold-0');
+    });
+
     test('goes on with it', () async {
       await viewModel.reserve.execute();
 
@@ -578,6 +596,7 @@ void main() {
   group('letting go', () {
     setUp(() async {
       holds.open.value = {'event-1': someHold()};
+      pending.items = [somePending(id: 'hold-1', kind: .hold)];
       await start({'C7': .held, 'C8': .held});
     });
 
@@ -586,6 +605,7 @@ void main() {
 
       expect(holds.released, ['hold-1']);
       expect(viewModel.state.hold, isNull);
+      expect(pending.items, isEmpty);
       expect(told, [
         isA<SeatsReleased>().having((it) => it.seats, 'seats', [
           aSeat('C7'),
@@ -659,6 +679,7 @@ void main() {
 
     test('is found out when the connection comes back', () async {
       await hold();
+      pending.items = [somePending(id: 'hold-1', kind: .hold)];
       final asked = holds.refreshes;
       holds.truth = someHold(status: .paid, seats: []);
 
@@ -669,6 +690,7 @@ void main() {
       expect(holds.refreshes, asked + 1);
       expect(viewModel.state.hold, isNull);
       expect(toldStatus(), HoldStatus.paid);
+      expect(pending.items, isEmpty);
     });
 
     test('is found out when one of its seats changes', () async {

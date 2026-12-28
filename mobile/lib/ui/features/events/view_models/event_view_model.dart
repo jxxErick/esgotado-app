@@ -25,7 +25,7 @@ class EventViewModel({
 
   /// The line is for who is in, so the login may come first. False when the
   /// person gives up on it.
-  late final joinLine = Command0<bool>(_joinLine);
+  late final joinLine = Command0<bool>(_sessions.comeIn);
 
   StreamSubscription<LiveSeats>? _watching;
   var _isPaused = false;
@@ -71,10 +71,6 @@ class EventViewModel({
     }
     return answer;
   }
-
-  Future<Result<bool>> _joinLine() async => _sessions.session.value == null
-      ? await _sessions.signIn(.signIn)
-      : const Ok(true);
 
   void _watch() {
     if (_isPaused) return;

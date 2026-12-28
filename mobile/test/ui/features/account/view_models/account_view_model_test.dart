@@ -10,6 +10,7 @@ import 'package:soldout/ui/features/account/view_models/account_view_model.dart'
 
 import '../../../../fakes/fake_hold_repository.dart';
 import '../../../../fakes/fake_order_repository.dart';
+import '../../../../fakes/fake_pending_repository.dart';
 import '../../../../fakes/fake_seat_repository.dart';
 import '../../../../fakes/fake_session_repository.dart';
 
@@ -26,6 +27,7 @@ void main() {
       seats: FakeSeatRepository(),
       holds: FakeHoldRepository(),
       orders: FakeOrderRepository(),
+      pending: FakePendingRepository(),
     ),
   );
 

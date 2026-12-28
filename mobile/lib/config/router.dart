@@ -149,6 +149,8 @@ GoRoute _seatsRoute(AppConfig config, GlobalKey<NavigatorState> wholeScreen) =>
             events: context.read(),
             seats: context.read(),
             holds: context.read(),
+            holdSeats: context.read(),
+            pending: context.read(),
             sessions: context.read(),
             settings: context.read(),
             clock: context.read(),
