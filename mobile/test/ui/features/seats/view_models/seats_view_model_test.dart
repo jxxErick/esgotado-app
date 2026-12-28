@@ -723,6 +723,55 @@ void main() {
       expect(toldStatus(), HoldStatus.expired);
     });
 
+    test('is asked about without hurry when it is past its time', () async {
+      final time = FakeTime();
+      viewModel.dispose();
+      holds.open.value = {
+        'event-1': someHold(expiresAt: now.subtract(const Duration(hours: 3))),
+      };
+      viewModel = time.run(() {
+        final viewModel = open();
+        unawaited(viewModel.load.execute());
+        return viewModel;
+      });
+
+      await time.pass(const Duration(seconds: 10));
+
+      expect(holds.refreshes, 10);
+    });
+
+    test('runs out of time while the server is at it', () async {
+      final time = FakeTime();
+      final answer = Completer<void>();
+      viewModel.dispose();
+      holds
+        ..open.value = {'event-1': someHold()}
+        ..delay = answer.future
+        ..releaseFailure = const NoAnswerFailure();
+      viewModel = time.run(() {
+        final viewModel = open();
+        unawaited(viewModel.load.execute());
+        unawaited(viewModel.release.execute());
+        return viewModel;
+      });
+      await time.pass(const Duration(minutes: 11));
+      expect(holds.refreshes, 0);
+
+      holds.truth = someHold(status: .expired, seats: []);
+      answer.complete();
+      await time.pass(const Duration(seconds: 3));
+
+      expect(viewModel.state.hold, isNull);
+      expect(told, [
+        isA<ReleaseRefused>(),
+        isA<HoldEnded>().having(
+          (it) => it.status,
+          'status',
+          HoldStatus.expired,
+        ),
+      ]);
+    });
+
     test('does not count the time that nobody sees', () async {
       final time = FakeTime();
       viewModel.dispose();

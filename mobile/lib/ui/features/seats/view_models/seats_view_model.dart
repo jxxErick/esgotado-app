@@ -318,12 +318,15 @@ class SeatsViewModel({
   }
 
   /// The server takes a while to end a hold, and may be out of reach by then.
+  /// One that is past its time and still here is asked about again, but never
+  /// at once: that would be a loop.
   void _countDown() {
     _deadline?.cancel();
     final expiresAt = state.hold?.expiresAt;
     if (expiresAt == null || _isPaused) return;
+    final left = expiresAt.difference(now);
     _deadline = Timer(
-      expiresAt.difference(now) + const Duration(seconds: 1),
+      (left.isNegative ? Duration.zero : left) + const Duration(seconds: 1),
       () => unawaited(_checkHold()),
     );
   }
@@ -342,7 +345,9 @@ class SeatsViewModel({
   /// clock.
   Future<void> _checkHold() async {
     final hold = state.hold;
-    if (hold == null || isBusy) return;
+    if (hold == null) return;
+    // The answer on its way may say it all, and then there is nothing to ask.
+    if (isBusy) return _countDown();
     final now = await _holds.refresh(hold);
     if (!now.isOpen && _ended.add(hold.id)) _tell(HoldEnded(now.status));
   }
