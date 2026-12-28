@@ -36,6 +36,8 @@ jobs:
       - run: flutter analyze
       # the architecture rules, the contract with the API and the pictures of the pieces are tests like the others
       - run: flutter test --coverage
+        # one that never ends stops here, while there is still a log to tell which
+        timeout-minutes: 10
       - run: dart run tool/check_coverage.dart
       - uses: actions/upload-artifact@v7
         if: always()
