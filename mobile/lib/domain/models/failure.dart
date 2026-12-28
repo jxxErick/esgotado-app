@@ -3,7 +3,14 @@
 ///
 /// It goes from hand to hand inside a `Result`. It is only thrown where there
 /// is no room for one, between the clients of `data/services/http`.
-sealed class const Failure() implements Exception;
+sealed class const Failure() implements Exception {
+  /// Whether the server looked at what was asked for, and said no. Any other
+  /// failure says nothing of a request that went before it.
+  bool get isRefusal => switch (this) {
+    ServerFailure(:final status) => status < 500 && status != 429,
+    _ => false,
+  };
+}
 
 /// A read never reached the server: show what is saved.
 final class const OfflineFailure() extends Failure;

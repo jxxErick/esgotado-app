@@ -53,12 +53,13 @@ void main() {
 
   Map<String, Object?> order({
     String id = 'o1',
+    String holdId = 'h1',
     String status = 'PENDING_PAYMENT',
     String method = 'PIX',
     Object? email = 'ana@example.com',
   }) => {
     'orderId': id,
-    'holdId': 'h1',
+    'holdId': holdId,
     'eventId': 'e1',
     'eventTitle': 'Noite do Rock',
     'startsAt': '2027-01-17T00:00:00Z',
@@ -241,6 +242,31 @@ void main() {
     refuse(503);
 
     expect(failureOf(await orders.mine()), isA<ServerFailure>());
+    expect(failureOf(await orders.ofHold('h1')), isA<ServerFailure>());
+  });
+
+  test('finds what a hold became, if it did', () async {
+    say(200, [order(id: 'o2', holdId: 'h2'), order()]);
+
+    expect(valueOf(await orders.ofHold('h1'))?.id, 'o1');
+    expect(valueOf(await orders.ofHold('h3')), isNull);
+  });
+
+  test('keeps the choices of each hold, until told to forget', () {
+    const draft = OrderDraft(
+      holdId: 'h1',
+      types: {'s1': .half},
+      method: .card,
+      coupon: 'ROCK10',
+    );
+    expect(orders.draftOf('h1'), isNull);
+
+    orders.keepDraft(draft);
+    expect(orders.draftOf('h1'), draft);
+    expect(orders.draftOf('h2'), isNull);
+
+    orders.forget();
+    expect(orders.draftOf('h1'), isNull);
   });
 
   group('the Pix', () {

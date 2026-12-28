@@ -29,6 +29,9 @@ class FakeHoldRepository({Hold? open}) implements HoldRepository {
   /// What the next prices get, one each. After them, all goes well.
   final priceFailures = <Failure>[];
 
+  /// Whether the [priceFailures] are for the coupons, and for nothing else.
+  bool failPricesOnlyWithCoupon = false;
+
   /// What the next requests get, one each. After them, all goes well.
   final failures = <Failure>[];
 
@@ -82,7 +85,10 @@ class FakeHoldRepository({Hold? open}) implements HoldRepository {
   Future<Result<PricedHold>> price(String holdId, {String? coupon}) async {
     priced.add(coupon);
     await delay;
-    if (priceFailures.isNotEmpty) return Failed(priceFailures.removeAt(0));
+    final isSpared = failPricesOnlyWithCoupon && coupon == null;
+    if (priceFailures.isNotEmpty && !isSpared) {
+      return Failed(priceFailures.removeAt(0));
+    }
     final hold = truth ?? open.value.values.firstOrNull;
     if (hold == null) return const Failed(OfflineFailure());
     if (coupon != null && coupon.toUpperCase() != 'ROCK10') {

@@ -20,6 +20,7 @@ class RemoteOrderRepository({
   required final PaymentApiService _payments,
 }) implements OrderRepository {
   final _seen = <String, Order>{};
+  final _drafts = <String, OrderDraft>{};
 
   @override
   Future<Result<Order>> place(OrderDraft draft) async => _orderIn(
@@ -49,6 +50,20 @@ class RemoteOrderRepository({
       _orderIn(await _booking.findOrder(orderId));
 
   @override
+  Future<Result<Order?>> ofHold(String holdId) async => switch (await mine()) {
+    Ok(:final value) => Ok(
+      value.where((order) => order.holdId == holdId).firstOrNull,
+    ),
+    Failed(:final failure) => Failed(failure),
+  };
+
+  @override
+  OrderDraft? draftOf(String holdId) => _drafts[holdId];
+
+  @override
+  void keepDraft(OrderDraft draft) => _drafts[draft.holdId] = draft;
+
+  @override
   Order? seen(String orderId) => _seen[orderId];
 
   @override
@@ -64,7 +79,10 @@ class RemoteOrderRepository({
       };
 
   @override
-  void forget() => _seen.clear();
+  void forget() {
+    _seen.clear();
+    _drafts.clear();
+  }
 
   Result<Order> _orderIn(Result<OrderApiModel> answer) => switch (answer) {
     Ok(:final value) => Ok(_keep(value)),

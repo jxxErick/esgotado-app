@@ -48,7 +48,7 @@ class IdempotentHoldRepository({
       case Failed(:final failure):
         if (failure is NoAnswerFailure) {
           request.isInDoubt = true;
-        } else if (!request.isInDoubt || _settles(failure)) {
+        } else if (!request.isInDoubt || failure.isRefusal) {
           _forgetRequest(eventId, request);
         }
         return Failed(failure);
@@ -115,13 +115,6 @@ class IdempotentHoldRepository({
     _open.value = const {};
     _requests.clear();
   }
-
-  /// Whether the server looked at the seats and said no. Any other failure says
-  /// nothing of a request that went before it.
-  static bool _settles(Failure failure) => switch (failure) {
-    ServerFailure(:final status) => status < 500 && status != 429,
-    _ => false,
-  };
 
   /// Another choice may have been sent in the meantime.
   void _forgetRequest(String eventId, _Request request) {

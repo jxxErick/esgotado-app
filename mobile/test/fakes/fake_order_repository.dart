@@ -37,6 +37,7 @@ class FakeOrderRepository({
   PixCharge? charge = pix;
 
   final _seen = <String, Order>{};
+  final drafts = <String, OrderDraft>{};
 
   /// The server has news of an order.
   void change(String id, OrderStatus status) => orders = [
@@ -83,6 +84,18 @@ class FakeOrderRepository({
   }
 
   @override
+  Future<Result<Order?>> ofHold(String holdId) => _answer(
+    lookFailures,
+    () => Ok(_where((order) => order.holdId == holdId)),
+  );
+
+  @override
+  OrderDraft? draftOf(String holdId) => drafts[holdId];
+
+  @override
+  void keepDraft(OrderDraft draft) => drafts[draft.holdId] = draft;
+
+  @override
   Order? seen(String orderId) => _seen[orderId];
 
   @override
@@ -90,7 +103,10 @@ class FakeOrderRepository({
       _answer(pixFailures, () => Ok(charge));
 
   @override
-  void forget() => _seen.clear();
+  void forget() {
+    _seen.clear();
+    drafts.clear();
+  }
 
   Order _madeFrom(OrderDraft draft, {required String id}) {
     final order = someOrder(id: id, holdId: draft.holdId, method: draft.method);

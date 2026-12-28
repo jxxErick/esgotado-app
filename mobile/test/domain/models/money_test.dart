@@ -13,4 +13,10 @@ void main() {
   test('goes back to reais to be shown', () {
     expect(const Money(3550).reais, 35.5);
   });
+
+  test('adds up only when all of it is known', () {
+    expect(Money.sumOf(const []), const Money(0));
+    expect(Money.sumOf(const [Money(17820), Money(8910)]), const Money(26730));
+    expect(Money.sumOf(const [Money(17820), null]), isNull);
+  });
 }

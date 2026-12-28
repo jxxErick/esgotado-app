@@ -14,6 +14,14 @@ abstract interface class OrderRepository {
 
   Future<Result<Order>> find(String orderId);
 
+  /// The order that a hold became. Null while it is only a hold.
+  Future<Result<Order?>> ofHold(String holdId);
+
+  /// The choices for a hold that is not an order yet. They are here for as long
+  /// as the app is open: going back takes nothing from the person.
+  OrderDraft? draftOf(String holdId);
+  void keepDraft(OrderDraft draft);
+
   /// The order as this phone saw it last, until the server says how it is now.
   Order? seen(String orderId);
 

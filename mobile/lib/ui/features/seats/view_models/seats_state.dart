@@ -62,14 +62,7 @@ class const SeatsState({
   List<NamedSeat> get mine => hold?.seats ?? chosen;
 
   /// What the chosen seats cost, before the fee. Null when a price is missing.
-  Money? get total {
-    var cents = 0;
-    for (final NamedSeat(:price) in chosen) {
-      if (price == null) return null;
-      cents += price.cents;
-    }
-    return Money(cents);
-  }
+  Money? get total => Money.sumOf([for (final seat in chosen) seat.price]);
 
   EventSituation? situationAt(DateTime now) =>
       event?.situationAt(now, seats: seats.map);
