@@ -9,12 +9,14 @@ import 'package:soldout/domain/models/seat_notice.dart';
 import 'package:soldout/domain/models/seat_view.dart';
 import 'package:soldout/ui/core/failure_words.dart';
 import 'package:soldout/ui/core/widgets/adaptive_bar.dart';
-import 'package:soldout/ui/core/widgets/event_failure_page.dart';
+import 'package:soldout/ui/core/widgets/ask_to_release.dart';
+import 'package:soldout/ui/core/widgets/attention.dart';
+import 'package:soldout/ui/core/widgets/failure_page.dart';
 import 'package:soldout/ui/core/widgets/passing_notice.dart';
 import 'package:soldout/ui/core/widgets/wait_builder.dart';
 import 'package:soldout/ui/features/seats/view_models/seats_view_model.dart';
-import 'package:soldout/ui/features/seats/views/hold_questions.dart';
 import 'package:soldout/ui/features/seats/views/live_sign.dart';
+import 'package:soldout/ui/features/seats/views/open_hold_sheet.dart';
 import 'package:soldout/ui/features/seats/views/seat_camera.dart';
 import 'package:soldout/ui/features/seats/views/seat_notice_words.dart';
 import 'package:soldout/ui/features/seats/views/seats_bottom.dart';
@@ -39,8 +41,6 @@ class const SeatsScreen({
 }
 
 class _SeatsScreenState extends State<SeatsScreen> {
-  late final AppLifecycleListener _attention;
-
   SeatsViewModel get _viewModel => widget.viewModel;
 
   /// The open one, whose seats go without its name.
@@ -49,38 +49,38 @@ class _SeatsScreenState extends State<SeatsScreen> {
   @override
   void initState() {
     super.initState();
-    _attention = AppLifecycleListener(
-      onHide: _viewModel.pause,
-      onShow: _viewModel.resume,
-    );
     _viewModel.addListener(_onNews);
   }
 
   @override
   void dispose() {
     _viewModel.removeListener(_onNews);
-    _attention.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([
-      _viewModel,
-      _viewModel.load,
-      _viewModel.joinLine,
-      _viewModel.reserve,
-      _viewModel.release,
-      _viewModel.swap,
-    ]),
-    builder: (context, _) => WaitBuilder(
-      // Before the first map it is not late, it is coming.
-      isWaiting:
-          _viewModel.state.seats.map != null && !_viewModel.state.seats.isLive,
-      builder: (_, wait) => SectorDrawingBuilder(
-        state: _viewModel.state,
-        builder: (context, drawing, camera) =>
-            _page(context, drawing, camera, isDown: wait != .none),
+  Widget build(BuildContext context) => Attention(
+    onGone: _viewModel.pause,
+    onBack: _viewModel.resume,
+    child: ListenableBuilder(
+      listenable: Listenable.merge([
+        _viewModel,
+        _viewModel.load,
+        _viewModel.joinLine,
+        _viewModel.reserve,
+        _viewModel.release,
+        _viewModel.swap,
+      ]),
+      builder: (context, _) => WaitBuilder(
+        // Before the first map it is not late, it is coming.
+        isWaiting:
+            _viewModel.state.seats.map != null &&
+            !_viewModel.state.seats.isLive,
+        builder: (_, wait) => SectorDrawingBuilder(
+          state: _viewModel.state,
+          builder: (context, drawing, camera) =>
+              _page(context, drawing, camera, isDown: wait != .none),
+        ),
       ),
     ),
   );
@@ -103,7 +103,7 @@ class _SeatsScreenState extends State<SeatsScreen> {
         actions: [if (state.seats.map != null) LiveSign(isDown: isDown)],
       ),
       body: switch (state.failure) {
-        final failure? => EventFailurePage(
+        final failure? => FailurePage(
           failure: failure,
           isTryingAgain: _viewModel.load.isRunning,
           onTryAgain: () => unawaited(_viewModel.load.execute()),

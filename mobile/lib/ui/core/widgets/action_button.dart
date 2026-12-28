@@ -3,6 +3,7 @@ import 'package:soldout/ui/core/theme/app_colors.dart';
 import 'package:soldout/ui/core/theme/app_metrics.dart';
 import 'package:soldout/ui/core/theme/app_motion.dart';
 import 'package:soldout/ui/core/theme/app_text.dart';
+import 'package:soldout/ui/core/widgets/adaptive_icon.dart';
 import 'package:soldout/ui/core/widgets/adaptive_spinner.dart';
 import 'package:soldout/ui/core/widgets/focus_ring.dart';
 
@@ -27,11 +28,17 @@ class const ActionButton({
   required final VoidCallback? onPressed,
   final ActionKind kind = .primary,
 
+  /// Beside the words, never in their place.
+  final AppIcon? icon,
+
   /// "Reservando…". While there is one, the button takes no other touch.
   final String? working,
 
   /// What the person still has to do to turn the button on.
   final String? missing,
+
+  /// The least that it takes. Beside a field, it is as high as the field.
+  final double height = AppSizes.button,
   super.key,
 }) extends StatelessWidget {
   @override
@@ -57,25 +64,32 @@ class const ActionButton({
 
   Widget _label() {
     final now = working;
-    if (now == null) return Text(label, textAlign: .center);
-    return Semantics(
-      liveRegion: true,
-      child: Row(
-        mainAxisAlignment: .center,
-        spacing: AppSpacing.sm,
-        children: [
-          const AdaptiveSpinner(),
-          Flexible(child: Text(now, textAlign: .center)),
-        ],
-      ),
-    );
+    if (now != null) {
+      return Semantics(
+        liveRegion: true,
+        child: _beside(const AdaptiveSpinner(), now),
+      );
+    }
+    return switch (icon) {
+      final icon? => _beside(AdaptiveIcon(icon), label),
+      null => Text(label, textAlign: .center),
+    };
   }
+
+  static Widget _beside(Widget drawing, String words) => Row(
+    mainAxisSize: .min,
+    spacing: AppSpacing.sm,
+    children: [
+      drawing,
+      Flexible(child: Text(words, textAlign: .center)),
+    ],
+  );
 
   ButtonStyle _style(BuildContext context) {
     final isWorking = working != null;
     return ButtonStyle(
       animationDuration: AppMotion.touch,
-      minimumSize: const WidgetStatePropertyAll(Size(64, AppSizes.button)),
+      minimumSize: WidgetStatePropertyAll(Size(64, height)),
       padding: const WidgetStatePropertyAll(
         .symmetric(horizontal: 18, vertical: AppSpacing.sm),
       ),

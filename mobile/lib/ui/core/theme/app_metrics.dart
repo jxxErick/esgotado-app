@@ -35,6 +35,7 @@ abstract final class AppLines {
 
 abstract final class AppSizes {
   static const button = 52.0;
+  static const field = 48.0;
   static const icon = 24.0;
 
   /// The least that a finger hits without trouble, by the rules of each system.

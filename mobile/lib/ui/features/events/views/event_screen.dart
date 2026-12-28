@@ -6,7 +6,9 @@ import 'package:soldout/domain/models/result.dart';
 import 'package:soldout/ui/core/failure_words.dart';
 import 'package:soldout/ui/core/widgets/adaptive_bar.dart';
 import 'package:soldout/ui/core/widgets/adaptive_icon_button.dart';
-import 'package:soldout/ui/core/widgets/event_failure_page.dart';
+import 'package:soldout/ui/core/widgets/attention.dart';
+import 'package:soldout/ui/core/widgets/blank_lines.dart';
+import 'package:soldout/ui/core/widgets/failure_page.dart';
 import 'package:soldout/ui/core/widgets/page_margins.dart';
 import 'package:soldout/ui/core/widgets/passing_notice.dart';
 import 'package:soldout/ui/features/events/view_models/event_view_model.dart';
@@ -38,7 +40,6 @@ class const EventScreen({
 
 class _EventScreenState extends State<EventScreen> {
   final GlobalKey _title = GlobalKey();
-  late final AppLifecycleListener _attention;
 
   /// The poster has gone up, and the name of the event with it.
   var _isTitleGone = false;
@@ -46,50 +47,41 @@ class _EventScreenState extends State<EventScreen> {
   EventViewModel get _viewModel => widget.viewModel;
 
   @override
-  void initState() {
-    super.initState();
-    _attention = AppLifecycleListener(
-      onHide: _viewModel.pause,
-      onShow: _viewModel.resume,
+  Widget build(BuildContext context) => Attention(
+    onGone: _viewModel.pause,
+    onBack: _viewModel.resume,
+    child: ListenableBuilder(
+      listenable: Listenable.merge([
+        _viewModel,
+        _viewModel.load,
+        _viewModel.joinLine,
+      ]),
+      builder: (context, _) => _screen(),
+    ),
+  );
+
+  Widget _screen() {
+    final event = _viewModel.state.event;
+    final failure = _viewModel.state.failure;
+    return Scaffold(
+      appBar: AdaptiveBar(
+        title: event?.title ?? '',
+        isOnPoster: failure == null,
+        showsTitle: _isTitleGone,
+        onBack: widget.onBack,
+        actions: [if (event != null) _shareButton(event)],
+      ),
+      body: failure == null
+          ? PageMargins(builder: (_, margins) => _page(event, margins))
+          : FailurePage(
+              failure: failure,
+              isTryingAgain: _viewModel.load.isRunning,
+              onTryAgain: () => unawaited(_viewModel.load.execute()),
+              onSeeEvents: widget.onBack,
+            ),
+      bottomNavigationBar: event == null ? null : _action(event),
     );
   }
-
-  @override
-  void dispose() {
-    _attention.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([
-      _viewModel,
-      _viewModel.load,
-      _viewModel.joinLine,
-    ]),
-    builder: (context, _) {
-      final event = _viewModel.state.event;
-      final failure = _viewModel.state.failure;
-      return Scaffold(
-        appBar: AdaptiveBar(
-          title: event?.title ?? '',
-          isOnPoster: failure == null,
-          showsTitle: _isTitleGone,
-          onBack: widget.onBack,
-          actions: [if (event != null) _shareButton(event)],
-        ),
-        body: failure == null
-            ? PageMargins(builder: (_, margins) => _page(event, margins))
-            : EventFailurePage(
-                failure: failure,
-                isTryingAgain: _viewModel.load.isRunning,
-                onTryAgain: () => unawaited(_viewModel.load.execute()),
-                onSeeEvents: widget.onBack,
-              ),
-        bottomNavigationBar: event == null ? null : _action(event),
-      );
-    },
-  );
 
   Widget _page(EventDetails? event, EdgeInsets margins) =>
       NotificationListener<ScrollUpdateNotification>(
@@ -108,7 +100,10 @@ class _EventScreenState extends State<EventScreen> {
               Padding(
                 padding: margins,
                 child: event == null
-                    ? const BlankEventPage()
+                    ? const BlankLines(
+                        label: 'Carregando o evento',
+                        widths: [0.6, 0.4, 1, 1, 1],
+                      )
                     : EventPage(
                         event: event,
                         seats: _viewModel.state.seats,

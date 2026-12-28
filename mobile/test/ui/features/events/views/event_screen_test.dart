@@ -11,10 +11,10 @@ import 'package:soldout/domain/models/server_clock.dart';
 import 'package:soldout/ui/core/theme/app_colors.dart';
 import 'package:soldout/ui/core/widgets/action_button.dart';
 import 'package:soldout/ui/core/widgets/adaptive_bar.dart';
+import 'package:soldout/ui/core/widgets/blank_lines.dart';
 import 'package:soldout/ui/core/widgets/long_wait_note.dart';
 import 'package:soldout/ui/core/widgets/poster_title.dart';
 import 'package:soldout/ui/features/events/view_models/event_view_model.dart';
-import 'package:soldout/ui/features/events/views/event_page.dart';
 import 'package:soldout/ui/features/events/views/event_screen.dart';
 
 import '../../../../fakes/fake_event_repository.dart';
@@ -408,7 +408,7 @@ void main() {
       events.delay = never();
       await pumpScreen(tester, screenOf(), isMoving: true);
 
-      expect(find.byType(BlankEventPage), findsOneWidget);
+      expect(find.byType(BlankLines), findsOneWidget);
       expect(find.byType(ActionButton), findsNothing);
       expect(find.byType(LongWaitNote), findsNothing);
       await tester.pump(const Duration(seconds: 4));

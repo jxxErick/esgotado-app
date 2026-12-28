@@ -5,8 +5,12 @@ import 'package:material_ui/material_ui.dart';
 enum AppIcon(final IconData _android, final IconData _iPhone) {
   account(Icons.person_outline, CupertinoIcons.person),
   back(Icons.arrow_back, CupertinoIcons.back),
+
+  /// The set of the iPhone has none.
+  bank(Icons.account_balance_outlined, Icons.account_balance_outlined),
   chosen(Icons.check, CupertinoIcons.check_mark),
   close(Icons.close, CupertinoIcons.xmark),
+  copy(Icons.copy_outlined, CupertinoIcons.doc_on_doc),
   events(Icons.article_outlined, CupertinoIcons.doc_plaintext),
   fold(Icons.expand_less, CupertinoIcons.chevron_up),
   info(Icons.info_outline, CupertinoIcons.info_circle),

@@ -19,6 +19,20 @@ void main() {
     expectSaid(tester, 'C7 guardado', isNew: false);
   });
 
+  testWidgets('unless it came in the place of something else', (tester) async {
+    await pumpScreen(
+      tester,
+      const SaidOnce(
+        news: 'ROCK10',
+        isSaidAtFirst: true,
+        child: Text('ROCK10'),
+      ),
+      isMoving: true,
+    );
+
+    expectSaid(tester, 'ROCK10', isNew: false);
+  });
+
   testWidgets('what changes is news, but not for long', (tester) async {
     await show(tester, null);
 

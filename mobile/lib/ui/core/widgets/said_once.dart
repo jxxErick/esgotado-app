@@ -9,6 +9,9 @@ class const SaidOnce({
   /// The [child] is said when this changes, unless it is to null.
   required final Object? news,
   required final Widget child,
+
+  /// It comes in the place of something else, and that is news too.
+  final bool isSaidAtFirst = false,
   super.key,
 }) extends StatefulWidget {
   @override
@@ -22,9 +25,18 @@ class _SaidOnceState extends State<SaidOnce> {
   Timer? _wait;
 
   @override
+  void initState() {
+    super.initState();
+    if (widget.isSaidAtFirst) _sayIt();
+  }
+
+  @override
   void didUpdateWidget(SaidOnce oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.news == oldWidget.news) return;
+    if (widget.news != oldWidget.news) _sayIt();
+  }
+
+  void _sayIt() {
     _wait?.cancel();
     _isNew = widget.news != null;
     if (_isNew) {

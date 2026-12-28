@@ -26,10 +26,16 @@ class const AdaptiveBar({
   @override
   Widget build(BuildContext context) {
     final words = isOnPoster ? AppColors.card : AppColors.ink;
+    // On the iPhone, what can be touched in a bar has a color of its own.
+    final icons = switch (Theme.of(context).platform) {
+      .iOS || .macOS when !isOnPoster => AppColors.vermilionDeep,
+      _ => words,
+    };
     return AppBar(
       toolbarHeight: _height,
       backgroundColor: isOnPoster ? AppColors.vermilion : null,
       foregroundColor: words,
+      iconTheme: IconThemeData(color: icons),
       titleTextStyle: AppText.bodyOf(context).strong.copyWith(color: words),
       excludeHeaderSemantics: !showsTitle,
       leading: AdaptiveIconButton(.back, label: 'Voltar', onPressed: onBack),

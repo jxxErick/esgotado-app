@@ -4,6 +4,9 @@ import 'package:soldout/ui/core/theme/app_metrics.dart';
 import 'package:soldout/ui/core/theme/app_text.dart';
 
 /// A field with its name above, where it can still be read while typing.
+///
+/// A screen reader hears the name, what was typed and what is wrong with it as
+/// one thing.
 class const LabeledField({
   required final String label,
   final TextEditingController? controller,
@@ -12,44 +15,80 @@ class const LabeledField({
   final String? error,
   final ValueChanged<String>? onChanged,
   final ValueChanged<String>? onSubmitted,
+
+  /// The person opened the field to type in it.
+  final bool autofocus = false,
+
+  /// A code, that no dictionary knows.
+  final bool isCode = false,
+
+  /// Does something with what was typed. It goes at the end of the field or,
+  /// when the letters are large, below it.
+  final Widget? action,
   super.key,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final support = AppText.supportOf(context);
+    final isLarge = AppText.isLargeOf(context);
+    return Column(
+      mainAxisSize: .min,
+      crossAxisAlignment: .stretch,
+      spacing: AppSpacing.sm,
+      children: [
+        ExcludeSemantics(
+          child: Text(
+            label,
+            style: support.strong.copyWith(color: AppColors.ink),
+          ),
+        ),
+        if (action == null || isLarge)
+          _field(context)
+        else
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: .stretch,
+              spacing: AppSpacing.sm,
+              children: [
+                Expanded(child: _field(context)),
+                ?action,
+              ],
+            ),
+          ),
+        if (error case final error?)
+          ExcludeSemantics(
+            child: Text(error, style: support.copyWith(color: AppColors.red)),
+          ),
+        if (isLarge) ?action,
+      ],
+    );
+  }
+
+  Widget _field(BuildContext context) {
     final InputDecorationThemeData(
       :errorBorder,
       :focusedErrorBorder,
     ) = Theme.of(context)
         .inputDecorationTheme;
-    final refusal = error;
     return MergeSemantics(
-      child: Column(
-        mainAxisSize: .min,
-        crossAxisAlignment: .stretch,
-        spacing: AppSpacing.sm,
-        children: [
-          Text(label, style: support.strong.copyWith(color: AppColors.ink)),
-          TextField(
-            controller: controller,
-            onChanged: onChanged,
-            onSubmitted: onSubmitted,
-            decoration: refusal == null
-                ? const InputDecoration()
-                : InputDecoration(
-                    enabledBorder: errorBorder,
-                    focusedBorder: focusedErrorBorder,
-                  ),
-          ),
-          if (refusal != null)
-            Semantics(
-              liveRegion: true,
-              child: Text(
-                refusal,
-                style: support.copyWith(color: AppColors.red),
-              ),
-            ),
-        ],
+      child: Semantics(
+        label: [label, ?error].join('\n'),
+        liveRegion: error != null,
+        child: TextField(
+          controller: controller,
+          onChanged: onChanged,
+          onSubmitted: onSubmitted,
+          autofocus: autofocus,
+          autocorrect: !isCode,
+          enableSuggestions: !isCode,
+          textCapitalization: isCode ? .characters : .none,
+          decoration: error == null
+              ? const InputDecoration()
+              : InputDecoration(
+                  enabledBorder: errorBorder,
+                  focusedBorder: focusedErrorBorder,
+                ),
+        ),
       ),
     );
   }

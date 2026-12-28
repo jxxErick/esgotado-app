@@ -20,6 +20,11 @@ Future<void> main() async {
         kind: .secondary,
         onPressed: touch,
       ),
+      'with an icon': ActionButton(
+        label: 'Copiar código Pix',
+        icon: .copy,
+        onPressed: touch,
+      ),
       'working': ActionButton(
         label: 'Reservar 2 assentos',
         working: 'Reservando…',

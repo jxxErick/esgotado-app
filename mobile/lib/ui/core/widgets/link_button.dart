@@ -11,13 +11,16 @@ class const LinkButton({
   required final VoidCallback onPressed,
   final AppIcon? icon,
 
+  /// This is not the time for it.
+  final bool isOff = false,
+
   /// "Soltando…". While there is one, the button takes no other touch.
   final String? working,
   super.key,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) => TextButton(
-    onPressed: working == null ? onPressed : null,
+    onPressed: working == null && !isOff ? onPressed : null,
     clipBehavior: Clip.none,
     style: ButtonStyle(
       // The words are at the edge of the column, like everything else in it.
@@ -41,7 +44,10 @@ class const LinkButton({
         mainAxisSize: .min,
         spacing: AppSpacing.xs,
         children: [
-          AdaptiveIcon(icon, color: AppColors.vermilionDeep),
+          AdaptiveIcon(
+            icon,
+            color: isOff ? AppColors.inkSoft : AppColors.vermilionDeep,
+          ),
           Flexible(child: Text(label)),
         ],
       ),

@@ -1,7 +1,9 @@
 import 'package:alchemist/alchemist.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:soldout/ui/core/theme/app_metrics.dart';
 import 'package:soldout/ui/core/theme/app_theme.dart';
+import 'package:soldout/ui/core/widgets/action_button.dart';
 import 'package:soldout/ui/core/widgets/labeled_field.dart';
 
 import '../../on_both_phones.dart';
@@ -20,6 +22,16 @@ Future<void> main() async {
         label: 'Cupom',
         controller: TextEditingController(text: 'ROCK10'),
         error: 'Este cupom venceu em 20 de dezembro. Tente outro.',
+      ),
+      'with an action': LabeledField(
+        label: 'Código do cupom',
+        controller: TextEditingController(text: 'ROCK10'),
+        action: ActionButton(
+          label: 'Aplicar',
+          kind: .secondary,
+          height: AppSizes.field,
+          onPressed: () {},
+        ),
       ),
       'larger letters': MediaQuery.withClampedTextScaling(
         minScaleFactor: 2,
