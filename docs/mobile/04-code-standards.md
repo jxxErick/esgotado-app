@@ -238,6 +238,8 @@ Só o `config/` conhece a coluna da direita.
 
 **O banco, os isolates e a rede não seguem o relógio do teste.** Quem passa por eles espera com o `settleForReal` ou o `waitFor` (`test/config/real_time.dart`). Prazo e reconexão são testados com o relógio parado (`fake_async`), sem esperar de verdade.
 
+**O teste vale em qualquer fuso.** O CI está em UTC, e o PC, três horas atrás. As horas do teste são todas em UTC, e a que aparece na tela ele calcula com o `hourWords`, como a tela faz. Uma hora local no meio das outras fazia uma reserva vencer só no CI, e lá o teste nunca terminava.
+
 **O contraste é medido por um teste nosso** (`ReadableText`). O do `flutter_test` procura na tela o texto do leitor de tela, então pula os títulos em maiúsculas, e mede a borda cinza das letras finas.
 
 **O que o leitor de tela emoldura também** (`EachOnItsOwn`). O Flutter pode juntar um texto ao que está em volta dele, e aí a moldura do leitor abraça os botões vizinhos como se fossem a mesma coisa. Com o que ele diz sozinho, como "Reconectando…", é pior: qualquer toque em volta repete o aviso. Nos dois casos, o texto precisa de um `Semantics(container: true)`. O nome de uma janela fica de fora da regra: ele é falado quando ela abre, e o leitor não para nele.

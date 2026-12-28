@@ -14,6 +14,7 @@ import 'package:soldout/domain/models/seat.dart';
 import 'package:soldout/domain/models/seat_map.dart';
 import 'package:soldout/domain/models/seat_view.dart';
 import 'package:soldout/domain/models/server_clock.dart';
+import 'package:soldout/ui/core/date_words.dart';
 import 'package:soldout/ui/core/money_words.dart';
 import 'package:soldout/ui/core/widgets/action_button.dart';
 import 'package:soldout/ui/core/widgets/long_wait_note.dart';
@@ -81,7 +82,9 @@ void main() {
 
   /// Ten minutes before the end of the hold, and a week before the event.
   final now = DateTime.utc(2027, 1, 10, 13, 24);
-  final until = DateTime(2027, 1, 10, 10, 34);
+
+  /// The hour of its end, where the test is running.
+  final until = someHold().expiresAt.hourWords;
   Future<void> never() => Completer<void>().future;
 
   SeatMap mapOf({Map<String, SeatStatus> stalls = const {}}) => SeatMap(
@@ -399,9 +402,9 @@ void main() {
     });
 
     testWidgets('lets the seats go, but only after a question', (tester) async {
-      holds.open.value = {'event-1': someHold(expiresAt: until)};
+      holds.open.value = {'event-1': someHold()};
       await open(tester);
-      expect(find.text('Guardados para você até as 10:34'), findsOneWidget);
+      expect(find.text('Guardados para você até as $until'), findsOneWidget);
 
       await touch(tester, 'Soltar os assentos');
       expect(
@@ -428,10 +431,10 @@ void main() {
 
     testWidgets('of one seat speaks of one', (tester) async {
       holds.open.value = {
-        'event-1': someHold(expiresAt: until, seats: [aSeat('C7')]),
+        'event-1': someHold(seats: [aSeat('C7')]),
       };
       await open(tester);
-      expect(find.text('Guardado para você até as 10:34'), findsOneWidget);
+      expect(find.text('Guardado para você até as $until'), findsOneWidget);
 
       await touch(tester, 'Soltar o assento');
 
@@ -469,11 +472,7 @@ void main() {
     }) async {
       holds
         ..failures.add(_hasAnother)
-        ..truth = someHold(
-          id: 'hold-0',
-          expiresAt: until,
-          seats: [aSeat('C4'), aSeat('C5')],
-        );
+        ..truth = someHold(id: 'hold-0', seats: [aSeat('C4'), aSeat('C5')]);
       await open(tester, chosen: chosen);
       await tester.tap(find.textContaining('Reservar '));
       await tester.pumpAndSettle();
