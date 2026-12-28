@@ -1,3 +1,4 @@
+import 'package:soldout/demo/demo_coupon.dart';
 import 'package:soldout/demo/demo_event.dart';
 import 'package:soldout/demo/demo_venues.dart';
 
@@ -13,6 +14,9 @@ const demoEvents = [
     weekday: DateTime.saturday,
     hour: 21,
     waitingRoomEnabled: true,
+    description:
+        'Três bandas da cidade e um palco só. Com o cupom ${DemoCoupon.code}, '
+        'o ingresso sai ${DemoCoupon.percentOff}% mais barato.',
   ),
   DemoEvent(
     number: 2,
@@ -40,6 +44,7 @@ const demoEvents = [
     description:
         'Quatro comediantes da cidade dividem o palco, com quinze minutos para '
         'cada um. Não recomendado para menores de 16 anos.',
+    bought: [(sector: 0, row: 2, number: 7), (sector: 0, row: 2, number: 8)],
   ),
   DemoEvent(
     number: 4,

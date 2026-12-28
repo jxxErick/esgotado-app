@@ -25,6 +25,9 @@ class const DemoEvent({
   final String? description,
   final bool waitingRoomEnabled = false,
   final bool isSoldOut = false,
+
+  /// The seats that the person has since before the demo.
+  final List<({int sector, int row, int number})> bought = const [],
 }) {
   static const maxSeatsPerOrder = 4;
 
@@ -35,6 +38,11 @@ class const DemoEvent({
 
   String seatId({required int sector, required int row, required int number}) =>
       _idWith(sector: sector + 1, row: row + 1, seat: number);
+
+  Set<String> get boughtSeatIds => {
+    for (final (:sector, :row, :number) in bought)
+      seatId(sector: sector, row: row, number: number),
+  };
 
   /// Always after today, at the time that the clocks of the place will show.
   DateTime startsAt(DateTime today) {

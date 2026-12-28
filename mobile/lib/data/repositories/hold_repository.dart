@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:soldout/domain/models/hold.dart';
+import 'package:soldout/domain/models/priced_hold.dart';
 import 'package:soldout/domain/models/result.dart';
 
 /// The seats that the server keeps for the person until the payment.
@@ -19,6 +20,10 @@ abstract interface class HoldRepository {
   /// One that this phone did not know of: it was made on the site, or before
   /// the app was closed.
   Future<Result<Hold>> find(String holdId);
+
+  /// What each seat costs. A [coupon] counts in the prices, and none of its
+  /// uses is taken.
+  Future<Result<PricedHold>> price(String holdId, {String? coupon});
 
   /// The hold as it is now. When the server does not say, as the clock tells.
   Future<Hold> refresh(Hold hold);

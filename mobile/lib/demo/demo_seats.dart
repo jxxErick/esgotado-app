@@ -51,6 +51,11 @@ class DemoSeats(final DemoEvent event) {
 
   Iterable<DemoSeat> get _all => _sectors.expand((it) => it).expand((it) => it);
 
+  List<DemoSeat> withIds(Set<String> ids) => [
+    for (final seat in _all)
+      if (ids.contains(seat.id)) seat,
+  ];
+
   Map<String, Object?> toMapJson(DateTime today) => {
     'eventId': event.id,
     'title': event.title,
@@ -84,11 +89,7 @@ class DemoSeats(final DemoEvent event) {
 
   /// All of the seats for whoever asks, or null and none of them.
   List<DemoSeat>? hold(List<String> seatIds) {
-    final wanted = {...seatIds};
-    final seats = [
-      for (final seat in _all)
-        if (wanted.contains(seat.id)) seat,
-    ];
+    final seats = withIds({...seatIds});
     if (seats.any((seat) => !seat.isFree)) return null;
     turn(seats, .held);
     return seats;
@@ -166,20 +167,26 @@ class DemoSeats(final DemoEvent event) {
       for (var row = 0; row < rows; row++)
         [
           for (var number = 1; number <= seatsPerRow; number++)
-            DemoSeat(
-              id: event.seatId(sector: index, row: row, number: number),
-              sector: name,
-              row: _labelOf(row),
-              number: number,
-              price: event.prices[index],
-              status:
-                  event.isSoldOut ||
-                      _random.nextDouble() < 0.7 * pow(1 - row / rows, 2)
-                  ? .sold
-                  : .available,
+            _drawn(
+              DemoSeat(
+                id: event.seatId(sector: index, row: row, number: number),
+                sector: name,
+                row: _labelOf(row),
+                number: number,
+                price: event.prices[index],
+                status: .available,
+              ),
+              chance: 0.7 * pow(1 - row / rows, 2),
             ),
         ],
     ];
+  }
+
+  /// The seat, sold or not. The draw is the same whatever the person bought.
+  DemoSeat _drawn(DemoSeat seat, {required double chance}) {
+    final isGone = event.isSoldOut || _random.nextDouble() < chance;
+    if (isGone || event.boughtSeatIds.contains(seat.id)) seat.status = .sold;
+    return seat;
   }
 
   /// A, B… Z, AA, AB…, as in the catalog.

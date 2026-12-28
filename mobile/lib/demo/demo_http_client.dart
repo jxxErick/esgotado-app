@@ -9,13 +9,20 @@ import 'package:soldout/demo/demo_event.dart';
 import 'package:soldout/demo/demo_events.dart';
 import 'package:soldout/demo/demo_holds.dart';
 import 'package:soldout/demo/demo_login.dart';
+import 'package:soldout/demo/demo_orders.dart';
 import 'package:soldout/demo/demo_seats.dart';
 
 /// The server of the demo, which lives inside the app: the routes and the JSON
 /// of the API, and nothing ever leaves the phone.
 ///
 /// The contract test asks it what the real API was asked, and compares.
-class DemoHttpClient extends http.BaseClient {
+class DemoHttpClient() extends http.BaseClient {
+  this {
+    for (final event in demoEvents.where((it) => it.bought.isNotEmpty)) {
+      _orders.remember(event, _seatsOf(event).withIds(event.boughtSeatIds));
+    }
+  }
+
   static const _categories = {
     'SHOW',
     'FESTIVAL',
@@ -33,10 +40,12 @@ class DemoHttpClient extends http.BaseClient {
   };
   final _seats = <String, DemoSeats>{};
   final _holds = DemoHolds();
+  late final _orders = DemoOrders(_holds);
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     final http.BaseRequest(:method, :url) = request;
+    _catchUp();
     final answer = switch ((method, url.pathSegments)) {
       ('GET', ['api', 'catalog', 'events']) => _showcase(url.queryParameters),
       ('GET', ['api', 'catalog', 'events', final id]) => _of(
@@ -51,15 +60,28 @@ class DemoHttpClient extends http.BaseClient {
         id,
         (event) => _live(_seatsOf(event)),
       ),
-      (_, ['api', 'booking', 'holds', ...])
+      (
+        _,
+        ['api', 'booking', 'holds' || 'orders', ...] ||
+            ['api', 'payments', ...],
+      )
           when !request.headers.containsKey(HttpHeaders.authorizationHeader) =>
         _nobody,
       ('POST', ['api', 'booking', 'holds']) => _hold(
         jsonDecode(await request.finalize().bytesToString()),
         key: request.headers['Idempotency-Key'],
       ),
-      ('GET', ['api', 'booking', 'holds', final id]) => _holds.find(id),
+      ('GET', ['api', 'booking', 'holds', final id]) => _holds.find(
+        id,
+        coupon: url.queryParameters['coupon'],
+      ),
       ('DELETE', ['api', 'booking', 'holds', final id]) => _holds.release(id),
+      ('POST', ['api', 'booking', 'orders']) => _orders.place(
+        jsonDecode(await request.finalize().bytesToString()),
+      ),
+      ('GET', ['api', 'booking', 'orders']) => _orders.all(),
+      ('GET', ['api', 'booking', 'orders', final id]) => _orders.find(id),
+      ('GET', ['api', 'payments', 'orders', final id]) => _orders.paymentOf(id),
       ('POST', ['auth', 'realms', 'soldout', ..., 'token']) => _login(
         Uri.splitQueryString(await request.finalize().bytesToString()),
       ),
@@ -84,10 +106,12 @@ class DemoHttpClient extends http.BaseClient {
     final category = query['category'];
     final page = int.tryParse(query['page'] ?? '0');
     final size = int.tryParse(query['size'] ?? '12');
-    if (page == null || page < 0 || page > 1000) return _refused;
-    if (size == null || size < 1 || size > 50) return _refused;
-    if (category != null && !_categories.contains(category)) return _refused;
-    if (text.length > 100 || city.length > 80) return _refused;
+    if (page == null || page < 0 || page > 1000) return DemoAnswer.refused();
+    if (size == null || size < 1 || size > 50) return DemoAnswer.refused();
+    if (category != null && !_categories.contains(category)) {
+      return DemoAnswer.refused();
+    }
+    if (text.length > 100 || city.length > 80) return DemoAnswer.refused();
 
     final today = clock.now();
     final found = [
@@ -125,7 +149,7 @@ class DemoHttpClient extends http.BaseClient {
         (change) => say('event:seats-changed\ndata: ${jsonEncode(change)}'),
       );
       final pace = Timer.periodic(_pace, (_) {
-        _holds.endLate();
+        _catchUp();
         if (!seats.change()) say(':keep-alive');
       });
       watcher.onCancel = () {
@@ -135,6 +159,12 @@ class DemoHttpClient extends http.BaseClient {
     }),
   );
 
+  /// What was bound to happen since somebody last asked.
+  void _catchUp() {
+    _orders.settle();
+    _holds.endLate();
+  }
+
   DemoAnswer _hold(Object? body, {required String? key}) => switch (body) {
     {'eventId': final String eventId, 'seatIds': final List<Object?> seatIds}
         when key != null =>
@@ -142,7 +172,7 @@ class DemoHttpClient extends http.BaseClient {
         eventId,
         (event) => _holds.hold(_seatsOf(event), seatIds.cast(), key: key),
       ),
-    _ => _refused,
+    _ => DemoAnswer.refused(),
   };
 
   DemoAnswer _login(Map<String, String> form) => switch (form) {
@@ -162,12 +192,5 @@ class DemoHttpClient extends http.BaseClient {
     type: 'unauthenticated',
     title: 'Não autenticado',
     detail: 'Entre na sua conta para continuar.',
-  );
-
-  DemoAnswer get _refused => DemoAnswer.problem(
-    HttpStatus.badRequest,
-    type: 'bad-request',
-    title: 'Dados inválidos',
-    detail: 'Confira os dados enviados.',
   );
 }

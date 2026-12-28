@@ -1,0 +1,11 @@
+{
+  "request": "GET /api/booking/orders",
+  "status": 401,
+  "contentType": "application/problem+json",
+  "body": {
+    "type": "urn:soldout:problem:unauthenticated",
+    "title": "Não autenticado",
+    "status": 401,
+    "detail": "Entre na sua conta para continuar."
+  }
+}

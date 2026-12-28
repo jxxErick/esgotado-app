@@ -9,8 +9,9 @@ class const DemoAnswer(
   final String? type,
   final Stream<List<int>> body = const Stream.empty(),
 }) {
+  /// An object, or a list of them.
   factory json(
-    Map<String, Object?> json, {
+    Object json, {
     int status = HttpStatus.ok,
     String type = 'application/json',
   }) => DemoAnswer(
@@ -32,6 +33,21 @@ class const DemoAnswer(
     'detail': detail,
     ...extras,
   });
+
+  factory refused() => DemoAnswer.problem(
+    HttpStatus.badRequest,
+    type: 'bad-request',
+    title: 'Dados inválidos',
+    detail: 'Confira os dados enviados.',
+  );
+
+  /// A rule of the business that the request goes against.
+  factory broken(String detail) => DemoAnswer.problem(
+    HttpStatus.unprocessableEntity,
+    type: 'business-rule',
+    title: 'Não foi possível concluir',
+    detail: detail,
+  );
 
   factory notFound(String detail) => DemoAnswer.problem(
     HttpStatus.notFound,

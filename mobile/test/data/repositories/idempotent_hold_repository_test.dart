@@ -8,12 +8,16 @@ import 'package:http/testing.dart';
 import 'package:soldout/data/repositories/idempotent_hold_repository.dart';
 import 'package:soldout/data/services/booking_api_service.dart';
 import 'package:soldout/data/services/http/api_http_client.dart';
+import 'package:soldout/domain/models/coupon.dart';
 import 'package:soldout/domain/models/failure.dart';
 import 'package:soldout/domain/models/hold.dart';
 import 'package:soldout/domain/models/money.dart';
 import 'package:soldout/domain/models/named_seat.dart';
+import 'package:soldout/domain/models/priced_hold.dart';
 import 'package:soldout/domain/models/result.dart';
 import 'package:soldout/domain/models/server_clock.dart';
+import 'package:soldout/domain/models/ticket_price.dart';
+import 'package:soldout/domain/models/ticket_type.dart';
 
 void main() {
   final now = DateTime.utc(2027, 1, 10, 13, 24);
@@ -59,10 +63,19 @@ void main() {
     'detail': 'Não deu: $type.',
   });
 
+  Map<String, Object?> option(String type, List<double> amounts) => {
+    'type': type,
+    'unitPrice': amounts[0],
+    'serviceFee': amounts[1],
+    'total': amounts[2],
+  };
+
   Future<http.Response> give({
     String id = 'h1',
     String status = 'ACTIVE',
     int http = 201,
+    List<Object?> options = const [],
+    Object? coupon,
   }) => say(http, {
     'holdId': id,
     'eventId': 'e1',
@@ -76,11 +89,11 @@ void main() {
           'row': 'C',
           'number': 7,
           'price': 180.0,
-          'options': <Object?>[],
+          'options': options,
         },
     ],
     'total': 180.0,
-    'coupon': null,
+    'coupon': coupon,
   });
 
   const c7 = NamedSeat(
@@ -291,6 +304,93 @@ void main() {
         isA<OfflineFailure>(),
       );
     });
+  });
+
+  group('the prices', () {
+    Future<Result<PricedHold>> price({String? coupon, DateTime? at_}) =>
+        at(at_ ?? now, () => holds.price('h1', coupon: coupon));
+
+    PricedHold pricesOf(Result<PricedHold> result) => switch (result) {
+      Ok(:final value) => value,
+      Failed(:final failure) => fail('Got $failure'),
+    };
+
+    test('are of each seat, by the type of the ticket', () async {
+      answers = [
+        () => give(
+          http: 200,
+          options: [
+            option('FULL', [180, 18, 198]),
+            option('HALF', [90, 9, 99]),
+            option('SENIOR', [60, 6, 66]),
+          ],
+        ),
+      ];
+
+      final priced = pricesOf(await price());
+
+      expect(priced.hold, open());
+      expect(priced.coupon, isNull);
+      expect(priced.prices, {
+        'c7': {
+          TicketType.full: const TicketPrice(
+            price: Money(18000),
+            fee: Money(1800),
+            total: Money(19800),
+          ),
+          TicketType.half: const TicketPrice(
+            price: Money(9000),
+            fee: Money(900),
+            total: Money(9900),
+          ),
+        },
+      });
+      expect(asked.single.url.path, '/api/booking/holds/h1');
+      expect(asked.single.url.queryParameters, isEmpty);
+      expect(holds.open.value, {'e1': open()});
+    });
+
+    test('come with the coupon that was asked for', () async {
+      answers = [
+        () => give(http: 200, coupon: {'code': 'ROCK10', 'percentOff': 10}),
+      ];
+
+      final priced = pricesOf(await price(coupon: ' rock10'));
+
+      expect(priced.coupon, const Coupon(code: 'ROCK10', percentOff: 10));
+      expect(asked.single.url.queryParameters, {'coupon': ' rock10'});
+    });
+
+    test('of a coupon that is worth nothing are a no', () async {
+      answers = [() => refuse(422, 'business-rule')];
+
+      final failure = failureOf(await price(coupon: 'NAO'));
+
+      expect((failure as ServerFailure).detail, 'Não deu: business-rule.');
+    });
+
+    test('of a hold that is over are none, and it is forgotten', () async {
+      answers = [give, () => give(status: 'EXPIRED', http: 200)];
+      await hold(['c7']);
+
+      final priced = pricesOf(await price());
+
+      expect(priced.hold.status, HoldStatus.expired);
+      expect(priced.prices, isEmpty);
+      expect(holds.open.value, isEmpty);
+    });
+
+    test(
+      'say it is over when the time is up, even before the server',
+      () async {
+        answers = [() => give(http: 200)];
+
+        final priced = pricesOf(await price(at_: inTenMinutes));
+
+        expect(priced.hold.status, HoldStatus.expired);
+        expect(holds.open.value, isEmpty);
+      },
+    );
   });
 
   group('looking at it again', () {

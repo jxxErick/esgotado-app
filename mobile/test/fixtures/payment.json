@@ -1,0 +1,18 @@
+{
+  "request": "GET /api/payments/orders/00000000-0000-4000-8000-000000000031",
+  "after": "order",
+  "signed": true,
+  "status": 200,
+  "contentType": "application/json",
+  "body": {
+    "paymentId": "00000000-0000-4000-8000-000000000032",
+    "orderId": "00000000-0000-4000-8000-000000000031",
+    "status": "AWAITING_PAYMENT",
+    "method": "PIX",
+    "amount": 52.73,
+    "chargeId": "00000000-0000-4000-8000-000000000033",
+    "pixCopyPaste": "00020101021226770014br.gov.bcb.pix2555pix.esgotado.dev/qr/v2/00000000000000000000000000000000520400005303986540552.735802BR5918ESGOTADO INGRESSOS6009SAO PAULO62070503***63040000",
+    "expiresAt": "2035-03-18T00:10:00Z",
+    "approvedAt": null
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "request": "GET /api/booking/orders/00000000-0000-4000-8000-000000000000",
+  "signed": true,
+  "status": 404,
+  "contentType": "application/problem+json",
+  "body": {
+    "detail": "Pedido não encontrado.",
+    "status": 404,
+    "title": "Não encontrado",
+    "type": "urn:soldout:problem:not-found"
+  }
+}

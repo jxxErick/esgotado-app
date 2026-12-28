@@ -2,7 +2,9 @@ import 'dart:io';
 
 import 'package:clock/clock.dart';
 import 'package:soldout/demo/demo_answer.dart';
+import 'package:soldout/demo/demo_coupon.dart';
 import 'package:soldout/demo/demo_event.dart';
+import 'package:soldout/demo/demo_hold.dart';
 import 'package:soldout/demo/demo_seats.dart';
 
 /// What the person holds in the demo, by the rules of the API: all of the seats
@@ -10,7 +12,7 @@ import 'package:soldout/demo/demo_seats.dart';
 class DemoHolds {
   static const _timeToPay = Duration(minutes: 10);
 
-  final _holds = <_Hold>[];
+  final _holds = <DemoHold>[];
 
   /// The same [key] gives the same hold, whatever became of it.
   DemoAnswer hold(
@@ -18,18 +20,13 @@ class DemoHolds {
     List<String> seatIds, {
     required String key,
   }) {
-    endLate();
     if (_first((hold) => hold.key == key) case final before?) {
       return _made(before);
     }
     if (seatIds.length > DemoEvent.maxSeatsPerOrder) {
-      return DemoAnswer.problem(
-        HttpStatus.unprocessableEntity,
-        type: 'business-rule',
-        title: 'Não foi possível concluir',
-        detail:
-            'Neste evento dá para segurar até ${DemoEvent.maxSeatsPerOrder} '
-            'assentos por vez.',
+      return DemoAnswer.broken(
+        'Neste evento dá para segurar até ${DemoEvent.maxSeatsPerOrder} '
+        'assentos por vez.',
       );
     }
     if (_first((hold) => hold.isOpen && hold.from == seats) case final open?) {
@@ -47,7 +44,7 @@ class DemoHolds {
         type: 'seat-unavailable',
       );
     }
-    final hold = _Hold(
+    final hold = DemoHold(
       id: 'de30ffff-0000-4000-8000-${'${_holds.length + 1}'.padLeft(12, '0')}',
       key: key,
       from: seats,
@@ -58,18 +55,20 @@ class DemoHolds {
     return _made(hold);
   }
 
-  DemoAnswer find(String id) {
-    endLate();
-    final hold = _first((hold) => hold.id == id);
-    return hold == null ? _notFound : DemoAnswer.json(hold.toJson());
+  /// Looking at the prices with a [coupon] takes nothing from it.
+  DemoAnswer find(String id, {String? coupon}) {
+    final hold = withId(id);
+    if (hold == null) return notFound;
+    if (coupon != null && !DemoCoupon.isIt(coupon)) return refused(coupon);
+    return DemoAnswer.json(hold.toJson(hasCoupon: coupon != null));
   }
 
   DemoAnswer release(String id) {
-    endLate();
-    final hold = _first((hold) => hold.id == id);
-    if (hold == null) return _notFound;
-    if (!hold.isOpen) {
-      return DemoAnswer.conflict('Essa reserva já foi encerrada.');
+    final hold = withId(id);
+    if (hold == null) return notFound;
+    if (!hold.isOpen) return over;
+    if (hold.hasOrder) {
+      return DemoAnswer.conflict('Essa reserva já virou um pedido.');
     }
     hold.end('RELEASED');
     return const DemoAnswer(HttpStatus.noContent);
@@ -79,65 +78,25 @@ class DemoHolds {
   void endLate() {
     final now = clock.now();
     for (final hold in _holds) {
-      if (hold.isOpen && !now.isBefore(hold.expiresAt)) hold.end('EXPIRED');
+      if (hold.isOpen && hold.isPastDueAt(now)) hold.end('EXPIRED');
     }
   }
 
-  _Hold? _first(bool Function(_Hold hold) isIt) =>
+  DemoHold? withId(String id) => _first((hold) => hold.id == id);
+
+  DemoHold? _first(bool Function(DemoHold hold) isIt) =>
       _holds.where(isIt).firstOrNull;
 
-  static DemoAnswer _made(_Hold hold) =>
+  static DemoAnswer _made(DemoHold hold) =>
       DemoAnswer.json(hold.toJson(), status: HttpStatus.created);
 
-  static DemoAnswer get _notFound =>
+  static DemoAnswer get notFound =>
       DemoAnswer.notFound('Reserva não encontrada.');
-}
 
-class _Hold({
-  required final String id,
-  required final String key,
-  required final DemoSeats from,
-  required final DateTime expiresAt,
-  required var List<DemoSeat> seats,
-}) {
-  String status = 'ACTIVE';
+  static DemoAnswer get over =>
+      DemoAnswer.conflict('Essa reserva já foi encerrada.');
 
-  bool get isOpen => status == 'ACTIVE';
-
-  void end(String status) {
-    this.status = status;
-    from.turn(seats, .available);
-    seats = const [];
-  }
-
-  Map<String, Object?> toJson() => {
-    'holdId': id,
-    'eventId': from.event.id,
-    'status': status,
-    'expiresAt': expiresAt.toIso8601String(),
-    'seats': [
-      for (final seat in seats)
-        {
-          'seatId': seat.id,
-          'sectorName': seat.sector,
-          'row': seat.row,
-          'number': seat.number,
-          'price': seat.price,
-          'options': [
-            _option('FULL', seat.price),
-            _option('HALF', seat.price / 2),
-          ],
-        },
-    ],
-    'total': seats.fold<double>(0, (sum, seat) => sum + seat.price),
-    'coupon': null,
-  };
-
-  /// The fee is a tenth of the price.
-  static Map<String, Object?> _option(String type, double price) => {
-    'type': type,
-    'unitPrice': price,
-    'serviceFee': price / 10,
-    'total': price * 1.1,
-  };
+  static DemoAnswer refused(String coupon) => DemoAnswer.broken(
+    'O cupom ${DemoCoupon.normal(coupon)} não vale para este evento.',
+  );
 }

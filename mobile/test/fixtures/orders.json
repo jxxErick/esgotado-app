@@ -1,0 +1,35 @@
+{
+  "request": "GET /api/booking/orders",
+  "signed": true,
+  "status": 200,
+  "contentType": "application/json",
+  "body": [
+    {
+      "orderId": "00000000-0000-4000-8000-000000000017",
+      "holdId": "00000000-0000-4000-8000-000000000018",
+      "eventId": "00000000-0000-4000-8000-000000000001",
+      "eventTitle": "Forró do Sertão",
+      "startsAt": "2035-03-18T01:00:00Z",
+      "status": "CONFIRMED",
+      "paymentMethod": "PIX",
+      "totalAmount": 55.00,
+      "couponCode": null,
+      "ticketEmail": null,
+      "expiresAt": "2035-03-18T00:10:00Z",
+      "createdAt": "2035-03-18T00:00:00Z",
+      "confirmedAt": "2035-03-18T00:01:00Z",
+      "items": [
+        {
+          "seatId": "00000000-0000-4000-8000-000000000005",
+          "sectorName": "Plateia",
+          "row": "A",
+          "number": 1,
+          "ticketType": "FULL",
+          "unitPrice": 50.00,
+          "serviceFee": 5.00,
+          "total": 55.00
+        }
+      ]
+    }
+  ]
+}

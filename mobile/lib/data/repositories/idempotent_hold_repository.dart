@@ -4,12 +4,15 @@ import 'package:soldout/data/models/hold_api_model.dart';
 import 'package:soldout/data/models/hold_status_api_model.dart';
 import 'package:soldout/data/repositories/hold_repository.dart';
 import 'package:soldout/data/services/booking_api_service.dart';
+import 'package:soldout/domain/models/coupon.dart';
 import 'package:soldout/domain/models/failure.dart';
 import 'package:soldout/domain/models/hold.dart';
 import 'package:soldout/domain/models/money.dart';
 import 'package:soldout/domain/models/named_seat.dart';
+import 'package:soldout/domain/models/priced_hold.dart';
 import 'package:soldout/domain/models/result.dart';
 import 'package:soldout/domain/models/server_clock.dart';
+import 'package:soldout/domain/models/ticket_price.dart';
 import 'package:uuid/uuid.dart';
 
 /// Never holds twice what was asked once. An answer may get lost on its way
@@ -56,6 +59,26 @@ class IdempotentHoldRepository({
   Future<Result<Hold>> find(String holdId) async =>
       switch (await _booking.findHold(holdId)) {
         Ok(:final value) => Ok(_keep(_holdOf(value))),
+        Failed(:final failure) => Failed(failure),
+      };
+
+  @override
+  Future<Result<PricedHold>> price(String holdId, {String? coupon}) async =>
+      switch (await _booking.findHold(holdId, coupon: coupon)) {
+        Ok(:final value) => Ok(
+          PricedHold(
+            hold: _keep(_holdOf(value)),
+            prices: {
+              for (final seat in value.seats)
+                seat.seatId: {
+                  for (final option in seat.options)
+                    if (option.type != .unknown)
+                      option.type.type: _priceOf(option),
+                },
+            },
+            coupon: _couponOf(value.coupon),
+          ),
+        ),
         Failed(:final failure) => Failed(failure),
       };
 
@@ -137,6 +160,16 @@ class IdempotentHoldRepository({
         ),
     ],
   );
+
+  static TicketPrice _priceOf(TicketOptionApiModel option) => TicketPrice(
+    price: Money.fromReais(option.unitPrice),
+    fee: Money.fromReais(option.serviceFee),
+    total: Money.fromReais(option.total),
+  );
+
+  static Coupon? _couponOf(CouponApiModel? coupon) => coupon == null
+      ? null
+      : Coupon(code: coupon.code, percentOff: coupon.percentOff);
 
   static HoldStatus _statusOf(HoldStatusApiModel status) => switch (status) {
     .active => .open,

@@ -11,6 +11,7 @@ abstract final class DemoLogin {
   );
 
   static const refreshToken = 'demo-refresh-token';
+  static const email = 'cliente@example.com';
 
   /// How Keycloak answers to who comes in. To a renewal it says the same, but
   /// for the nonce.
@@ -24,7 +25,7 @@ abstract final class DemoLogin {
       if (!isRenewal) 'nonce': code.nonce,
       'name': 'Clara Cliente',
       'preferred_username': 'cliente',
-      'email': 'cliente@example.com',
+      'email': email,
     }),
     'not-before-policy': 0,
     'session_state': 'demo-session',

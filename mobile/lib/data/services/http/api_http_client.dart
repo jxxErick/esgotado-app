@@ -12,6 +12,9 @@ import 'package:soldout/domain/models/result.dart';
 
 typedef Json = Map<String, Object?>;
 
+/// What an answer says or, when it makes no sense, what is wrong with it.
+typedef _Reader<T> = ({T? value, String? wrong}) Function(Object? json);
+
 /// Speaks JSON with the API, and turns all that goes wrong into a [Failure].
 class ApiHttpClient({
   required final http.Client _inner,
@@ -39,8 +42,14 @@ class ApiHttpClient({
         queryParameters: query.isEmpty ? null : query,
       ),
     ),
-    read,
+    _one(read),
   );
+
+  /// Like [get], for the answers that are a list.
+  Future<Result<List<T>>> getAll<T>(
+    String path, {
+    required T Function(Json json) read,
+  }) => _send(http.Request('GET', _siteUrl.replace(path: path)), _many(read));
 
   Future<Result<T>> post<T>(
     String path, {
@@ -52,7 +61,7 @@ class ApiHttpClient({
       ..headers.addAll(headers)
       ..headers[HttpHeaders.contentTypeHeader] = 'application/json'
       ..body = jsonEncode(body),
-    read,
+    _one(read),
   );
 
   /// What is gone has nothing to say.
@@ -63,13 +72,11 @@ class ApiHttpClient({
     Failed(:final failure) => Failed(failure),
   };
 
-  Future<Result<T>> _send<T>(
-    http.Request request,
-    T Function(Json json) read,
-  ) async => switch (await _ask(request)) {
-    Ok(:final value) => await _read(value, read, of: request),
-    Failed(:final failure) => Failed(failure),
-  };
+  Future<Result<T>> _send<T>(http.Request request, _Reader<T> read) async =>
+      switch (await _ask(request)) {
+        Ok(:final value) => await _read(value, read, of: request),
+        Failed(:final failure) => Failed(failure),
+      };
 
   /// The answer as it came, once it is a good one.
   Future<Result<http.Response>> _ask(http.Request request) async {
@@ -101,7 +108,7 @@ class ApiHttpClient({
 
   Future<Result<T>> _read<T>(
     http.Response answer,
-    T Function(Json json) read, {
+    _Reader<T> read, {
     required http.Request of,
   }) async {
     final body = answer.bodyBytes;
@@ -119,14 +126,31 @@ class ApiHttpClient({
     );
   }
 
+  static _Reader<T> _one<T>(T Function(Json json) read) => (json) {
+    if (json is! Json) return (value: null, wrong: 'is not a JSON object');
+    return (value: read(json), wrong: null);
+  };
+
+  static _Reader<List<T>> _many<T>(T Function(Json json) read) => (json) {
+    if (json is! List<Object?>) {
+      return (value: null, wrong: 'is not a JSON list');
+    }
+    return (
+      value: [
+        for (final item in json)
+          // An empty one says what is missing in it.
+          read(item is Json ? item : const {}),
+      ],
+      wrong: null,
+    );
+  };
+
   static ({T? value, String? wrong}) _parsed<T>(
     Uint8List body,
-    T Function(Json json) read,
+    _Reader<T> read,
   ) {
-    final json = _jsonOf(body);
-    if (json == null) return (value: null, wrong: 'is not a JSON object');
     try {
-      return (value: read(json), wrong: null);
+      return read(_jsonOf(body));
     } on CheckedFromJsonException catch (error) {
       // Only names: the values may be personal.
       return (value: null, wrong: 'has a bad ${error.className}.${error.key}');
@@ -137,7 +161,7 @@ class ApiHttpClient({
     answer.bodyBytes,
   )) {
     {'title': final String title, 'detail': final String detail} &&
-        final problem =>
+        final Json problem =>
       ServerFailure(
         status: answer.statusCode,
         type: '${problem['type'] ?? 'about:blank'}',
@@ -177,10 +201,9 @@ class ApiHttpClient({
     detail: detail,
   );
 
-  static Json? _jsonOf(Uint8List body) {
+  static Object? _jsonOf(Uint8List body) {
     try {
-      final Object? json = jsonDecode(utf8.decode(body));
-      return json is Json ? json : null;
+      return jsonDecode(utf8.decode(body));
     } on FormatException {
       return null;
     }

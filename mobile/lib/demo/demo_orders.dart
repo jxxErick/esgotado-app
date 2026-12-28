@@ -1,0 +1,113 @@
+import 'dart:io';
+
+import 'package:clock/clock.dart';
+import 'package:soldout/demo/demo_answer.dart';
+import 'package:soldout/demo/demo_coupon.dart';
+import 'package:soldout/demo/demo_event.dart';
+import 'package:soldout/demo/demo_holds.dart';
+import 'package:soldout/demo/demo_order.dart';
+import 'package:soldout/demo/demo_seats.dart';
+
+/// What the person buys in the demo, by the rules of the API: one order for
+/// each hold, which ends with it unless the money comes before.
+class DemoOrders(final DemoHolds _holds) {
+  /// The oldest first.
+  final _orders = <DemoOrder>[];
+
+  /// The person was here before: the app is not for a stranger to look at.
+  void remember(DemoEvent event, List<DemoSeat> seats) {
+    final then = clock.now().toUtc().subtract(const Duration(days: 9));
+    final order = DemoOrder(
+      number: _orders.length + 1,
+      holdId: 'de30fffe-0000-4000-8000-000000000000',
+      event: event,
+      tickets: {
+        for (final (index, seat) in seats.indexed)
+          seat: index.isEven ? 'FULL' : 'HALF',
+      },
+      method: 'PIX',
+      createdAt: then,
+      expiresAt: then.add(const Duration(minutes: 10)),
+      ticketEmail: null,
+    );
+    _orders.add(order..confirm(order.paidAt));
+  }
+
+  DemoAnswer place(Object? body) {
+    if (body case {
+      'holdId': final String holdId,
+      'tickets': final List<Object?> tickets,
+      'paymentMethod': final String method && ('PIX' || 'CARD'),
+    }) {
+      final coupon = body['couponCode'];
+      final before = _orders.where((order) => order.holdId == holdId);
+      if (before.firstOrNull case final order?) return _placed(order);
+      final hold = _holds.withId(holdId);
+      if (hold == null) return DemoHolds.notFound;
+      if (!hold.isOpen) return DemoHolds.over;
+      if (coupon is String && !DemoCoupon.isIt(coupon)) {
+        return DemoHolds.refused(coupon);
+      }
+      final types = {
+        for (final ticket in tickets)
+          if (ticket case {
+            'seatId': final String seatId,
+            'type': final String type && ('FULL' || 'HALF'),
+          })
+            seatId: type,
+      };
+      final order = DemoOrder(
+        number: _orders.length + 1,
+        holdId: hold.id,
+        event: hold.from.event,
+        tickets: {for (final seat in hold.seats) seat: ?types[seat.id]},
+        method: method,
+        createdAt: clock.now().toUtc(),
+        expiresAt: hold.expiresAt,
+        hasCoupon: coupon != null,
+      );
+      if (order.tickets.length < hold.seats.length) return DemoAnswer.refused();
+      hold.hasOrder = true;
+      _orders.add(order);
+      return _placed(order);
+    }
+    return DemoAnswer.refused();
+  }
+
+  DemoAnswer all() => DemoAnswer.json([
+    for (final order in _orders.reversed) order.toJson(clock.now()),
+  ]);
+
+  DemoAnswer find(String id) => switch (_withId(id)) {
+    final order? => DemoAnswer.json(order.toJson(clock.now())),
+    null => DemoAnswer.notFound('Pedido não encontrado.'),
+  };
+
+  DemoAnswer paymentOf(String orderId) =>
+      switch (_withId(orderId)?.toPaymentJson(clock.now())) {
+        final payment? => DemoAnswer.json(payment),
+        null => DemoAnswer.notFound('Pagamento não encontrado.'),
+      };
+
+  /// The money comes by itself, if there is still time for it.
+  void settle() {
+    final now = clock.now();
+    for (final order in _orders.where((order) => order.isPending)) {
+      final hold = _holds.withId(order.holdId);
+      if (hold == null) continue;
+      if (order.paidAt.isBefore(hold.expiresAt)) {
+        if (now.isBefore(order.paidAt)) continue;
+        order.confirm(order.paidAt);
+        hold.end('CONVERTED', isSold: true);
+      } else if (hold.isPastDueAt(now)) {
+        order.status = 'EXPIRED';
+      }
+    }
+  }
+
+  DemoOrder? _withId(String id) =>
+      _orders.where((order) => order.id == id).firstOrNull;
+
+  static DemoAnswer _placed(DemoOrder order) =>
+      DemoAnswer.json(order.toJson(clock.now()), status: HttpStatus.created);
+}

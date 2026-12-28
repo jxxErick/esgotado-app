@@ -55,6 +55,17 @@ void main() {
     expect(sent.headers['accept'], contains('application/problem+json'));
   });
 
+  test('reads a list', () async {
+    final result = await saying(
+      200,
+      '[{"title":"Sarau"},{"title":"Forró"}]',
+    ).getAll('/api/booking/orders', read: title);
+
+    expect((result as Ok<List<Object?>>).value, ['Sarau', 'Forró']);
+    expect(sent.method, 'GET');
+    expect(sent.url.toString(), 'https://esgotado.invalid/api/booking/orders');
+  });
+
   test('an answer may have nothing to tell', () async {
     final result = await saying(200, '{}').get('/', read: title);
 
@@ -294,6 +305,22 @@ void main() {
         );
       }
       expect(log, everyElement('The answer to GET / is not a JSON object'));
+    });
+
+    test('is anything that is not a list, when there should be one', () async {
+      for (final body in ['<h1>Bem-vindo ao Wi-Fi</h1>', '{}', '']) {
+        expect(
+          await failureOf(saying(200, body).getAll('/', read: title)),
+          isA<ServerFailure>(),
+        );
+      }
+      expect(log, everyElement('The answer to GET / is not a JSON list'));
+    });
+
+    test('is a list with something else in it', () async {
+      await failureOf(saying(200, '[1]').getAll('/', read: _titleOf));
+
+      expect(log, ['The answer to GET / has a bad EventApiModel.title']);
     });
   });
 

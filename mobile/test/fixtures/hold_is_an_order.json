@@ -1,0 +1,13 @@
+{
+  "request": "DELETE /api/booking/holds/00000000-0000-4000-8000-000000000030",
+  "after": "order",
+  "signed": true,
+  "status": 409,
+  "contentType": "application/problem+json",
+  "body": {
+    "detail": "Essa reserva já virou um pedido.",
+    "status": 409,
+    "title": "Conflito",
+    "type": "urn:soldout:problem:conflict"
+  }
+}

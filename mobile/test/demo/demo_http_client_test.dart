@@ -208,7 +208,7 @@ void main() {
     });
 
     /// The answer to a request that leaves now, on the clock of the test.
-    Future<Map<String, Object?>> ask(
+    Future<http.Response> send(
       String method,
       String path, {
       Object? body,
@@ -216,7 +216,7 @@ void main() {
     }) async {
       final request = http.Request(
         method,
-        Uri.https('esgotado.invalid', '/api/booking/$path'),
+        Uri.https('esgotado.invalid', '/api/$path'),
       )..headers['Authorization'] = 'Bearer of-the-demo';
       if (body != null) request.body = jsonEncode(body);
       if (key != null) request.headers['Idempotency-Key'] = key;
@@ -224,8 +224,16 @@ void main() {
         () => Outcome(server.send(request).then(http.Response.fromStream)),
       );
       await time.pass(const Duration(seconds: 1));
-      return jsonOf(answer.value ?? fail('No answer to $path'));
+      return answer.value ?? fail('No answer to $path');
     }
+
+    Future<Map<String, Object?>> ask(
+      String method,
+      String path, {
+      Object? body,
+      String? key,
+    }) async =>
+        jsonOf(await send(method, 'booking/$path', body: body, key: key));
 
     Future<List<String>> freeSeatsIn(String event) async {
       final map = jsonOf(await server.get(seatsOf(event)));
@@ -296,6 +304,112 @@ void main() {
       expect(third['type'], 'urn:soldout:problem:active-hold');
       expect(third['holdId'], second['holdId']);
     });
+
+    group('and pays for', () {
+      late String seat;
+      late String holdId;
+
+      setUp(() async {
+        [seat, ...] = await freeSeatsIn(event);
+        holdId = '${(await hold(event, [seat]))['holdId']}';
+      });
+
+      Future<Map<String, Object?>> place({
+        String method = 'PIX',
+        String type = 'FULL',
+        String? coupon,
+      }) => ask(
+        'POST',
+        'orders',
+        body: {
+          'holdId': holdId,
+          'tickets': [
+            {'seatId': seat, 'type': type},
+          ],
+          'paymentMethod': method,
+          'couponCode': ?coupon,
+        },
+      );
+
+      Future<Object?> statusOf(Object? orderId) async =>
+          (await ask('GET', 'orders/$orderId'))['status'];
+
+      Future<bool> isFree() async => (await freeSeatsIn(event)).contains(seat);
+
+      test('are paid by Pix, which goes by itself in a while', () async {
+        final {'orderId': id} = await place();
+        await time.pass(const Duration(seconds: 5));
+
+        final payment = jsonOf(await send('GET', 'payments/orders/$id'));
+        expect(payment['status'], 'AWAITING_PAYMENT');
+        expect(payment['pixCopyPaste'], contains('br.gov.bcb.pix'));
+        expect(await statusOf(id), 'PENDING_PAYMENT');
+
+        await time.pass(const Duration(seconds: 25));
+        expect(await statusOf(id), 'CONFIRMED');
+        expect((await ask('GET', 'holds/$holdId'))['status'], 'CONVERTED');
+        expect(await isFree(), isFalse);
+      });
+
+      test('are paid by card at once, with nothing to copy', () async {
+        final {'orderId': id} = await place(method: 'CARD');
+        await time.pass(const Duration(seconds: 2));
+
+        expect(await statusOf(id), 'CONFIRMED');
+        final payment = jsonOf(await send('GET', 'payments/orders/$id'));
+        expect(payment['status'], 'APPROVED');
+        expect(payment['pixCopyPaste'], isNull);
+      });
+
+      test('go back when the money would come too late', () async {
+        await time.pass(const Duration(minutes: 9, seconds: 45));
+        final {'orderId': id} = await place();
+
+        await time.pass(const Duration(seconds: 20));
+
+        expect(await statusOf(id), 'EXPIRED');
+        expect((await ask('GET', 'holds/$holdId'))['status'], 'EXPIRED');
+        expect(await isFree(), isTrue);
+        final late = await place();
+        expect(late['orderId'], id);
+        expect(late['status'], 'EXPIRED');
+      });
+
+      test('cost half for some, and less with the coupon', () async {
+        final whole = await ask('GET', 'holds/$holdId');
+        final price = ((whole['seats']! as List).first as Map)['price'] as num;
+
+        final placed = await place(type: 'HALF', coupon: ' rock10 ');
+
+        expect(placed['couponCode'], 'ROCK10');
+        expect(placed['totalAmount'], closeTo(price * 0.5 * 0.9 * 1.1, 0.02));
+      });
+
+      test('need a type each, and a coupon that is one', () async {
+        expect((await place(type: 'SENIOR'))['status'], 400);
+        expect((await place(method: 'CASH'))['status'], 400);
+        final refusal = await place(coupon: 'nada');
+        expect(refusal['detail'], 'O cupom NADA não vale para este evento.');
+      });
+    });
+  });
+
+  test('the person has bought something before, and it is sold', () async {
+    final server = DemoHttpClient();
+    final answer = await server.get(
+      Uri.https('esgotado.invalid', '/api/booking/orders'),
+      headers: {'Authorization': 'Bearer of-the-demo'},
+    );
+
+    final [bought] = (jsonDecode(utf8.decode(answer.bodyBytes)) as List)
+        .cast<Map<String, Object?>>();
+    expect(bought['status'], 'CONFIRMED');
+    final map = await server.get(seatsOf(bought['eventId']));
+    final items = (bought['items']! as List).cast<Map<String, Object?>>();
+    expect(items, hasLength(2));
+    for (final {'seatId': id} in items) {
+      expect(map.body, contains(RegExp('"seatId":"$id"[^}]*"status":"SOLD"')));
+    }
   });
 
   test('the best seats go first', () async {

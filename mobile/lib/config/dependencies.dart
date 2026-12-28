@@ -12,6 +12,8 @@ import 'package:soldout/data/repositories/hold_repository.dart';
 import 'package:soldout/data/repositories/idempotent_hold_repository.dart';
 import 'package:soldout/data/repositories/keycloak_session_repository.dart';
 import 'package:soldout/data/repositories/live_seat_repository.dart';
+import 'package:soldout/data/repositories/order_repository.dart';
+import 'package:soldout/data/repositories/remote_order_repository.dart';
 import 'package:soldout/data/repositories/seat_repository.dart';
 import 'package:soldout/data/repositories/session_repository.dart';
 import 'package:soldout/data/repositories/settings_repository.dart';
@@ -22,6 +24,7 @@ import 'package:soldout/data/services/http/api_http_client.dart';
 import 'package:soldout/data/services/link_service.dart';
 import 'package:soldout/data/services/login_api_service.dart';
 import 'package:soldout/data/services/login_page_service.dart';
+import 'package:soldout/data/services/payment_api_service.dart';
 import 'package:soldout/data/services/seat_stream_service.dart';
 import 'package:soldout/data/services/share_service.dart';
 import 'package:soldout/data/services/vault_service.dart';
@@ -49,13 +52,11 @@ Future<List<SingleChildWidget>> buildDependencies({
     clock: clock,
   );
   await sessions.restore();
-  final booking = BookingApiService(
-    http: api,
-    signed: ApiHttpClient(
-      siteUrl: config.siteUrl,
-      inner: buildClient(network: network, clock: clock, tokens: sessions),
-    ),
+  final signed = ApiHttpClient(
+    siteUrl: config.siteUrl,
+    inner: buildClient(network: network, clock: clock, tokens: sessions),
   );
+  final booking = BookingApiService(http: api, signed: signed);
   return [
     Provider(
       lazy: false,
@@ -84,14 +85,21 @@ Future<List<SingleChildWidget>> buildDependencies({
     Provider<HoldRepository>(
       create: (_) => IdempotentHoldRepository(booking: booking, clock: clock),
     ),
+    Provider<OrderRepository>(
+      create: (_) => RemoteOrderRepository(
+        booking: booking,
+        payments: PaymentApiService(signed: signed),
+      ),
+    ),
     Provider<SettingsRepository>(
       create: (_) => DatabaseSettingsRepository(database: database),
     ),
     Provider(
       create: (context) => SignOutUseCase(
         sessions: context.read(),
-        holds: context.read(),
         seats: context.read(),
+        holds: context.read(),
+        orders: context.read(),
       ),
     ),
     Provider(create: (_) => const LinkService()),

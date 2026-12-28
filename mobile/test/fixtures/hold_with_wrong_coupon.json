@@ -1,0 +1,13 @@
+{
+  "request": "GET /api/booking/holds/00000000-0000-4000-8000-000000000030?coupon=NAOEXISTE",
+  "after": "hold_to_order",
+  "signed": true,
+  "status": 422,
+  "contentType": "application/problem+json",
+  "body": {
+    "detail": "O cupom NAOEXISTE não vale para este evento.",
+    "status": 422,
+    "title": "Não foi possível concluir",
+    "type": "urn:soldout:problem:business-rule"
+  }
+}

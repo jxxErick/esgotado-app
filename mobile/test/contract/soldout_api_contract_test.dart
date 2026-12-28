@@ -1,19 +1,25 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:soldout/data/models/event_category_api_model.dart';
 import 'package:soldout/data/models/hold_api_model.dart';
 import 'package:soldout/data/models/hold_status_api_model.dart';
+import 'package:soldout/data/models/order_api_model.dart';
+import 'package:soldout/data/models/order_status_api_model.dart';
+import 'package:soldout/data/models/payment_method_api_model.dart';
 import 'package:soldout/data/models/seat_status_api_model.dart';
 import 'package:soldout/data/models/seats_changed_api_model.dart';
+import 'package:soldout/data/models/ticket_type_api_model.dart';
 import 'package:soldout/data/services/booking_api_service.dart';
 import 'package:soldout/data/services/catalog_api_service.dart';
 import 'package:soldout/data/services/http/api_http_client.dart';
 import 'package:soldout/data/services/http/authenticated_client.dart';
 import 'package:soldout/data/services/login_api_service.dart';
 import 'package:soldout/data/services/login_page_service.dart';
+import 'package:soldout/data/services/payment_api_service.dart';
 import 'package:soldout/data/services/seat_stream_service.dart';
 import 'package:soldout/demo/demo_http_client.dart';
 import 'package:soldout/demo/demo_login.dart';
@@ -73,6 +79,8 @@ class _TheSameInTheDemo._(
     });
   }
 
+  var _asked = 0;
+
   Future<({http.StreamedResponse answer, String said})> ask(
     Recording real,
   ) async {
@@ -89,22 +97,29 @@ class _TheSameInTheDemo._(
     if (real.key case final key?) request.headers['Idempotency-Key'] = key;
     if (real.form.isNotEmpty) request.bodyFields = _filledIn(real.form);
     if (real.json != null) request.body = _translated(jsonEncode(real.json));
-    final answer = await _demo.send(request);
+    // Some seconds after the one before: the bank takes a moment to answer.
+    final now = DateTime.now().add(const Duration(seconds: 2) * ++_asked);
+    final answer = await withClock(Clock.fixed(now), () => _demo.send(request));
     final body = <int>[];
     final time = FakeTime()..run(() => answer.stream.listen(body.addAll));
     await time.pass(const Duration(seconds: 30));
     return (answer: answer, said: utf8.decode(body));
   }
 
-  /// A hold gets its id when it is made.
+  /// Holds and orders get their ids when they are made.
   void _learn(String real, String demo) {
-    if ((_holdIn(real), _holdIn(demo)) case (final id?, final same?)) {
-      _ids[id] = same;
+    for (final name in ['holdId', 'orderId']) {
+      if ((_idIn(real, name), _idIn(demo, name)) case (
+        final id?,
+        final same?,
+      )) {
+        _ids[id] = same;
+      }
     }
   }
 
-  static String? _holdIn(String text) =>
-      RegExp('"holdId":"([^"]+)"').firstMatch(text)?[1];
+  static String? _idIn(String text, String name) =>
+      RegExp('"$name":"([^"]+)"').firstMatch(text)?[1];
 
   String _translated(String text) =>
       _ids.entries.fold(text, (text, id) => text.replaceAll(id.key, id.value));
@@ -120,25 +135,31 @@ class _TheSameInTheDemo._(
     ),
   );
 
-  /// The events by their titles, and the seats of one of them by how they are:
-  /// the first free one, the second free one, the first taken one…
+  /// The events by their titles, the seats of two of them by how they are (the
+  /// first free one, the second free one, the first taken one…), and what the
+  /// person had already bought.
   static Future<Map<String, String>> _namesIn(http.Client client) async {
+    final booking = _bookingOf(client);
     final page = _valueOf(
       await _catalogOf(client).showcase(city: 'joao pessoa'),
     );
-    final api = ApiHttpClient(inner: client, siteUrl: _site);
-    final event = page.events.firstWhere((it) => it.title.contains('Sertão'));
-    final (:free, :taken) = await _seatsIn(
-      BookingApiService(http: api, signed: api),
-      event.id,
-    );
-    return {
-      for (final event in page.events) event.title: event.id,
-      for (final (index, id) in free.take(5).indexed) 'free ${index + 1}': id,
-      'taken': taken.first,
-    };
+    final names = {for (final event in page.events) event.title: event.id};
+    for (final title in [_held, _ordered]) {
+      final (:free, :taken) = await _seatsIn(booking, names[title] ?? title);
+      names.addAll({
+        for (final (index, id) in free.take(5).indexed)
+          'free ${index + 1} in $title': id,
+        if (title == _held) 'taken in $title': taken.first,
+      });
+    }
+    final [bought] = _valueOf(await booking.orders());
+    return names..['bought'] = bought.orderId;
   }
 }
+
+/// The events whose seats are held, and the ones that are paid for.
+const _held = 'Forró do Sertão';
+const _ordered = 'Clássico da Praia';
 
 Future<({List<String> free, List<String> taken})> _seatsIn(
   BookingApiService booking,
@@ -162,6 +183,20 @@ CatalogApiService _catalogOf(http.Client client) => CatalogApiService(
   http: ApiHttpClient(inner: client, siteUrl: _site),
 );
 
+BookingApiService _bookingOf(http.Client client) => BookingApiService(
+  http: ApiHttpClient(inner: client, siteUrl: _site),
+  signed: _signedOf(client),
+);
+
+/// With someone in.
+ApiHttpClient _signedOf(http.Client client) => ApiHttpClient(
+  inner: AuthenticatedClient(
+    tokens: FakeAccessTokenSource(['a-token']),
+    inner: client,
+  ),
+  siteUrl: _site,
+);
+
 /// What the app counts on, no matter who answers. The [code] is one that the
 /// login page of that server gave.
 void soldoutApiContract(
@@ -173,6 +208,7 @@ void soldoutApiContract(
 
   /// The same, with nobody in.
   late BookingApiService nobody;
+  late PaymentApiService payments;
   late SeatStreamService seatStream;
   late LoginApiService login;
 
@@ -180,23 +216,21 @@ void soldoutApiContract(
     final server = client();
     catalog = _catalogOf(server);
     final open = ApiHttpClient(inner: server, siteUrl: _site);
-    booking = BookingApiService(
-      http: open,
-      signed: ApiHttpClient(
-        inner: AuthenticatedClient(
-          tokens: FakeAccessTokenSource(['a-token']),
-          inner: server,
-        ),
-        siteUrl: _site,
-      ),
-    );
+    booking = _bookingOf(server);
     nobody = BookingApiService(http: open, signed: open);
+    payments = PaymentApiService(signed: _signedOf(server));
     seatStream = SeatStreamService(http: server, siteUrl: _site);
     login = LoginApiService(http: server, siteUrl: _site);
   });
 
   Future<String> anEvent() async =>
       _valueOf(await catalog.showcase(text: 'sertao')).events.first.id;
+
+  ServerFailure refusalOf(Result<Object?> result) =>
+      switch (_failureOf(result)) {
+        final ServerFailure failure => failure,
+        final other => fail('Got $other'),
+      };
 
   test('gives each event all that the list shows', () async {
     final page = _valueOf(await catalog.showcase(city: 'joao pessoa'));
@@ -377,12 +411,6 @@ void soldoutApiContract(
       return _valueOf<HoldApiModel>(held);
     }
 
-    ServerFailure refusalOf(Result<Object?> result) =>
-        switch (_failureOf(result)) {
-          final ServerFailure failure => failure,
-          final other => fail('Got $other'),
-        };
-
     test('gives them by name, and says until when', () async {
       final held = await twoSeats();
 
@@ -467,6 +495,206 @@ void soldoutApiContract(
 
       expect(refusal.status, 404);
       expect(refusal.isA('not-found'), isTrue);
+    });
+
+    test('says that nothing is left to pay for in one that is over', () async {
+      final HoldApiModel(:holdId) = await twoSeats();
+      await booking.release(holdId);
+
+      final refusal = refusalOf(
+        await booking.placeOrder(
+          holdId,
+          tickets: {free.first: .full},
+          method: .pix,
+        ),
+      );
+
+      expect(refusal.status, 409);
+      expect(refusal.detail, 'Essa reserva já foi encerrada.');
+    });
+  });
+
+  group('paying for seats', () {
+    late HoldApiModel held;
+
+    setUp(() async {
+      final page = _valueOf(await catalog.showcase(city: 'joao pessoa'));
+      final event = page.events.firstWhere((it) => it.title == _ordered).id;
+      final (:free, taken: _) = await _seatsIn(booking, event);
+      held = _valueOf(
+        await booking.hold(event, free.take(2).toList(), key: 'to-order'),
+      );
+    });
+
+    int centsOf(double reais) => (reais * 100).round();
+
+    /// One whole and one half, with the coupon, by Pix.
+    Future<OrderApiModel> place() async => _valueOf<OrderApiModel>(
+      await booking.placeOrder(
+        held.holdId,
+        tickets: {
+          held.seats.first.seatId: .full,
+          held.seats.last.seatId: .half,
+        },
+        method: .pix,
+        coupon: 'ROCK10',
+      ),
+    );
+
+    void expectToAddUp(TicketOptionApiModel option) {
+      expect(
+        centsOf(option.total),
+        centsOf(option.unitPrice) + centsOf(option.serviceFee),
+      );
+    }
+
+    test('starts with what each seat costs, whole and half', () {
+      expect(held.coupon, isNull);
+      for (final seat in held.seats) {
+        final [whole, half] = seat.options;
+        expect(whole.type, TicketTypeApiModel.full);
+        expect(whole.unitPrice, seat.price);
+        expect(half.type, TicketTypeApiModel.half);
+        expect(half.unitPrice, seat.price / 2);
+        seat.options.forEach(expectToAddUp);
+      }
+    });
+
+    test('costs less with a coupon, however it is written', () async {
+      final found = _valueOf(
+        await booking.findHold(held.holdId, coupon: 'rock10'),
+      );
+
+      expect(found.coupon?.code, 'ROCK10');
+      expect(found.coupon?.percentOff, 10);
+      for (final (index, seat) in found.seats.indexed) {
+        expect(seat.price, held.seats[index].price);
+        for (final (type, option) in seat.options.indexed) {
+          final before = held.seats[index].options[type];
+          expect(option.type, before.type);
+          expect(
+            centsOf(option.unitPrice),
+            closeTo(centsOf(before.unitPrice) * 0.9, 1),
+          );
+          expectToAddUp(option);
+        }
+      }
+    });
+
+    test('says in words that the coupon is worth nothing', () async {
+      final refusal = refusalOf(
+        await booking.findHold(held.holdId, coupon: 'NAOEXISTE'),
+      );
+
+      expect(refusal.status, 422);
+      expect(refusal.isA('business-rule'), isTrue);
+      expect(refusal.detail, 'O cupom NAOEXISTE não vale para este evento.');
+    });
+
+    test('gives an order with all that was asked for', () async {
+      final order = await place();
+
+      expect(order.holdId, held.holdId);
+      expect(order.eventId, held.eventId);
+      expect(order.eventTitle, _ordered);
+      expect(order.startsAt.isUtc, isTrue);
+      expect(order.status, OrderStatusApiModel.pendingPayment);
+      expect(order.paymentMethod, PaymentMethodApiModel.pix);
+      expect(order.expiresAt.isAfter(order.createdAt), isTrue);
+      expect(order.ticketEmail, 'cliente@example.com');
+      expect(order.items.map((item) => (item.seatId, item.ticketType)), [
+        (held.seats.first.seatId, TicketTypeApiModel.full),
+        (held.seats.last.seatId, TicketTypeApiModel.half),
+      ]);
+      expect(
+        centsOf(order.totalAmount),
+        order.items.fold(0, (sum, item) => sum + centsOf(item.total)),
+      );
+      expect(
+        order.totalAmount,
+        lessThan(held.seats.first.options.first.total * 1.5),
+      );
+    });
+
+    test('gives the same order again, whatever is asked for', () async {
+      final first = await place();
+      final again = _valueOf(
+        await booking.placeOrder(
+          held.holdId,
+          tickets: {for (final seat in held.seats) seat.seatId: .full},
+          method: .card,
+        ),
+      );
+
+      expect(again.orderId, first.orderId);
+      expect(again.paymentMethod, PaymentMethodApiModel.pix);
+      expect(again.totalAmount, first.totalAmount);
+    });
+
+    test('keeps the seats: from then on nobody lets them go', () async {
+      await place();
+
+      final refusal = refusalOf(await booking.release(held.holdId));
+
+      expect(refusal.status, 409);
+      expect(refusal.isA('conflict'), isTrue);
+      expect(refusal.detail, 'Essa reserva já virou um pedido.');
+    });
+
+    test('puts the order on top of the others', () async {
+      final before = _valueOf(await booking.orders());
+      expect(before.map((it) => it.status), [OrderStatusApiModel.confirmed]);
+
+      final order = await place();
+
+      final after = _valueOf(await booking.orders());
+      expect(after.map((it) => it.orderId), [
+        order.orderId,
+        before.single.orderId,
+      ]);
+    });
+
+    test('says how an order is', () async {
+      final order = await place();
+      final [bought] = _valueOf(await booking.orders()).skip(1).toList();
+
+      final waiting = _valueOf(await booking.findOrder(order.orderId));
+      expect(waiting.status, OrderStatusApiModel.pendingPayment);
+      final paid = _valueOf(await booking.findOrder(bought.orderId));
+      expect(paid.status, OrderStatusApiModel.confirmed);
+    });
+
+    test('gives, a moment later, the code of the Pix', () async {
+      final order = await place();
+
+      final payment = _valueOf(
+        await withClock(
+          Clock(() => DateTime.now().add(const Duration(seconds: 2))),
+          () => payments.paymentOf(order.orderId),
+        ),
+      );
+
+      expect(payment.chargeId, isNotEmpty);
+      expect(payment.pixCopyPaste, startsWith('000201'));
+      expect(
+        payment.pixCopyPaste,
+        contains(order.totalAmount.toStringAsFixed(2)),
+      );
+    });
+
+    test('says when there is no such order', () async {
+      const nothing = '00000000-0000-4000-8000-000000000000';
+
+      final order = refusalOf(await booking.findOrder(nothing));
+      expect(order.status, 404);
+      expect(order.detail, 'Pedido não encontrado.');
+      final payment = refusalOf(await payments.paymentOf(nothing));
+      expect(payment.status, 404);
+      expect(payment.detail, 'Pagamento não encontrado.');
+    });
+
+    test('is for who is in', () async {
+      expect(_failureOf(await nobody.orders()), isA<SessionEndedFailure>());
     });
   });
 

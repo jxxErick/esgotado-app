@@ -1,0 +1,23 @@
+{
+  "request": "POST /api/booking/orders",
+  "after": "hold_released",
+  "signed": true,
+  "json": {
+    "holdId": "00000000-0000-4000-8000-000000000016",
+    "tickets": [
+      {
+        "seatId": "00000000-0000-4000-8000-000000000006",
+        "type": "FULL"
+      }
+    ],
+    "paymentMethod": "PIX"
+  },
+  "status": 409,
+  "contentType": "application/problem+json",
+  "body": {
+    "detail": "Essa reserva já foi encerrada.",
+    "status": 409,
+    "title": "Conflito",
+    "type": "urn:soldout:problem:conflict"
+  }
+}

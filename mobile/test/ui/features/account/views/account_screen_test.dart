@@ -12,6 +12,7 @@ import 'package:soldout/ui/features/account/views/account_screen.dart';
 import 'package:soldout/ui/features/account/views/demo_note.dart';
 
 import '../../../../fakes/fake_hold_repository.dart';
+import '../../../../fakes/fake_order_repository.dart';
 import '../../../../fakes/fake_seat_repository.dart';
 import '../../../../fakes/fake_session_repository.dart';
 import '../../../for_everyone.dart';
@@ -35,8 +36,9 @@ void main() {
       sessions: sessions,
       signOut: SignOutUseCase(
         sessions: sessions,
-        holds: FakeHoldRepository(),
         seats: FakeSeatRepository(),
+        holds: FakeHoldRepository(),
+        orders: FakeOrderRepository(),
       ),
     );
     addTearDown(viewModel.dispose);

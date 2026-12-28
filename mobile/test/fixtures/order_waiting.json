@@ -1,0 +1,44 @@
+{
+  "request": "GET /api/booking/orders/00000000-0000-4000-8000-000000000031",
+  "after": "order",
+  "signed": true,
+  "status": 200,
+  "contentType": "application/json",
+  "body": {
+    "orderId": "00000000-0000-4000-8000-000000000031",
+    "holdId": "00000000-0000-4000-8000-000000000030",
+    "eventId": "00000000-0000-4000-8000-000000000003",
+    "eventTitle": "Clássico da Praia",
+    "startsAt": "2035-04-01T19:00:00Z",
+    "status": "PENDING_PAYMENT",
+    "paymentMethod": "PIX",
+    "totalAmount": 52.73,
+    "couponCode": "ROCK10",
+    "ticketEmail": "cliente@example.com",
+    "expiresAt": "2035-03-18T00:10:00Z",
+    "createdAt": "2035-03-18T00:00:00Z",
+    "confirmedAt": null,
+    "items": [
+      {
+        "seatId": "00000000-0000-4000-8000-000000000020",
+        "sectorName": "Plateia",
+        "row": "A",
+        "number": 1,
+        "ticketType": "FULL",
+        "unitPrice": 31.95,
+        "serviceFee": 3.20,
+        "total": 35.15
+      },
+      {
+        "seatId": "00000000-0000-4000-8000-000000000021",
+        "sectorName": "Plateia",
+        "row": "A",
+        "number": 2,
+        "ticketType": "HALF",
+        "unitPrice": 15.98,
+        "serviceFee": 1.60,
+        "total": 17.58
+      }
+    ]
+  }
+}

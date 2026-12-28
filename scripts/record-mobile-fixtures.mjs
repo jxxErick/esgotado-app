@@ -5,8 +5,9 @@
 // It publishes a few events in João Pessoa (only the ones that are not there yet), asks the gateway what the app asks and
 // saves each answer in mobile/test/fixtures/. To have something to hear from the live seats, it holds a seat and lets it
 // go. To hear from the login, it signs in as the demo customer, and out; in the meantime it holds seats and hears every no
-// that there is, one of them for a seat that it bought the first time. Ids and tokens are numbered as they appear, so
-// recording again changes only what the API changed, and no token is saved.
+// that there is, one of them for a seat that it bought the first time. It also places an order with a coupon, and leaves
+// the Pix to run out: ten minutes later the seats are back on sale, and only then can it record again. Ids and tokens are
+// numbered as they appear, so recording again changes only what the API changed, and no token is saved.
 //
 // It reads DEMO_PASSWORD (and PORT) from .env, or from the environment, and never prints passwords or tokens.
 
@@ -16,6 +17,7 @@ import {
   BASE,
   REAL_MAIL,
   ROOT,
+  awaitPayment,
   buyTickets,
   call,
   expect,
@@ -51,6 +53,11 @@ const EVENTS = [
     startsAt: "2035-04-01T19:00:00Z",
   },
 ];
+/** Bought once, and never again: the seats of this one are the ones that the recordings count on. */
+const BOUGHT = "Forró do Sertão";
+/** Where the orders are placed, and left to run out. */
+const ORDERED = "Clássico da Praia";
+const COUPON = { code: "ROCK10", percentOff: 10, maxUses: 10_000 };
 /** The id of no event. It becomes the number zero. */
 const NOBODY = "00000000-0000-0000-0000-000000000000";
 /** Opens no door. It becomes the number zero too. */
@@ -69,15 +76,25 @@ const PASSING = [
 ];
 const MOMENTS = ["iat", "exp", "auth_time"];
 /** Ten minutes from now would be another time at each recording. */
-const OPEN_UNTIL = "2035-03-18T00:10:00Z";
+const TIMES = {
+  createdAt: "2035-03-18T00:00:00Z",
+  approvedAt: "2035-03-18T00:01:00Z",
+  confirmedAt: "2035-03-18T00:01:00Z",
+  expiresAt: "2035-03-18T00:10:00Z",
+};
 /** The server remembers the keys of every other recording. */
 const RUN = Date.now().toString(36);
 const SIGN_OF_LIFE = ":keep-alive\n\n";
+const HOLDS = "/api/booking/holds";
+const ORDERS = "/api/booking/orders";
+const PAYMENTS = "/api/payments/orders";
 const recordings = new Map();
 const seen = new Map();
 
 await publishWhatIsMissing();
-await sellASeat("Forró do Sertão");
+await sellASeat(BOUGHT);
+await giveADiscount(ORDERED);
+await nothingLeftToPay(ORDERED);
 
 const SHOWCASE = "/api/catalog/events";
 await record("showcase", `${SHOWCASE}?city=joao+pessoa&page=0&size=12`, 200);
@@ -102,6 +119,7 @@ const given = await recordForm("login", "token", 200, {
   redirect_uri: RETURN_ADDRESS,
 });
 await recordHolds(given.access_token);
+await recordOrders(given.access_token);
 const renewed = await recordForm("login_renewed", "token", 200, {
   grant_type: "refresh_token",
   refresh_token: given.refresh_token,
@@ -144,9 +162,34 @@ async function sellASeat(title) {
   console.log(`vendido: um assento de ${title}`);
 }
 
+/** The coupon is of the event, and stays there from one recording to the next. */
+async function giveADiscount(title) {
+  const organizer = await login("organizador");
+  const coupons = `/api/booking/events/${await idOf(title)}/coupons`;
+  const { body } = await call("GET", coupons, { token: organizer });
+  if (body.some((coupon) => coupon.code === COUPON.code)) {
+    return;
+  }
+  const created = await call("POST", coupons, { token: organizer, body: COUPON });
+  expect(created.status === 201, `criar o cupom deu ${created.status}`);
+  console.log(`criado: o cupom ${COUPON.code} de ${title}`);
+}
+
+/** The order of the last recording keeps the person from placing another one, until its time is up. */
+async function nothingLeftToPay(title) {
+  const { body } = await call("GET", "/api/booking/orders", { token: await login("cliente") });
+  const left = body.find((order) => order.eventTitle === title && order.status === "PENDING_PAYMENT");
+  const until = left && new Date(left.expiresAt).toLocaleTimeString("pt-BR");
+  expect(!left, `a última gravação deixou um Pix esperando em ${title}: tente de novo depois das ${until}`);
+}
+
+async function idOf(title) {
+  const { body } = await call("GET", `/api/catalog/events?q=${encodeURIComponent(title)}`);
+  return body.events[0].id;
+}
+
 /** A hold from the beginning to the end, and all the ways of not getting one. Each step counts on the one before. */
 async function recordHolds(token) {
-  const HOLDS = "/api/booking/holds";
   const taken = recordings
     .get("event_seats")
     .body.sectors.flatMap((sector) => sector.seats)
@@ -167,13 +210,57 @@ async function recordHolds(token) {
   await record("hold_released", HOLD, 204, { method: "DELETE", token, after: "hold" });
   await record("hold_released_again", HOLD, 409, { method: "DELETE", token, after: "hold_released" });
   await record("hold_over", HOLD, 200, { token, after: "hold_released" });
+  await record("order_too_late", ORDERS, 409, {
+    method: "POST",
+    token,
+    json: { holdId, tickets: [{ seatId: free[0], type: "FULL" }], paymentMethod: "PIX" },
+    after: "hold_released",
+  });
+}
+
+/** From the seats to the Pix, with a coupon on the way. Next to it, an order of long ago, which was paid. */
+async function recordOrders(token) {
+  const { body: all } = await call("GET", ORDERS, { token });
+  const paid = all.find((order) => order.eventTitle === BOUGHT && order.status === "CONFIRMED");
+  /** The customer bought other things on this PC. */
+  const only = (...ids) => ({ keep: (order) => ids.includes(order.orderId) });
+
+  await record("orders_signed_out", ORDERS, 401);
+  await record("orders", ORDERS, 200, { token, ...only(paid.orderId) });
+  await record("order_confirmed", `${ORDERS}/${paid.orderId}`, 200, { token });
+  await record("order_unknown", `${ORDERS}/${NOBODY}`, 404, { token });
+  await record("payment_unknown", `${PAYMENTS}/${NOBODY}`, 404, { token });
+
+  const eventId = await idOf(ORDERED);
+  await record("event_seats_to_order", `/api/booking/events/${eventId}/seats`, 200);
+  const seatIds = await freeSeats({ id: eventId }, 2);
+  const hold = { method: "POST", token, key: "to-order", json: { eventId, seatIds } };
+  const { holdId } = await record("hold_to_order", HOLDS, 201, hold);
+  const priced = (name, coupon, status) =>
+    record(name, `${HOLDS}/${holdId}?coupon=${coupon}`, status, { token, after: "hold_to_order" });
+  await priced("hold_with_coupon", COUPON.code.toLowerCase(), 200);
+  await priced("hold_with_wrong_coupon", "NAOEXISTE", 422);
+
+  const place = (name, after, types, choice) => {
+    const tickets = seatIds.map((seatId, index) => ({ seatId, type: types[index] }));
+    return record(name, ORDERS, 201, { method: "POST", token, json: { holdId, tickets, ...choice }, after });
+  };
+  const chosen = { paymentMethod: "PIX", couponCode: COUPON.code };
+  const { orderId } = await place("order", "hold_to_order", ["FULL", "HALF"], chosen);
+  // Whatever it asks for now, the hold has already become that one
+  await place("order_again", "order", ["FULL", "FULL"], { paymentMethod: "CARD" });
+  await record("hold_is_an_order", `${HOLDS}/${holdId}`, 409, { method: "DELETE", token, after: "order" });
+  await record("order_waiting", `${ORDERS}/${orderId}`, 200, { token, after: "order" });
+  await record("orders_with_another", ORDERS, 200, { token, after: "order", ...only(orderId, paid.orderId) });
+  await awaitPayment(token, orderId, ["AWAITING_PAYMENT"]);
+  await record("payment", `${PAYMENTS}/${orderId}`, 200, { token, after: "order" });
 }
 
 /**
  * Asks, and keeps the answer. A request may be a form, or JSON; it may come from someone who is in, with a key that makes
- * it safe to repeat; and its answer may only be this one after another request.
+ * it safe to repeat; and its answer may only be this one after another request. Of a list, it may keep only some.
  */
-async function record(name, path, status, { method = "GET", form, token, key, json, after } = {}) {
+async function record(name, path, status, { method = "GET", form, token, key, json, after, keep } = {}) {
   const request = `${method} ${path}`;
   const answer = await fetch(`${BASE}${path}`, {
     method,
@@ -188,7 +275,8 @@ async function record(name, path, status, { method = "GET", form, token, key, js
   // A price goes as 50.00, and would become 50 in the hands of JSON.parse
   const asWritten = (_, value, { source }) => (typeof value === "number" ? JSON.rawJSON(source) : value);
   const text = await answer.text();
-  const body = text ? JSON.parse(text, asWritten) : null;
+  const everything = text ? JSON.parse(text, asWritten) : null;
+  const body = keep ? everything.filter(keep) : everything;
   const contentType = answer.headers.get("content-type");
   recordings.set(name, { request, after, signed: token && true, key, form, json, status, contentType, body });
   return body;
@@ -268,10 +356,15 @@ function disguised(key, value) {
   if (MOMENTS.includes(key)) {
     return 0;
   }
-  if (key === "expiresAt") {
-    return OPEN_UNTIL;
+  if (value && key in TIMES) {
+    return TIMES[key];
   }
-  if (PASSING.includes(key)) {
+  if (key === "pixCopyPaste") {
+    // The bank writes in it the id of the charge, and a sum of everything at the end
+    return value.replace(/[0-9a-f]{32}/, "0".repeat(32)).replace(/.{4}$/, "0000");
+  }
+  // The code of a coupon is there to be told
+  if (PASSING.includes(key) && !("percentOff" in this)) {
     seen.set(key, seen.get(key) ?? [NO_TOKEN]);
     if (!seen.get(key).includes(value)) {
       seen.get(key).push(value);
