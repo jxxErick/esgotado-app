@@ -238,7 +238,7 @@ Só o `config/` conhece a coluna da direita.
 
 **O banco, os isolates e a rede não seguem o relógio do teste.** Quem passa por eles espera com o `settleForReal` ou o `waitFor` (`test/config/real_time.dart`). Prazo e reconexão são testados com o relógio parado (`fake_async`), sem esperar de verdade.
 
-**O teste vale em qualquer fuso.** O CI está em UTC, e o PC, três horas atrás. As horas do teste são todas em UTC, e a que aparece na tela ele calcula com o `hourWords`, como a tela faz. Uma hora local no meio das outras fazia uma reserva vencer só no CI, e lá o teste nunca terminava.
+**O teste vale em qualquer fuso.** O CI está em UTC, e o PC, três horas atrás. Num teste, as horas são todas em UTC ou todas do aparelho, nunca misturadas. Com elas em UTC, a que aparece na tela sai do `hourWords`, como na própria tela. Uma hora do aparelho no meio das outras fazia uma reserva vencer só no CI, e lá o teste nunca terminava.
 
 **O contraste é medido por um teste nosso** (`ReadableText`). O do `flutter_test` procura na tela o texto do leitor de tela, então pula os títulos em maiúsculas, e mede a borda cinza das letras finas.
 
