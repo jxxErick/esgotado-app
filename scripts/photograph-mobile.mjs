@@ -4,8 +4,11 @@
 // node scripts/photograph-mobile.mjs android mobile/build/app/outputs/flutter-apk/app-demo-release.apk photos
 // node scripts/photograph-mobile.mjs iphone mobile/build/ios/iphonesimulator/Runner.app photos
 //
-// On Android it finds each thing by its name, as TalkBack does, and touches it. Nothing outside the simulator can touch
-// an iPhone, so there the app opens again at each address, and the debug build tells what a screen reader would say.
+// On Android it finds each thing by its name, as TalkBack does, and touches it. It also buys a ticket, and kills the app
+// twice on the way: the purchase has to go on from where it was.
+//
+// Nothing outside the simulator can touch an iPhone, so there the app opens again at each address, and the debug build
+// tells what a screen reader would say. The purchase is with run-mobile-journeys.mjs, from inside the app.
 //
 // It ends in error if a screen does not come up, if it comes up blank, if two of them look the same, if the app closes by
 // itself or if it complains in the log. What was on the screen when it gave up waiting stays in erro.png.
@@ -19,6 +22,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 const APP = "br.dev.erick.soldout.demo";
 const ROCK = "/eventos/de300000-0000-4000-8000-000000000001";
 const LOWER_STALLS = "de300000-0000-4000-8002-000000000001";
+const HALF = "R$\u{a0}27,50";
 const SCREENS = [
   { name: "eventos", route: "/eventos", touch: [], says: "Noite do Rock" },
   { name: "evento", route: ROCK, touch: ["Noite do Rock"], says: "livres" },
@@ -41,6 +45,25 @@ const SCREENS = [
   // Who is in is no address to open: only a touch gets here
   { name: "conta-dentro", touch: ["Entrar"], says: "Sair deste aparelho" },
   { name: "licencas", route: "/conta/licencas", touch: ["Licenças"], says: "1 licença" },
+  {
+    name: "pagamento",
+    // The app remembers that the list was better than the map. In the demo, the others always buy the same seats, and
+    // never this one
+    touch: [
+      ...["Eventos", "Show", "Forró do Sertão", "Escolher assentos", "Mezanino", "Fileira A, assento 2"],
+      ...["Reservar 1 assento", "Continuar o pagamento", "Meia"],
+    ],
+    says: HALF,
+    counts: true,
+  },
+  { name: "barra-reserva", dies: true, touch: [], says: "1 assento guardado", counts: true },
+  // Still the half ticket that was chosen before
+  { name: "pagamento-de-volta", touch: ["1 assento guardado"], says: HALF, counts: true },
+  { name: "pix", touch: ["Fechar pedido"], says: "Copiar código Pix", counts: true },
+  { name: "barra-pix", dies: true, touch: [], says: "Pague o Pix", counts: true },
+  // The bank of the demo pays by itself, half a minute after the app opens
+  { name: "pago", touch: ["Pague o Pix"], says: "Ver ingressos" },
+  { name: "pedidos", touch: ["Fechar", "Conta", "Meus pedidos"], says: "Confirmado" },
 ];
 const SERVICE = new URL("http://127.0.0.1:8181");
 // Who draws each thing on Android, and what opens it
@@ -56,6 +79,8 @@ const simctl = (...args) => run("xcrun", ["simctl", ...args], 600);
 
 const android = {
   patience: 180_000,
+  /** One for each time that the app opened. */
+  pids: [],
 
   async start(apk) {
     adb("install", "-r", apk);
@@ -64,16 +89,28 @@ const android = {
     // Right after turning on, the status bar is still to come, and it changes how much room the app has
     await until("a barra de status", () => `${adb("shell", "dumpsys window windows")}`.includes(" StatusBar}"));
     adb("logcat", "-c");
+    await this.open();
+  },
+
+  async open() {
     openOnAndroid(THE_APP);
-    this.pid = await until("o app", pidOnAndroid);
+    this.pids.push(await until("o app", pidOnAndroid));
   },
 
   canGoTo: () => true,
 
-  async goTo({ touch, says }) {
+  async goTo({ dies, touch, says }) {
+    if (dies) {
+      adb("shell", `am force-stop ${APP}`);
+      await this.open();
+    }
     for (const wanted of touch) {
-      // After its own name, a thing tells what else is written on it. Before Android 9, an icon starts with a new line
-      touchOnAndroid(await find(THE_APP, (name) => name.split(/,|&#10;/).find(Boolean) === wanted, wanted));
+      const thing = await find(THE_APP, (name) => isCalled(name, wanted), wanted);
+      touchOnAndroid(thing);
+      // The page that is leaving may have a thing with the same name as the next one
+      for (let tries = 0; tries < 5 && readAndroid() === thing.page; tries++) {
+        await sleep(500);
+      }
     }
     await find(THE_APP, (name) => name.includes(says), says);
     holdTheStatusBar();
@@ -86,14 +123,14 @@ const android = {
 
   names: () => thingsOnAndroid().flatMap(({ names }) => names),
   photo: () => adb("exec-out", "screencap", "-p"),
-  /** The same one from the start, and not another that Android opened in its place. */
+  /** The same one that was opened, and not another that Android put in its place. */
   isOpen() {
-    return this.pid === pidOnAndroid();
+    return this.pids.at(-1) === pidOnAndroid();
   },
   /** With whatever else broke in the phone, for it may explain what happened to the app. */
   log: () => `${adb("logcat", "-d", "-s", "flutter:V", "AndroidRuntime:E", "DEBUG:F", "libc:F")}`,
   isFromApp(line) {
-    return line.split(/ +/)[2] === this.pid;
+    return this.pids.includes(line.split(/ +/)[2]);
   },
 };
 
@@ -166,7 +203,7 @@ console.log("instalado");
 const photos = new Map();
 for (const screen of SCREENS.filter((screen) => phone.canGoTo(screen))) {
   await phone.goTo(screen);
-  const photo = await keepPhoto(screen.name);
+  const photo = await keepPhoto(screen.name, screen.counts ? 3_000 : 60_000);
   for (const [name, other] of photos) {
     if (other.equals(photo)) {
       fail(`${screen.name} saiu igual a ${name}: a tela não abriu\n${phone.log()}`);
@@ -184,11 +221,14 @@ if (!phone.isOpen()) {
   fail(`o app fechou sozinho:\n${log}`);
 }
 await phone.showIcon();
-await keepPhoto("icone");
+await keepPhoto("icone", 60_000);
 
-/** Once the screen stops changing: the text is there before the drawing. What never stops is photographed as it is. */
-async function keepPhoto(name) {
-  const end = Date.now() + 60_000;
+/**
+ * Once the screen stops changing: the text is there before the drawing. What never stops, as the time that is left to
+ * pay, is photographed as it is after the wait.
+ */
+async function keepPhoto(name, wait) {
+  const end = Date.now() + wait;
   let before;
   let photo;
   do {
@@ -259,6 +299,12 @@ function holdTheStatusBar() {
   adb("shell", ["settings put global sysui_demo_allowed 1", ...commands].join("; "));
 }
 
+/** After its own name, a thing tells what else is written on it. Before Android 9, an icon starts with a new line. */
+function isCalled(name, wanted) {
+  const said = name.replace(/^(&#10;)+/, "");
+  return said.startsWith(wanted) && /^($|[,.]|&#10;)/.test(said.slice(wanted.length));
+}
+
 function openOnAndroid({ open }) {
   adb("shell", `wm dismiss-keyguard; am start ${open}`);
 }
@@ -267,13 +313,19 @@ function touchOnAndroid({ middle }) {
   adb("shell", `input tap ${middle.join(" ")}`);
 }
 
-function thingsOnAndroid() {
+/** All that is on the screen, as it is told to whoever cannot see it. */
+function readAndroid() {
   const file = "/data/local/tmp/screen.xml";
-  const xml = `${adb("exec-out", `rm -f ${file}; uiautomator dump ${file} > /dev/null 2>&1; cat ${file} || true`)}`;
-  return [...xml.matchAll(/<node [^>]*>/g)].map(([tag]) => {
+  return `${adb("exec-out", `rm -f ${file}; uiautomator dump ${file} > /dev/null 2>&1; cat ${file} || true`)}`;
+}
+
+function thingsOnAndroid() {
+  const page = readAndroid();
+  return [...page.matchAll(/<node [^>]*>/g)].map(([tag]) => {
     const node = Object.fromEntries([...tag.matchAll(/([a-z-]+)="([^"]*)"/g)].map(([, key, value]) => [key, value]));
     const [left, top, right, bottom] = node.bounds.match(/\d+/g).map(Number);
     return {
+      page,
       id: node["resource-id"],
       from: node.package,
       // Before Android 9 the name goes as the text
