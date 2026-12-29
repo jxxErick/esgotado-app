@@ -14,9 +14,6 @@ const demoEvents = [
     weekday: DateTime.saturday,
     hour: 21,
     waitingRoomEnabled: true,
-    description:
-        'Três bandas da cidade e um palco só. Com o cupom ${DemoCoupon.code}, '
-        'o ingresso sai ${DemoCoupon.percentOff}% mais barato.',
   ),
   DemoEvent(
     number: 2,
@@ -29,7 +26,8 @@ const demoEvents = [
     hour: 17,
     description:
         'Poesia, violão e microfone aberto. Quem quiser ler um texto seu dá o '
-        'nome na entrada, até as 16:30.',
+        'nome na entrada, até as 16:30. Com o cupom ${DemoCoupon.code}, o '
+        'ingresso sai ${DemoCoupon.percentOff}% mais barato.',
   ),
   DemoEvent(
     number: 3,
