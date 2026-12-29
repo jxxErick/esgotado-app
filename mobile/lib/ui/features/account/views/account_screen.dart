@@ -18,6 +18,7 @@ class const AccountScreen({
   required final AccountViewModel viewModel,
   required final bool isDemo,
   required final String version,
+  required final VoidCallback onSeeOrders,
   required final VoidCallback onSeeLicenses,
   super.key,
 }) extends StatelessWidget {
@@ -48,6 +49,9 @@ class const AccountScreen({
               onOpen: _open,
             ),
             const SizedBox(height: AppSpacing.xl),
+          ] else ...[
+            RuledList(isClosed: true, children: [_orders()]),
+            const SizedBox(height: AppSpacing.xl),
           ],
           RuledList(
             isClosed: true,
@@ -60,6 +64,16 @@ class const AccountScreen({
       );
     },
   );
+
+  Widget _orders() {
+    final unpaid = viewModel.state.unpaid;
+    return ListRow(
+      label: 'Meus pedidos',
+      value: unpaid == 0 ? null : '$unpaid esperando o Pix',
+      icon: .next,
+      onTap: onSeeOrders,
+    );
+  }
 
   void _open(SignInPage page) => unawaited(viewModel.signIn.execute(page));
 

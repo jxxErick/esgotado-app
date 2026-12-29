@@ -15,4 +15,7 @@ class const AccountState({
 
   /// Why the last try did not work.
   final Failure? failure,
+
+  /// How many orders wait for a Pix, as far as this phone knows.
+  final int unpaid = 0,
 }) with _$AccountState;

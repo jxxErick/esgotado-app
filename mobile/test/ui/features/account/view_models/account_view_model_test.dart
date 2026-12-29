@@ -13,21 +13,27 @@ import '../../../../fakes/fake_order_repository.dart';
 import '../../../../fakes/fake_pending_repository.dart';
 import '../../../../fakes/fake_seat_repository.dart';
 import '../../../../fakes/fake_session_repository.dart';
+import '../../../../fakes/some_pending.dart';
 
 void main() {
   const ana = FakeSessionRepository.ana;
   late FakeSessionRepository sessions;
+  late FakePendingRepository pending;
 
-  setUp(() => sessions = FakeSessionRepository());
+  setUp(() {
+    sessions = FakeSessionRepository();
+    pending = FakePendingRepository();
+  });
 
   AccountViewModel ofTheAccount() => AccountViewModel(
     sessions: sessions,
+    pending: pending,
     signOut: SignOutUseCase(
       sessions: sessions,
       seats: FakeSeatRepository(),
       holds: FakeHoldRepository(),
       orders: FakeOrderRepository(),
-      pending: FakePendingRepository(),
+      pending: pending,
     ),
   );
 
@@ -42,6 +48,25 @@ void main() {
 
     sessions.session.value = ana;
     expect(open().state, const AccountState(session: ana));
+  });
+
+  test('counts the orders that wait for a Pix, and only them', () async {
+    final viewModel = open();
+    await pumpEventQueue();
+    expect(viewModel.state.unpaid, 0);
+
+    for (final item in [
+      somePending(),
+      somePending(id: 'order-2'),
+      somePending(id: 'order-3', kind: .card),
+      somePending(id: 'hold-4', kind: .hold),
+    ]) {
+      await pending.keep(item);
+    }
+    expect(viewModel.state.unpaid, 2);
+
+    await pending.forget();
+    expect(viewModel.state.unpaid, 0);
   });
 
   test('tells which door the person took, until coming back', () async {

@@ -3,11 +3,11 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:soldout/domain/models/event_category.dart';
 import 'package:soldout/domain/models/failure.dart';
-import 'package:soldout/ui/core/theme/app_colors.dart';
 import 'package:soldout/ui/core/theme/app_metrics.dart';
 import 'package:soldout/ui/core/widgets/floating_header.dart';
 import 'package:soldout/ui/core/widgets/page_margins.dart';
 import 'package:soldout/ui/core/widgets/paper_sheet.dart';
+import 'package:soldout/ui/core/widgets/pull_to_refresh.dart';
 import 'package:soldout/ui/features/events/view_models/events_view_model.dart';
 import 'package:soldout/ui/features/events/views/city_sheet.dart';
 import 'package:soldout/ui/features/events/views/events_header.dart';
@@ -44,10 +44,7 @@ class _EventsScreenState extends State<EventsScreen> {
       bottom: false,
       child: NotificationListener<Notification>(
         onNotification: _onMoved,
-        child: RefreshIndicator.adaptive(
-          elevation: 0,
-          color: AppColors.vermilion,
-          backgroundColor: AppColors.card,
+        child: PullToRefresh(
           onRefresh: _viewModel.refresh.execute,
           child: PageMargins(
             builder: (context, margins) => ListenableBuilder(

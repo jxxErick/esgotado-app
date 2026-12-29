@@ -16,15 +16,18 @@ import '../../../../fakes/fake_order_repository.dart';
 import '../../../../fakes/fake_pending_repository.dart';
 import '../../../../fakes/fake_seat_repository.dart';
 import '../../../../fakes/fake_session_repository.dart';
+import '../../../../fakes/some_pending.dart';
 import '../../../for_everyone.dart';
 
 void main() {
   late FakeSessionRepository sessions;
-  late int licenses;
+  late FakePendingRepository pending;
+  late List<String> asked;
 
   setUp(() {
     sessions = FakeSessionRepository();
-    licenses = 0;
+    pending = FakePendingRepository();
+    asked = [];
   });
 
   AccountScreen screenOf({
@@ -35,12 +38,13 @@ void main() {
     sessions.session.value = whoIsIn;
     final viewModel = AccountViewModel(
       sessions: sessions,
+      pending: pending,
       signOut: SignOutUseCase(
         sessions: sessions,
         seats: FakeSeatRepository(),
         holds: FakeHoldRepository(),
         orders: FakeOrderRepository(),
-        pending: FakePendingRepository(),
+        pending: pending,
       ),
     );
     addTearDown(viewModel.dispose);
@@ -49,7 +53,8 @@ void main() {
       viewModel: viewModel,
       isDemo: isDemo,
       version: '0.1.0',
-      onSeeLicenses: () => licenses++,
+      onSeeOrders: () => asked.add('orders'),
+      onSeeLicenses: () => asked.add('licenses'),
     );
   }
 
@@ -60,6 +65,10 @@ void main() {
       'with somebody in',
       () => screenOf(whoIsIn: FakeSessionRepository.ana),
     );
+    testForEveryone('with a Pix to pay', () {
+      pending.items = [somePending()];
+      return screenOf(whoIsIn: FakeSessionRepository.ana);
+    });
     testForEveryone(
       'with a long name, in the demo',
       () => screenOf(
@@ -175,6 +184,26 @@ void main() {
     expect(wayOut.bottom, greaterThan(500));
   });
 
+  testWidgets('leads to the orders, and says if one is not paid', (
+    tester,
+  ) async {
+    await pumpScreen(tester, screenOf(whoIsIn: FakeSessionRepository.ana));
+    expect(find.textContaining('esperando'), findsNothing);
+
+    await pending.keep(somePending());
+    await tester.pumpAndSettle();
+    expect(find.text('1 esperando o Pix'), findsOneWidget);
+    await touch(tester, 'Meus pedidos');
+
+    expect(asked, ['orders']);
+  });
+
+  testWidgets('who is not in has no orders to see', (tester) async {
+    await pumpScreen(tester, screenOf());
+
+    expect(find.text('Meus pedidos'), findsNothing);
+  });
+
   testWidgets('only the demo says that it is one', (tester) async {
     await pumpScreen(tester, screenOf(isDemo: true));
     expect(find.byType(DemoNote), findsOneWidget);
@@ -199,6 +228,6 @@ void main() {
     );
     await tester.tap(row);
 
-    expect(licenses, 1);
+    expect(asked, ['licenses']);
   });
 }

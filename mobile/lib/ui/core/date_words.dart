@@ -60,14 +60,18 @@ extension DateWords on DateTime {
   ].join(' ');
 
   /// "hoje às 18:02", "ontem às 18:02" or "23 de dezembro às 18:02".
-  String momentWords({required DateTime now}) {
+  String momentWords({required DateTime now}) =>
+      '${pastDayWords(now: now)} às $hourWords';
+
+  /// "hoje", "ontem", "23 de dezembro" or "24 de dezembro de 2025".
+  String pastDayWords({required DateTime now}) {
     final DateTime(:year, :month, :day) = now.toLocal();
-    final dayWords = switch (this) {
+    return switch (this) {
       _ when !isBefore(DateTime(year, month, day)) => 'hoje',
       _ when !isBefore(DateTime(year, month, day - 1)) => 'ontem',
+      _ when _isFarFrom(now) => '$_dayOfTheMonth de ${toLocal().year}',
       _ => _dayOfTheMonth,
     };
-    return '$dayWords às $hourWords';
   }
 
   String get _weekday => _weekdays[toLocal().weekday - 1];
@@ -75,7 +79,8 @@ extension DateWords on DateTime {
   /// More than a year, when the same day could be of another one.
   bool _isFarFrom(DateTime now) {
     final DateTime(:year, :month, :day) = now.toLocal();
-    return !isBefore(DateTime(year + 1, month, day + 1));
+    return isBefore(DateTime(year - 1, month, day)) ||
+        !isBefore(DateTime(year + 1, month, day + 1));
   }
 
   /// The first day of a month is "1º", and only the first.

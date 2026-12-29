@@ -28,6 +28,7 @@ import 'package:soldout/ui/features/checkout/views/checkout_screen.dart';
 import 'package:soldout/ui/features/events/views/event_screen.dart';
 import 'package:soldout/ui/features/events/views/events_screen.dart';
 import 'package:soldout/ui/features/orders/views/order_screen.dart';
+import 'package:soldout/ui/features/orders/views/orders_screen.dart';
 import 'package:soldout/ui/features/orders/views/pix_on_other_phone.dart';
 import 'package:soldout/ui/features/seats/views/seat_number.dart';
 import 'package:soldout/ui/features/seats/views/seats_screen.dart';
@@ -493,6 +494,41 @@ void main() {
         expect(find.byType(EventsScreen), findsOneWidget);
       });
     }
+  });
+
+  group('the orders', () {
+    testWidgets('open from the account, and go back to it', (tester) async {
+      final router = await open(tester, address: '/conta');
+      await touch(tester, 'Entrar');
+      await touch(tester, 'Meus pedidos');
+      expect(find.byType(OrdersScreen), findsOneWidget);
+
+      // The demo comes with one, that is paid.
+      await touch(tester, 'Riso Solto');
+      expect(find.byType(OrderScreen), findsOneWidget);
+      await tester.tap(find.byTooltip('Fechar'));
+      await settleForReal(tester);
+      expect(find.byType(OrderScreen), findsNothing);
+
+      await tester.tap(find.byTooltip('Voltar'));
+      await settleForReal(tester);
+      expect(find.byType(OrdersScreen), findsNothing);
+      expect(find.byType(AccountScreen), findsOneWidget);
+      expect(router.canPop(), isFalse);
+    }, variant: systems);
+
+    testWidgets('open from a link, with the account to go back to', (
+      tester,
+    ) async {
+      await open(tester, address: '/pedidos');
+      expect(find.text('Entre para ver os seus pedidos.'), findsOneWidget);
+      expect(find.text('Conta'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Voltar'));
+      await settleForReal(tester);
+
+      expect(find.byType(AccountScreen), findsOneWidget);
+    });
   });
 
   testWidgets('with no internet, the list leads to the tickets', (

@@ -3,6 +3,7 @@ import 'package:soldout/ui/core/theme/app_colors.dart';
 import 'package:soldout/ui/core/theme/app_metrics.dart';
 import 'package:soldout/ui/core/theme/app_text.dart';
 import 'package:soldout/ui/core/widgets/adaptive_icon.dart';
+import 'package:soldout/ui/core/widgets/status_badge.dart';
 
 /// A line of a list: what it is, a detail below, a value at the end. The detail
 /// makes a heading of what is above it, and the value stands out as much.
@@ -12,6 +13,9 @@ class const ListRow({
   /// Without it the row only tells something.
   required final VoidCallback? onTap,
   final String? support,
+
+  /// The state of it, below the words.
+  final StatusBadge? badge,
   final String? value,
 
   /// At the end, saying what a touch does.
@@ -73,6 +77,11 @@ class const ListRow({
               if (support case final support?)
                 Text(support, style: AppText.supportOf(context)),
               if (isLarge) ?atTheEnd,
+              if (badge case final badge?)
+                Padding(
+                  padding: const .only(top: AppSpacing.sm),
+                  child: badge,
+                ),
             ],
           ),
         ),

@@ -23,7 +23,9 @@ import 'package:soldout/ui/features/events/views/event_screen.dart';
 import 'package:soldout/ui/features/events/views/event_words.dart';
 import 'package:soldout/ui/features/events/views/events_screen.dart';
 import 'package:soldout/ui/features/orders/view_models/order_view_model.dart';
+import 'package:soldout/ui/features/orders/view_models/orders_view_model.dart';
 import 'package:soldout/ui/features/orders/views/order_screen.dart';
+import 'package:soldout/ui/features/orders/views/orders_screen.dart';
 import 'package:soldout/ui/features/pending/view_models/pending_view_model.dart';
 import 'package:soldout/ui/features/pending/views/pending_bar.dart';
 import 'package:soldout/ui/features/seats/view_models/seats_view_model.dart';
@@ -88,7 +90,9 @@ GoRouter buildRouter(AppConfig config) {
             routes: [_eventsRoute(events, _eventRoute(config, wholeScreen))],
           ),
           StatefulShellBranch(routes: [_ticketsRoute(tickets)]),
-          StatefulShellBranch(routes: [_accountRoute(account, config)]),
+          StatefulShellBranch(
+            routes: [_accountRoute(account, config), _ordersRoute()],
+          ),
         ],
       ),
       _checkoutRoute(),
@@ -217,7 +221,6 @@ GoRoute _checkoutRoute() => GoRoute(
       onBack: () => _goBack(context),
       onSeeEvents: () => context.go(_events),
       onChooseAgain: (hold) => context.go(_seatsOf(hold.eventId)),
-
       // There is nothing to pay for anymore in what is behind it.
       onOrdered: (order) => unawaited(
         (GoRouter.of(context)..go(_events)).push('$_orders/${order.id}'),
@@ -266,12 +269,16 @@ GoRoute _accountRoute(ScrollController scroll, AppConfig config) => GoRoute(
   builder: (_, _) => PrimaryScrollController(
     controller: scroll,
     child: ChangeNotifierProvider(
-      create: (context) =>
-          AccountViewModel(sessions: context.read(), signOut: context.read()),
+      create: (context) => AccountViewModel(
+        sessions: context.read(),
+        pending: context.read(),
+        signOut: context.read(),
+      ),
       builder: (context, _) => AccountScreen(
         viewModel: context.read(),
         isDemo: config.isDemo,
         version: AppConfig.version,
+        onSeeOrders: () => unawaited(context.push(_orders)),
         onSeeLicenses: () => context.go('$_account/licencas'),
       ),
     ),
@@ -285,6 +292,27 @@ GoRoute _accountRoute(ScrollController scroll, AppConfig config) => GoRoute(
       ),
     ),
   ],
+);
+
+GoRoute _ordersRoute() => GoRoute(
+  path: _orders,
+  builder: (_, _) => ChangeNotifierProvider(
+    create: (context) {
+      final viewModel = OrdersViewModel(
+        orders: context.read(),
+        sessions: context.read(),
+        clock: context.read(),
+      );
+      unawaited(viewModel.load.execute());
+      return viewModel;
+    },
+    builder: (context, _) => OrdersScreen(
+      viewModel: context.read(),
+      onBack: () => _goBack(context, otherwise: _account),
+      onOpen: (order) => unawaited(context.push('$_orders/${order.id}')),
+      onSeeEvents: () => context.go(_events),
+    ),
+  ),
 );
 
 String _idIn(GoRouterState state) => state.pathParameters['id'] ?? '';
@@ -303,8 +331,8 @@ void _goOnWith(BuildContext context, PendingItem item) => unawaited(
 );
 
 /// A link may open a screen with nothing behind it.
-void _goBack(BuildContext context) =>
-    context.canPop() ? context.pop() : context.go(_events);
+void _goBack(BuildContext context, {String otherwise = _events}) =>
+    context.canPop() ? context.pop() : context.go(otherwise);
 
 void _toTheTop(BuildContext context, ScrollController scroll) {
   if (!scroll.hasClients) return;

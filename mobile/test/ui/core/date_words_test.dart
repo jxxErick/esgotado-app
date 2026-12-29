@@ -58,6 +58,21 @@ void main() {
     );
   });
 
+  test('of what is long gone, says the year', () {
+    expect(
+      DateTime(2025, 12, 25).momentWords(now: now),
+      '25 de dezembro às 00:00',
+    );
+    expect(
+      DateTime(2025, 12, 24, 23, 59).momentWords(now: now),
+      '24 de dezembro de 2025 às 23:59',
+    );
+    expect(
+      DateTime(2025, 3, 1, 21).dayWords(now: now),
+      'Sábado, 1º de março de 2025',
+    );
+  });
+
   test('a date in UTC is said in the hour of the phone', () {
     final day = DateTime(2027, 1, 16, 21);
 
