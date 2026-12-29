@@ -20,6 +20,9 @@ class DemoOrder({
 
   /// The oldest orders are from before the tickets went by e-mail.
   final String? ticketEmail = DemoLogin.email,
+
+  /// When the app opened again, for an order from before it closed.
+  final DateTime? _reopenedAt,
 }) {
   String status = 'PENDING_PAYMENT';
   DateTime? confirmedAt;
@@ -33,12 +36,14 @@ class DemoOrder({
     confirmedAt = when;
   }
 
-  /// The bank of the demo takes a second to make a Pix, and pays it by itself a
-  /// while later. A card it answers at once.
+  /// The bank of the demo takes a second to make a Pix.
   DateTime get _chargedAt => createdAt.add(const Duration(seconds: 1));
 
-  DateTime get paidAt =>
-      _chargedAt.add(Duration(seconds: method == 'PIX' ? 25 : 1));
+  /// It pays the Pix by itself a while later, and answers a card at once. But
+  /// not with the app closed: there would be nobody to see the money come.
+  DateTime get paidAt => (_reopenedAt ?? _chargedAt).add(
+    Duration(seconds: method == 'PIX' ? 25 : 1),
+  );
 
   Map<String, Object?> toJson(DateTime today) => {
     'orderId': id,

@@ -71,6 +71,7 @@ class DemoOrders(final DemoHolds _holds) {
               expiresAt: DateTime.parse(expiresAt),
               hasCoupon: hasCoupon,
               ticketEmail: ticketEmail,
+              reopenedAt: clock.now().toUtc(),
             )
             ..status = status
             ..confirmedAt = DateTime.tryParse(confirmedAt ?? ''),

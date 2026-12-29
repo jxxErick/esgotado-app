@@ -109,11 +109,12 @@ void main() {
     expect((await seatsIn(event))[seat], 'AVAILABLE');
   });
 
-  test('the order waits for the money, that comes meanwhile', () async {
+  test('the money only comes with somebody to see it', () async {
     final seat = await freeSeatIn(event);
     final {'holdId': holdId} = await hold(event, seat);
     final placed = await pay(holdId, seat);
 
+    elapsed = const Duration(minutes: 5);
     open();
     expect(await ask('GET', 'booking/orders/${placed['orderId']}'), placed);
     expect(
@@ -121,8 +122,7 @@ void main() {
       containsPair('status', 'ACTIVE'),
     );
 
-    elapsed = const Duration(minutes: 1);
-    open();
+    elapsed += const Duration(seconds: 25);
     expect(
       await ask('GET', 'booking/orders/${placed['orderId']}'),
       containsPair('status', 'CONFIRMED'),
