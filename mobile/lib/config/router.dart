@@ -7,18 +7,23 @@ import 'package:soldout/config/app_config.dart';
 import 'package:soldout/data/services/link_service.dart';
 import 'package:soldout/data/services/share_service.dart';
 import 'package:soldout/domain/models/event_details.dart';
-import 'package:soldout/domain/models/hold.dart';
+import 'package:soldout/domain/models/pix_charge.dart';
 import 'package:soldout/domain/models/server_clock.dart';
+
 import 'package:soldout/ui/core/theme/app_motion.dart';
 import 'package:soldout/ui/core/widgets/adaptive_tabs.dart';
 import 'package:soldout/ui/core/widgets/passing_notice.dart';
 import 'package:soldout/ui/features/account/view_models/account_view_model.dart';
 import 'package:soldout/ui/features/account/views/account_screen.dart';
+import 'package:soldout/ui/features/checkout/view_models/checkout_view_model.dart';
+import 'package:soldout/ui/features/checkout/views/checkout_screen.dart';
 import 'package:soldout/ui/features/events/view_models/event_view_model.dart';
 import 'package:soldout/ui/features/events/view_models/events_view_model.dart';
 import 'package:soldout/ui/features/events/views/event_screen.dart';
 import 'package:soldout/ui/features/events/views/event_words.dart';
 import 'package:soldout/ui/features/events/views/events_screen.dart';
+import 'package:soldout/ui/features/orders/view_models/order_view_model.dart';
+import 'package:soldout/ui/features/orders/views/order_screen.dart';
 import 'package:soldout/ui/features/seats/view_models/seats_view_model.dart';
 import 'package:soldout/ui/features/seats/views/seats_screen.dart';
 import 'package:soldout/ui/features/tickets/views/tickets_screen.dart';
@@ -26,6 +31,8 @@ import 'package:soldout/ui/features/tickets/views/tickets_screen.dart';
 const _events = '/eventos';
 const _tickets = '/ingressos';
 const _account = '/conta';
+const _checkout = '/checkout';
+const _orders = '/pedidos';
 
 const _tabs = <AppTab>[
   (icon: .events, label: 'Eventos'),
@@ -71,6 +78,8 @@ GoRouter buildRouter(AppConfig config) {
           StatefulShellBranch(routes: [_accountRoute(account, config)]),
         ],
       ),
+      _checkoutRoute(),
+      _orderRoute(config),
     ],
   );
 }
@@ -104,7 +113,7 @@ GoRoute _eventRoute(AppConfig config, GlobalKey<NavigatorState> wholeScreen) =>
     GoRoute(
       path: ':id',
       parentNavigatorKey: wholeScreen,
-      redirect: (_, state) => _uuid.hasMatch(_idIn(state)) ? null : _events,
+      redirect: _onlyWithId,
       builder: (_, state) => ChangeNotifierProvider(
         key: ValueKey(_idIn(state)),
         create: (context) {
@@ -113,6 +122,7 @@ GoRoute _eventRoute(AppConfig config, GlobalKey<NavigatorState> wholeScreen) =>
             events: context.read(),
             seats: context.read(),
             sessions: context.read(),
+            pending: context.read(),
             clock: context.read(),
           );
           unawaited(viewModel.load.execute());
@@ -132,42 +142,107 @@ GoRoute _eventRoute(AppConfig config, GlobalKey<NavigatorState> wholeScreen) =>
             ).toString(),
           ),
           onJoinLine: () => _sayNotYet(context),
+          onContinue: (item) => unawaited(
+            context.push(switch (item.kind) {
+              .hold => '$_checkout/${item.id}',
+              .pix || .card => '$_orders/${item.id}',
+            }),
+          ),
         ),
       ),
-      routes: [_seatsRoute(config, wholeScreen)],
+      routes: [_seatsRoute(wholeScreen)],
     );
 
-GoRoute _seatsRoute(AppConfig config, GlobalKey<NavigatorState> wholeScreen) =>
-    GoRoute(
-      path: 'assentos',
-      parentNavigatorKey: wholeScreen,
-      builder: (_, state) => ChangeNotifierProvider(
-        key: ValueKey(_idIn(state)),
-        create: (context) {
-          final viewModel = SeatsViewModel(
-            eventId: _idIn(state),
-            events: context.read(),
-            seats: context.read(),
-            holds: context.read(),
-            holdSeats: context.read(),
-            pending: context.read(),
-            sessions: context.read(),
-            settings: context.read(),
-            clock: context.read(),
-            sectorId: state.uri.queryParameters['setor'],
-          );
-          unawaited(viewModel.load.execute());
-          return viewModel;
-        },
-        builder: (context, _) => SeatsScreen(
-          viewModel: context.read(),
-          onBack: context.pop,
-          onSeeEvents: () => context.go(_events),
-          onPay: (hold) => unawaited(_pay(context, hold, config: config)),
-          onJoinLine: () => _sayNotYet(context),
-        ),
+GoRoute _seatsRoute(GlobalKey<NavigatorState> wholeScreen) => GoRoute(
+  path: 'assentos',
+  parentNavigatorKey: wholeScreen,
+  builder: (_, state) => ChangeNotifierProvider(
+    key: ValueKey(_idIn(state)),
+    create: (context) {
+      final viewModel = SeatsViewModel(
+        eventId: _idIn(state),
+        events: context.read(),
+        seats: context.read(),
+        holds: context.read(),
+        holdSeats: context.read(),
+        pending: context.read(),
+        sessions: context.read(),
+        settings: context.read(),
+        clock: context.read(),
+        sectorId: state.uri.queryParameters['setor'],
+      );
+      unawaited(viewModel.load.execute());
+      return viewModel;
+    },
+    builder: (context, _) => SeatsScreen(
+      viewModel: context.read(),
+      onBack: context.pop,
+      onSeeEvents: () => context.go(_events),
+      onPay: (hold) => unawaited(context.push('$_checkout/${hold.id}')),
+      onJoinLine: () => _sayNotYet(context),
+    ),
+  ),
+);
+
+/// On top of wherever the person is: what they left halfway is one touch away
+/// from any place.
+GoRoute _checkoutRoute() => GoRoute(
+  path: '$_checkout/:id',
+  redirect: _onlyWithId,
+  builder: (_, state) => ChangeNotifierProvider(
+    key: ValueKey(_idIn(state)),
+    create: (context) {
+      final viewModel = CheckoutViewModel(
+        holdId: _idIn(state),
+        holds: context.read(),
+        orders: context.read(),
+        placeOrder: context.read(),
+        pending: context.read(),
+        sessions: context.read(),
+        clock: context.read(),
+      );
+      unawaited(viewModel.load.execute());
+      return viewModel;
+    },
+    builder: (context, _) => CheckoutScreen(
+      viewModel: context.read(),
+      onBack: () => _goBack(context),
+      onSeeEvents: () => context.go(_events),
+      onChooseAgain: (hold) => context.go(_seatsOf(hold.eventId)),
+
+      // There is nothing to pay for anymore in what is behind it.
+      onOrdered: (order) => unawaited(
+        (GoRouter.of(context)..go(_events)).push('$_orders/${order.id}'),
       ),
-    );
+    ),
+  ),
+);
+
+GoRoute _orderRoute(AppConfig config) => GoRoute(
+  path: '$_orders/:id',
+  redirect: _onlyWithId,
+  builder: (_, state) => ChangeNotifierProvider(
+    key: ValueKey(_idIn(state)),
+    create: (context) {
+      final viewModel = OrderViewModel(
+        orderId: _idIn(state),
+        orders: context.read(),
+        pending: context.read(),
+        sessions: context.read(),
+        clock: context.read(),
+      );
+      unawaited(viewModel.load.execute());
+      return viewModel;
+    },
+    builder: (context, _) => OrderScreen(
+      viewModel: context.read(),
+      onBack: () => _goBack(context),
+      onSeeEvents: () => context.go(_events),
+      onChooseAgain: (order) => context.go(_seatsOf(order.eventId)),
+      onOpenBank: (pix) => unawaited(_openBank(context, pix, config: config)),
+    ),
+  ),
+);
 
 GoRoute _ticketsRoute(ScrollController scroll) => GoRoute(
   path: _tickets,
@@ -205,6 +280,15 @@ GoRoute _accountRoute(ScrollController scroll, AppConfig config) => GoRoute(
 
 String _idIn(GoRouterState state) => state.pathParameters['id'] ?? '';
 
+String? _onlyWithId(BuildContext _, GoRouterState state) =>
+    _uuid.hasMatch(_idIn(state)) ? null : _events;
+
+String _seatsOf(String eventId) => '$_events/$eventId/assentos';
+
+/// A link may open a screen with nothing behind it.
+void _goBack(BuildContext context) =>
+    context.canPop() ? context.pop() : context.go(_events);
+
 void _toTheTop(BuildContext context, ScrollController scroll) {
   if (!scroll.hasClients) return;
   if (MediaQuery.disableAnimationsOf(context)) return scroll.jumpTo(0);
@@ -225,19 +309,19 @@ Future<void> _share(
   from: from,
 );
 
-/// Until milestone A4 of docs/mobile/05-todo.md, seats are paid for on the site.
-Future<void> _pay(
+/// The app of the bank is a page of the site, that plays its part.
+Future<void> _openBank(
   BuildContext context,
-  Hold hold, {
+  PixCharge pix, {
   required AppConfig config,
 }) async {
   if (config.isDemo) {
     return showPassingNotice(
       context,
-      'Esta é a demonstração: o pagamento ainda não chegou ao app.',
+      'Na demonstração, o Pix se paga sozinho em instantes.',
     );
   }
-  final page = config.siteUrl.resolve('/checkout/${hold.id}');
+  final page = config.siteUrl.resolve('/banco/${pix.id}');
   final hasOpened = await context.read<LinkService>().openPage(page);
   if (hasOpened || !context.mounted) return;
   showPassingNotice(context, 'Não deu para abrir o site neste aparelho.');

@@ -88,7 +88,7 @@ Future<void> main() async {
       onBack: () => asked.add('back'),
       onSeeEvents: () => asked.add('events'),
       onChooseAgain: (hold) => asked.add('seats of ${hold.eventId}'),
-      onReleased: (hold) => asked.add('released ${hold.id}'),
+
       onOrdered: (order) => asked.add('order ${order.id}'),
     );
   }
@@ -420,7 +420,11 @@ Future<void> main() async {
       await touch(tester, 'Soltar os assentos');
       await touch(tester, 'Soltar');
       expect(holds.released, ['hold-1']);
-      expect(asked, ['released hold-1']);
+      expect(
+        find.text('Cadeira Inferior C7 e C8 voltaram à venda.'),
+        findsOneWidget,
+      );
+      expect(asked, ['seats of event-1']);
     });
 
     testWidgets('with no answer, says to ask again', (tester) async {

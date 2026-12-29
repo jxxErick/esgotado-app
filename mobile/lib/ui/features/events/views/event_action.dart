@@ -1,5 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:soldout/domain/models/event_situation.dart';
+import 'package:soldout/domain/models/pending_item.dart';
+import 'package:soldout/ui/core/date_words.dart';
 import 'package:soldout/ui/core/theme/app_metrics.dart';
 import 'package:soldout/ui/core/theme/app_text.dart';
 import 'package:soldout/ui/core/widgets/action_button.dart';
@@ -14,27 +16,21 @@ class const EventAction({
 
   /// The person is at the login, on the way to the line.
   required final bool isSigningIn,
+
+  /// What the person left halfway here comes before anything new.
+  required final PendingItem? pending,
+  required final ValueChanged<PendingItem> onContinue,
   super.key,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    final (label, support, act) = switch (situation) {
-      .open => (
-        'Escolher assentos',
-        'Até $maxSeatsPerOrder por pedido',
-        onChooseSeats,
+    final (label, support, act) = switch (pending) {
+      final pending? => (
+        'Continuar o pagamento',
+        _deadlineOf(pending),
+        () => onContinue(pending),
       ),
-      .hasLine => (
-        'Entrar na fila',
-        'Você escolhe os assentos na sua vez.',
-        onJoinLine,
-      ),
-      .soldOut => (
-        'Esgotado',
-        'Se alguém desistir, o lugar volta a aparecer aqui.',
-        null,
-      ),
-      .over => ('Vendas encerradas', 'Este evento já começou.', null),
+      null => _newOrder(),
     };
     return BottomArea(
       child: Column(
@@ -58,5 +54,34 @@ class const EventAction({
         ],
       ),
     );
+  }
+
+  (String, String, VoidCallback?) _newOrder() => switch (situation) {
+    .open => (
+      'Escolher assentos',
+      'Até $maxSeatsPerOrder por pedido',
+      onChooseSeats,
+    ),
+    .hasLine => (
+      'Entrar na fila',
+      'Você escolhe os assentos na sua vez.',
+      onJoinLine,
+    ),
+    .soldOut => (
+      'Esgotado',
+      'Se alguém desistir, o lugar volta a aparecer aqui.',
+      null,
+    ),
+    .over => ('Vendas encerradas', 'Este evento já começou.', null),
+  };
+
+  static String _deadlineOf(PendingItem pending) {
+    final hour = pending.expiresAt.hourWords;
+    return switch (pending.kind) {
+      .hold when pending.seatCount == 1 => 'Guardado até as $hour',
+      .hold => 'Guardados até as $hour',
+      .pix => 'O Pix vence às $hour',
+      .card => 'O banco está conferindo o cartão',
+    };
   }
 }

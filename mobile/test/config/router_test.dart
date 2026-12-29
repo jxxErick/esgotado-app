@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:drift/drift.dart' show DatabaseConnection;
 import 'package:drift/native.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -23,8 +24,11 @@ import 'package:soldout/domain/models/money.dart';
 import 'package:soldout/ui/core/money_words.dart';
 import 'package:soldout/ui/features/account/views/account_screen.dart';
 import 'package:soldout/ui/features/account/views/demo_note.dart';
+import 'package:soldout/ui/features/checkout/views/checkout_screen.dart';
 import 'package:soldout/ui/features/events/views/event_screen.dart';
 import 'package:soldout/ui/features/events/views/events_screen.dart';
+import 'package:soldout/ui/features/orders/views/order_screen.dart';
+import 'package:soldout/ui/features/orders/views/pix_on_other_phone.dart';
 import 'package:soldout/ui/features/seats/views/seat_number.dart';
 import 'package:soldout/ui/features/seats/views/seats_screen.dart';
 import 'package:soldout/ui/features/tickets/views/tickets_screen.dart';
@@ -63,7 +67,13 @@ void main() {
         config: about,
         network: network ?? DemoHttpClient(),
         loginPage: const DemoLoginPageService(),
-        database: AppDatabase(NativeDatabase.memory()),
+        // A query that closes later would outlive the test.
+        database: AppDatabase(
+          DatabaseConnection(
+            NativeDatabase.memory(),
+            closeStreamsSynchronously: true,
+          ),
+        ),
       );
     });
     await tester.pumpWidget(
@@ -305,42 +315,153 @@ void main() {
 
       expect(find.byType(EventsScreen), findsOneWidget);
     });
+  });
 
-    /// Takes the first free seat of the list, and signs in on the way.
-    Future<void> hold(WidgetTester tester, {required AppConfig config}) async {
-      await open(tester, address: '$sarau/assentos', config: config);
+  group('the payment', () {
+    final sarau = '/eventos/${demoEvents[1].id}';
+
+    /// Takes the first free seat of the list, signs in on the way, and goes on
+    /// to pay for it.
+    Future<GoRouter> hold(WidgetTester tester, {AppConfig? config}) async {
+      final router = await open(
+        tester,
+        address: '$sarau/assentos',
+        config: config,
+      );
       await touch(tester, 'Ver em lista');
       await tester.tap(find.byType(SeatNumber).first);
       await settleForReal(tester);
       await touch(tester, 'Reservar 1 assento');
+      await touch(tester, 'Continuar o pagamento');
+      expect(find.byType(CheckoutScreen), findsOneWidget);
+      return router;
     }
 
-    testWidgets('are held here, and paid for on the site', (tester) async {
-      await hold(tester, config: AppConfig(site: 'https://esgotado.test'));
+    /// The bank takes a second to make the Pix.
+    Future<GoRouter> order(WidgetTester tester, {AppConfig? config}) async {
+      final router = await hold(tester, config: config);
+      await tester.tap(find.text('Fechar pedido'));
+      await waitFor(tester, find.byType(OrderScreen));
+      await waitFor(tester, find.byType(PixOnOtherPhone));
+      return router;
+    }
+
+    testWidgets('goes back to the map', (tester) async {
+      await hold(tester);
+
+      await tester.tap(find.byTooltip('Voltar'));
+      await settleForReal(tester);
+
+      expect(find.byType(CheckoutScreen), findsNothing);
+      expect(find.byType(SeatsScreen), findsOneWidget);
+    }, variant: systems);
+
+    testWidgets('goes back there without the seats too', (tester) async {
+      await hold(tester);
+      await tester.scrollUntilVisible(
+        find.text('Soltar o assento'),
+        100,
+        scrollable: find.byType(Scrollable).first,
+      );
+      // The list of an iPhone bounces before it stops.
+      await settleForReal(tester);
+
+      await touch(tester, 'Soltar o assento');
+      await touch(tester, 'Soltar');
+
+      expect(find.byType(CheckoutScreen), findsNothing);
+      expect(find.byType(SeatsScreen), findsOneWidget);
+      expect(find.textContaining('voltou à venda.'), findsOneWidget);
+      expect(find.text('Continuar o pagamento'), findsNothing);
+    }, variant: systems);
+
+    testWidgets('leads to the order, with only the events behind it', (
+      tester,
+    ) async {
+      await order(tester);
+      expect(find.byType(CheckoutScreen), findsNothing);
+
+      await tester.tap(find.byTooltip('Voltar'));
+      await settleForReal(tester);
+
+      expect(find.byType(OrderScreen), findsNothing);
+      expect(find.byType(EventsScreen), findsOneWidget);
+      expect(find.text('Conta'), findsOneWidget);
+    });
+
+    testWidgets('is one touch away from the event, until it ends', (
+      tester,
+    ) async {
+      final router = await hold(tester);
+      router.go(sarau);
+      await settleForReal(tester);
 
       await touch(tester, 'Continuar o pagamento');
+      expect(find.byType(CheckoutScreen), findsOneWidget);
+
+      await tester.tap(find.text('Fechar pedido'));
+      await waitFor(tester, find.byType(PixOnOtherPhone));
+      router.go(sarau);
+      await settleForReal(tester);
+      expect(find.textContaining('O Pix vence às'), findsOneWidget);
+
+      await tester.tap(find.text('Continuar o pagamento'));
+      await waitFor(tester, find.byType(PixOnOtherPhone));
+      expect(find.byType(OrderScreen), findsOneWidget);
+    });
+
+    testWidgets('opens the bank, that is a page of the site', (tester) async {
+      await order(tester, config: AppConfig(site: 'https://esgotado.test'));
+
+      await tester.tap(find.text('Abrir o app do banco (simulado)'));
+      await tester.pump();
       expect(
         '${visited.single}',
-        matches(r'^https://esgotado\.test/checkout/[0-9a-f-]{36}$'),
+        matches(r'^https://esgotado\.test/banco/[0-9a-f-]{36}$'),
       );
       expect(find.byType(SnackBar), findsNothing);
 
       hasBrowser = false;
-      await touch(tester, 'Continuar o pagamento');
-      expect(
+      await tester.tap(find.text('Abrir o app do banco (simulado)'));
+      await waitFor(
+        tester,
         find.text('Não deu para abrir o site neste aparelho.'),
-        findsOneWidget,
       );
     });
 
-    testWidgets('are only held in the demo, that says so', (tester) async {
-      await hold(tester, config: AppConfig.demo());
+    testWidgets('needs no bank in the demo, that says so', (tester) async {
+      await order(tester);
 
-      await touch(tester, 'Continuar o pagamento');
+      await tester.tap(find.text('Abrir o app do banco (simulado)'));
+      await waitFor(tester, find.textContaining('Na demonstração'));
 
       expect(visited, isEmpty);
-      expect(find.textContaining('Esta é a demonstração'), findsOneWidget);
     });
+
+    for (final place in const ['checkout', 'pedidos']) {
+      testWidgets('/$place opens from a link, and has a way out', (
+        tester,
+      ) async {
+        await open(
+          tester,
+          address: '/$place/3f1c9a52-7d0e-4b1a-9c55-1e2a70c4d8b6',
+        );
+        expect(find.text('Entrar'), findsOneWidget);
+
+        await tester.tap(find.byTooltip('Voltar'));
+        await settleForReal(tester);
+
+        expect(find.byType(EventsScreen), findsOneWidget);
+      });
+
+      testWidgets('/$place with nothing in it opens the events', (
+        tester,
+      ) async {
+        await open(tester, address: '/$place/1');
+
+        expect(find.byType(EventsScreen), findsOneWidget);
+      });
+    }
   });
 
   testWidgets('with no internet, the list leads to the tickets', (

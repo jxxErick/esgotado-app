@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:soldout/domain/models/event_details.dart';
+import 'package:soldout/domain/models/pending_item.dart';
 import 'package:soldout/domain/models/result.dart';
 import 'package:soldout/ui/core/failure_words.dart';
 import 'package:soldout/ui/core/widgets/adaptive_bar.dart';
@@ -32,6 +33,7 @@ class const EventScreen({
 
   /// With somebody in.
   required final VoidCallback onJoinLine,
+  required final ValueChanged<PendingItem> onContinue,
   super.key,
 }) extends StatefulWidget {
   @override
@@ -125,6 +127,8 @@ class _EventScreenState extends State<EventScreen> {
       onChooseSeats: () => widget.onChooseSeats(null),
       onJoinLine: () => unawaited(_joinLine()),
       isSigningIn: _viewModel.joinLine.isRunning,
+      pending: _viewModel.state.pending,
+      onContinue: widget.onContinue,
     ),
   };
 

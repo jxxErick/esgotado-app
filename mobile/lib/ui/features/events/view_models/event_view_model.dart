@@ -1,11 +1,13 @@
 import 'dart:async';
 
 import 'package:soldout/data/repositories/event_repository.dart';
+import 'package:soldout/data/repositories/pending_repository.dart';
 import 'package:soldout/data/repositories/seat_repository.dart';
 import 'package:soldout/data/repositories/session_repository.dart';
 import 'package:soldout/domain/models/event_details.dart';
 import 'package:soldout/domain/models/event_situation.dart';
 import 'package:soldout/domain/models/live_seats.dart';
+import 'package:soldout/domain/models/pending_item.dart';
 import 'package:soldout/domain/models/result.dart';
 import 'package:soldout/domain/models/server_clock.dart';
 import 'package:soldout/ui/core/command.dart';
@@ -17,6 +19,7 @@ class EventViewModel({
   required final EventRepository _events,
   required final SeatRepository _seats,
   required final SessionRepository _sessions,
+  required final PendingRepository _pending,
   required final ServerClock _clock,
 }) extends StateNotifier<EventState> {
   this : super(const EventState());
@@ -28,6 +31,8 @@ class EventViewModel({
   late final joinLine = Command0<bool>(_sessions.comeIn);
 
   StreamSubscription<LiveSeats>? _watching;
+  StreamSubscription<List<PendingItem>>? _remembering;
+  Timer? _deadline;
   var _isPaused = false;
 
   DateTime get now => _clock.now();
@@ -52,6 +57,8 @@ class EventViewModel({
   @override
   void dispose() {
     _stopWatching();
+    unawaited(_remembering?.cancel());
+    _deadline?.cancel();
     load.dispose();
     joinLine.dispose();
     super.dispose();
@@ -61,6 +68,7 @@ class EventViewModel({
   /// know if there is one left.
   Future<Result<EventDetails>> _load() async {
     _watch();
+    _remembering ??= _pending.watch().listen(_onPending);
     final answer = await _events.details(_eventId);
     switch (answer) {
       case Ok(:final value):
@@ -89,5 +97,20 @@ class EventViewModel({
   void _stopWatching() {
     unawaited(_watching?.cancel());
     _watching = null;
+  }
+
+  /// Only for as long as there is time to go on with it. The phone knows it by
+  /// itself, and who opens it hears the rest from the server.
+  void _onPending(List<PendingItem> items) {
+    _deadline?.cancel();
+    final pending = items
+        .where((item) => item.eventId == _eventId && !item.isPastDueAt(now))
+        .firstOrNull;
+    state = state.copyWith(pending: pending);
+    if (pending == null) return;
+    _deadline = Timer(
+      pending.expiresAt.difference(now),
+      () => _onPending(items),
+    );
   }
 }

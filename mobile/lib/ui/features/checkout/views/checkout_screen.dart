@@ -6,6 +6,7 @@ import 'package:soldout/domain/models/hold.dart';
 import 'package:soldout/domain/models/order.dart';
 import 'package:soldout/domain/models/result.dart';
 import 'package:soldout/ui/core/failure_words.dart';
+import 'package:soldout/ui/core/seat_words.dart';
 import 'package:soldout/ui/core/theme/app_metrics.dart';
 import 'package:soldout/ui/core/widgets/adaptive_bar.dart';
 import 'package:soldout/ui/core/widgets/ask_to_release.dart';
@@ -30,7 +31,6 @@ class const CheckoutScreen({
 
   /// The seats are kept no more, for whatever reason.
   required final ValueChanged<Hold> onChooseAgain,
-  required final ValueChanged<Hold> onReleased,
   required final ValueChanged<Order> onOrdered,
   super.key,
 }) extends StatefulWidget {
@@ -160,7 +160,8 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     await _viewModel.release.execute();
     if (!mounted) return;
     if (_viewModel.release.result case Ok(value: HoldStatus.released)) {
-      widget.onReleased(hold);
+      showPassingNotice(context, hold.seats.backOnSaleWordsIn(null));
+      widget.onChooseAgain(hold);
     }
   }
 }

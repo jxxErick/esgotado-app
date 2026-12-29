@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:soldout/domain/models/event_details.dart';
 import 'package:soldout/domain/models/failure.dart';
 import 'package:soldout/domain/models/live_seats.dart';
+import 'package:soldout/domain/models/pending_item.dart';
 import 'package:soldout/domain/models/result.dart';
 import 'package:soldout/domain/models/seat_map.dart';
 import 'package:soldout/domain/models/server_clock.dart';
@@ -18,9 +19,11 @@ import 'package:soldout/ui/features/events/view_models/event_view_model.dart';
 import 'package:soldout/ui/features/events/views/event_screen.dart';
 
 import '../../../../fakes/fake_event_repository.dart';
+import '../../../../fakes/fake_pending_repository.dart';
 import '../../../../fakes/fake_seat_repository.dart';
 import '../../../../fakes/fake_session_repository.dart';
 import '../../../../fakes/some_events.dart';
+import '../../../../fakes/some_pending.dart';
 import '../../../../fakes/some_seats.dart';
 import '../../../for_everyone.dart';
 
@@ -35,6 +38,7 @@ void main() {
   late FakeEventRepository events;
   late FakeSeatRepository seats;
   late FakeSessionRepository sessions;
+  late FakePendingRepository pending;
   late List<Object?> asked;
   late bool hasMap;
 
@@ -42,6 +46,7 @@ void main() {
     events = FakeEventRepository();
     seats = FakeSeatRepository();
     sessions = FakeSessionRepository();
+    pending = FakePendingRepository();
     asked = [];
     hasMap = true;
   });
@@ -62,6 +67,7 @@ void main() {
       events: events,
       seats: seats,
       sessions: sessions,
+      pending: pending,
       clock: ServerClock()
         ..learn(now ?? DateTime(2027, 1, 10, 20), trip: Duration.zero),
     );
@@ -79,8 +85,16 @@ void main() {
       },
       onChooseSeats: (sector) => asked.add('seats of $sector'),
       onJoinLine: () => asked.add('line'),
+      onContinue: (item) => asked.add('on with ${item.id}'),
     );
   }
+
+  /// Something left halfway here, that ends some minutes after the page opens.
+  PendingItem halfway(PendingKind kind, {int seatCount = 2}) => somePending(
+    kind: kind,
+    seatCount: seatCount,
+    expiresAt: DateTime(2027, 1, 10, 20, 9),
+  );
 
   group('for everyone:', () {
     testForEveryone('with seats left', () => screenOf(map: someSeats()));
@@ -112,6 +126,10 @@ void main() {
       'after it began',
       () => screenOf(now: startsAt, map: someSeats()),
     );
+    testForEveryone('with something left halfway', () {
+      pending.items = [halfway(.hold)];
+      return screenOf(map: someSeats());
+    });
     testForEveryone('before the seats', isMoving: true, screenOf);
     testForEveryone('the wait', isMoving: true, () {
       events.delay = never();
@@ -313,6 +331,26 @@ void main() {
         findsOneWidget,
       );
     });
+
+    for (final (item, words) in [
+      (halfway(.hold), 'Guardados até as 20:09'),
+      (halfway(.hold, seatCount: 1), 'Guardado até as 20:09'),
+      (halfway(.pix), 'O Pix vence às 20:09'),
+      (halfway(.card), 'O banco está conferindo o cartão'),
+    ]) {
+      testWidgets('with ${item.kind.name}, go on with it: $words', (
+        tester,
+      ) async {
+        pending.items = [item];
+        await open(tester);
+        expect(find.text(words), findsOneWidget);
+        expect(find.text('Escolher assentos'), findsNothing);
+
+        await touch(tester, 'Continuar o pagamento');
+
+        expect(asked, ['on with order-1']);
+      });
+    }
 
     testWidgets('with no seat left, wait for one', (tester) async {
       await open(tester, map: someSeats(box: 0, stalls: 0));

@@ -19,6 +19,10 @@ extension SeatWords on List<NamedSeat> {
     ].join(', ');
   }
 
+  /// "C7 e C8 voltaram à venda."
+  String backOnSaleWordsIn(String? sector) =>
+      '${wordsIn(sector)} ${length == 1 ? 'voltou' : 'voltaram'} à venda.';
+
   /// "C7, C8 e C9"
   static String _listed(List<String> names) => switch (names) {
     [...final others, final last] when others.isNotEmpty =>

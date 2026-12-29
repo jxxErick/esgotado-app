@@ -11,26 +11,32 @@ import 'package:soldout/domain/models/sign_in_page.dart';
 import 'package:soldout/ui/features/events/view_models/event_view_model.dart';
 
 import '../../../../fakes/fake_event_repository.dart';
+import '../../../../fakes/fake_pending_repository.dart';
 import '../../../../fakes/fake_seat_repository.dart';
 import '../../../../fakes/fake_session_repository.dart';
+import '../../../../fakes/fake_time.dart';
 import '../../../../fakes/some_events.dart';
+import '../../../../fakes/some_pending.dart';
 import '../../../../fakes/some_seats.dart';
 
 void main() {
   late FakeEventRepository events;
   late FakeSeatRepository seats;
   late FakeSessionRepository sessions;
+  late FakePendingRepository pending;
   late EventViewModel viewModel;
 
   setUp(() {
     events = FakeEventRepository();
     seats = FakeSeatRepository();
     sessions = FakeSessionRepository();
+    pending = FakePendingRepository();
     viewModel = EventViewModel(
       eventId: 'event-1',
       events: events,
       seats: seats,
       sessions: sessions,
+      pending: pending,
       clock: ServerClock(),
     );
   });
@@ -122,12 +128,50 @@ void main() {
       events: events,
       seats: seats,
       sessions: sessions,
+      pending: pending,
       clock: ServerClock(),
     );
     await closed.load.execute();
     closed.dispose();
 
     expect(seats.watched, isEmpty);
+  });
+
+  test('knows what was left halfway here, while there is time', () async {
+    final time = FakeTime();
+    final now = DateTime.utc(2027, 1, 10, 13, 24);
+    final hold = somePending(
+      id: 'hold-1',
+      kind: .hold,
+      expiresAt: now.add(const Duration(minutes: 10)),
+    );
+    final viewModel = time.run(
+      () => EventViewModel(
+        eventId: 'event-1',
+        events: events,
+        seats: seats,
+        sessions: sessions,
+        pending: pending,
+        clock: ServerClock()..learn(now, trip: Duration.zero),
+      ),
+    );
+    addTearDown(viewModel.dispose);
+    time.run(() => unawaited(viewModel.load.execute()));
+    const moment = Duration(seconds: 1);
+
+    final elsewhere = somePending(id: 'hold-2', eventId: 'event-2');
+    time.run(() => unawaited(pending.keep(elsewhere)));
+    await time.pass(moment);
+    expect(viewModel.state.pending, isNull);
+
+    time.run(() => unawaited(pending.keep(hold)));
+    await time.pass(moment);
+    expect(viewModel.state.pending, hold);
+
+    await time.pass(const Duration(minutes: 9, seconds: 57));
+    expect(viewModel.state.pending, hold);
+    await time.pass(moment);
+    expect(viewModel.state.pending, isNull);
   });
 
   group('joining the line', () {
