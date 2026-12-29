@@ -55,13 +55,20 @@ fvm dart run tool/check_coverage.dart
 
 Quando uma peça muda de cara de propósito, `fvm flutter test --update-goldens` desenha de novo as imagens que os testes comparam.
 
-Para ver o app andando, com um emulador ligado, rode da raiz do repositório. O script instala a demonstração, passa pelas telas e deixa uma foto de cada uma em `photos/`:
+Para ver o app andando, com um emulador ligado, rode da raiz do repositório. O script instala a demonstração, passa pelas telas, compra um ingresso e deixa uma foto de cada uma em `photos/`. No meio da compra ele mata o app duas vezes, e ela tem de continuar de onde estava:
 
 ```powershell
 cd mobile
 fvm flutter build apk --release --flavor demo -t lib/main_demo.dart
 cd ..
 node scripts/photograph-mobile.mjs android mobile/build/app/outputs/flutter-apk/app-demo-release.apk photos
+```
+
+A mesma compra também roda de dentro do app, que é como o CI a faz no iPhone:
+
+```powershell
+cd mobile
+fvm flutter test integration_test --flavor demo
 ```
 
 O iPhone só compila num Mac. Quem não tem um olha as fotos que o CI guarda em cada execução do workflow `Mobile`, ao lado das do Android 7 e do 16 e do APK da demonstração.

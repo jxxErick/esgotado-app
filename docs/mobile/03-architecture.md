@@ -54,7 +54,7 @@ Conferidas em 24/12/2026 no site do Flutter e no pub.dev.
 | Tela | `screen_brightness` 2.1, `wakelock_plus` 1.8 | Brilho e tela acesa no ingresso e na portaria |
 | Sair do app | `url_launcher` 6.3, `share_plus` 13.3 | Banco simulado, mapas e compartilhar |
 | Datas e dinheiro | `intl` 0.20 | pt-BR |
-| Testes | `mocktail`, `fake_async`, `alchemist`, `patrol` | [Padrões, §6](04-code-standards.md#6-testes) |
+| Testes | `mocktail`, `fake_async`, `alchemist`, `integration_test` | [Padrões, §6](04-code-standards.md#6-testes) |
 
 E cinco pequenos, de apoio: `path_provider` (a pasta do banco), `uuid` (a `Idempotency-Key`), `clock` (o tempo falso dos testes), `cupertino_icons` (os ícones do iPhone) e `logging`.
 
@@ -296,6 +296,8 @@ A regra que atravessa tudo: **sem resposta não é erro.** Se a rede cair depois
 
 **A barra de pendência** lê uma tabela do banco local, não a memória. Cada linha tem o tipo (Pix, reserva, passe, fila), o evento, o texto e a hora em que vence, no relógio do servidor. Ela é escrita no mesmo passo que cria a pendência e apagada quando acaba.
 
+**As escolhas do pagamento** (inteira ou meia, Pix ou cartão, cupom) ficam na linha da reserva, porque o servidor só sabe delas quando o pedido fecha. São gravadas a cada toque e somem com a linha: quando a reserva vira pedido, acaba, ou a pessoa sai da conta. O cupom é conferido de novo na volta, como se tivesse sido digitado ali.
+
 Ao abrir o app, a barra mostra o que está no banco e o `CheckPendingUseCase` confere cada item com o servidor. O que já acabou sai, dizendo por quê, e a reserva que virou pedido no site passa a ser o pedido. Sem internet fica o que estava, com o prazo correndo.
 
 | Pendência | Quando pergunta de novo | Quando sai |
@@ -314,7 +316,7 @@ A decisão está no [ADR 0008](../adr/0008-offline-tickets.md). Um banco só, co
 |---|---|---|
 | `cached_tickets` | Tudo que a tela do ingresso mostra, mais o texto do QR | `TicketRepository` |
 | `cached_events` | A primeira página da lista sem filtro, com a hora em que veio e a cidade que valia, para a tela de eventos sem internet. O que já passou não aparece | `EventRepository` |
-| `pending_items` | A barra de pendência (§10) | `PendingRepository` |
+| `pending_items` | A barra de pendência e as escolhas do pagamento (§10) | `PendingRepository` |
 | `settings` | Cidade, mapa ou lista, avisos ligados, evento e nome do portão, hora da última atualização | `SettingsRepository` |
 
 **O caminho é um só.** `TicketRepository.watch()` devolve o que está no banco e avisa quando muda. A atualização busca `GET /tickets`, troca as linhas numa transação e guarda a hora. Ela roda ao abrir o app, ao abrir a aba, ao puxar a lista e quando um pagamento é aprovado. Se falhar, a tela continua como estava, com a hora antiga.

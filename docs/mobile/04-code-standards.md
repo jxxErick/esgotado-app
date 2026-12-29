@@ -45,7 +45,7 @@ mobile/
 │   ├── contract/               o que o app espera da API, cobrado dela e da demonstração
 │   ├── fakes/                  um repositório falso para cada interface
 │   └── fixtures/               respostas gravadas da API
-├── patrol_test/                as quatro jornadas
+├── integration_test/           as jornadas que rodam de dentro do app (§6)
 ├── tool/                       o que ajuda a conferir: o piso de cobertura, a medida do mapa
 └── android/  ios/              só configuração; no Android, também quem conta que o TalkBack está ligado (§6)
 ```
@@ -220,7 +220,7 @@ Só o `config/` conhece a coluna da direita.
 | Imagem (`alchemist`) | Canhoto, senha da fila, assentos e respostas da portaria | Todo push |
 | Banco | A migração de cada versão para a seguinte, e o arquivo ilegível sem a chave | Todo push |
 | Arquitetura | O §2 | Todo push |
-| Jornada (`patrol`) | As quatro abaixo, com a demonstração | Emulador e simulador, no CI |
+| Jornada | As quatro abaixo, com a demonstração | Emulador e simulador, no CI |
 | Medida | Fluidez do mapa, com o `tool/measure_map.dart`, e tempo de partida (RNFM06 e RNFM07) | À mão, num Android de verdade |
 
 **As jornadas:**
@@ -229,6 +229,12 @@ Só o `config/` conhece a coluna da direita.
 2. **Sem internet:** com os ingressos guardados e a rede cortada, abre o QR; os eventos mostram a última lista.
 3. **O app morreu no meio:** reserva, o app começa do zero com o mesmo banco, a barra leva de volta ao pagamento.
 4. **Portaria:** VÁLIDO, a segunda leitura JÁ USADO, e a leitura sem resposta que vira CONFIRA.
+
+**Cada sistema faz a jornada do seu jeito.** No Android, o roteiro das fotos (`scripts/photograph-mobile.mjs`) toca na tela por fora, como uma pessoa, e mata o processo de verdade (`am force-stop`) antes de abrir o app de novo. No iPhone, nada de fora toca na tela. Quem toca é o próprio app, com o `integration_test` do Flutter, e morrer ali é montar tudo outra vez, só com o que ficou gravado no aparelho. O `scripts/run-mobile-journeys.mjs` roda esse teste no simulador e fotografa a tela inteira cada vez que ele pede.
+
+**O login no iPhone** também passa por ali, porque a demonstração entra sem abrir página. Um servidor dentro do próprio teste faz o papel do Keycloak: a página dele aparece na janela do sistema, espera a foto e volta sozinha para o app, que troca o código pelo login como faria com o verdadeiro.
+
+O `patrol`, que toca em janelas do sistema, estava nos planos e ficou para quando houver uma para tocar, como a permissão dos avisos (A6). A do login não pergunta nada, porque não guarda sessão. E ele pediria um alvo de teste escrito à mão no projeto do Xcode, sem um Mac para conferir.
 
 **Falso, não mock.** Cada interface de repositório tem um falso em `test/fakes/`, com comportamento de verdade e memória. `mocktail` só para classe de pacote que não dá para trocar de outro jeito.
 
@@ -250,7 +256,7 @@ Só o `config/` conhece a coluna da direita.
 
 **O TalkBack de verdade se ouve no emulador**, se a imagem dele tem a Play Store. Nas opções de desenvolvedor do TalkBack, "Display speech output" escreve na tela o que ele fala, e "Log output level" em VERBOSE leva cada fala para o `adb logcat` (marque depois de ligar o leitor uma vez, porque a primeira partida desfaz a escolha). O toque do `adb shell input` passa por fora do leitor; o do `adb emu event mouse` passa por ele, como um dedo. Assim apareceu o que nenhum teste mostrava: ao sair da conta, o título da tela nova cortava o aviso logo na primeira sílaba. Agora o aviso passageiro chega ao leitor um segundo depois.
 
-**Os testes de imagem comparam blocos, não letras.** A letra sai diferente em cada computador, então as imagens do Git (`goldens/ci/`) trocam o texto por blocos. As legíveis saem junto com elas no `flutter test --update-goldens`, numa pasta com o nome do sistema (`goldens/windows/`). São só para olhar: o Git ignora e nenhum teste compara. A única diferença perdoada é o arredondamento, que o Windows e o Linux fazem cada um do seu jeito. Onde uma borda cai entre dois pixels, a cor sai até 3 de 255 diferente. E o Flutter arredonda a largura do texto para cima, então uma letra um fio mais larga leva a borda um pixel para o lado. Quem perdoa os dois é o `RoundingComparator`, e nunca para cima nem para baixo: um traço 0,1 pixel mais fino já não passa por ele.
+**Os testes de imagem comparam blocos, não letras.** A letra sai diferente em cada computador, então as imagens do Git (`goldens/ci/`) trocam o texto por blocos. As legíveis saem junto com elas no `flutter test --update-goldens`, numa pasta com o nome do sistema (`goldens/windows/`). São só para olhar: o Git ignora e nenhum teste compara. A única diferença perdoada é o arredondamento, que o Windows e o Linux fazem cada um do seu jeito. Onde uma borda cai entre dois pixels, a cor sai até 3 de 255 diferente. E o Flutter arredonda a largura do texto para cima, então uma letra um fio mais larga leva a borda um pixel para o lado. Quem perdoa os dois é o `RoundingComparator`, e nunca para cima nem para baixo: um traço 0,1 pixel mais fino já não passa por ele. A altura da linha não precisa de perdão. O Windows a lê numa tabela da Roboto, e o Linux e os celulares, em outra, então os testes gravam a mesma altura nas duas antes de usar a letra (`withOneHeight`).
 
 **Nome do teste conta o comportamento**, em inglês: `keeps the same key until an answer arrives`.
 
@@ -278,7 +284,7 @@ Roda quando `mobile/` muda. O `ci.yml` do backend ignora o app e os documentos d
 
 O Mac é um Intel porque faltam no GitHub os com processador Apple: o job esperava 15 minutos por um e era cancelado, sem rodar nada ([relato de outros projetos](https://github.com/actions/runner-images/issues/15291)). O Xcode e o iPhone simulado são os mesmos nos dois, e para voltar basta trocar o nome da máquina no `mobile.yml`. Vai ser preciso: o Flutter avisa que uma versão futura não compila mais em Mac com Intel.
 
-**Quem fotografa** é o `scripts/photograph-mobile.mjs`, que também roda no PC, com um emulador ligado. No Android ele acha cada coisa pelo nome, como o TalkBack, e toca nela. No simulador ninguém toca de fora, então o app abre de novo em cada endereço, e a versão de desenvolvimento conta o que um leitor de tela diria. A conta de quem já entrou e os assentos em lista não têm endereço próprio, então só saem no Android. A foto só sai com o texto certo na tela, e a tela parada.
+**Quem fotografa** é o `scripts/photograph-mobile.mjs`, que também roda no PC, com um emulador ligado. No Android ele acha cada coisa pelo nome, como o TalkBack, e toca nela. No simulador ninguém toca de fora, então o app abre de novo em cada endereço, e a versão de desenvolvimento conta o que um leitor de tela diria. A conta de quem já entrou e os assentos em lista não têm endereço próprio, então só saem no Android. A compra também não: no iPhone, as fotos dela vêm das jornadas (§6). A foto só sai com o texto certo na tela, e a tela parada.
 
 O CI fica vermelho se uma tela não abre, sai em branco ou igual a outra, e se o app fecha sozinho ou reclama no log. O que estava na tela quando o script desistiu fica em `erro.png`. O que é do emulador, e não do app, ele contorna: um aviso do sistema por cima, a tela travada, um comando sem resposta. Nada espera para sempre.
 

@@ -57,7 +57,7 @@ O nome do evento vai no fim da segunda linha, porque é o que pode ser cortado, 
 
 Com mais de uma, o canto mostra "+1", e o toque abre uma folha com todas. Lá cada uma diz até que horas vale, porque uma tela não tem dois relógios. Quando a pendência acaba, a barra diz o que houve por 4 segundos ("O tempo da reserva acabou", "Pagamento aprovado") e some; o toque ainda leva até ela. Com o prazo do Pix no fim e sem a resposta do servidor, a barra troca o relógio por "Conferindo o pagamento…": ninguém é convidado a pagar fora do prazo.
 
-Ela é gravada no aparelho. Se o sistema fechar o app, ela volta na próxima abertura, conferida com o servidor. O que acaba enquanto outra tela cobre as abas não vira notícia nela: a outra tela já contou.
+Ela é gravada no aparelho. Se o sistema fechar o app, ela volta na próxima abertura, conferida com o servidor, e leva ao pagamento como ele estava: a inteira ou a meia de cada assento, o Pix ou o cartão, e o cupom. O que acaba enquanto outra tela cobre as abas não vira notícia nela: a outra tela já contou.
 
 ![Eventos com a barra de pendência no iPhone e no Android, e a tela da conta](img/sistemas.png)
 
@@ -66,6 +66,8 @@ Ela é gravada no aparelho. Se o sistema fechar o app, ela volta na próxima abe
 ![Eventos, evento e mapa de assentos no iPhone](img/escolher.png)
 
 **Vale para todas as telas:** a espera só aparece depois de 300 ms. Passados 5 segundos, a tela diz "Está demorando mais que o normal. Continue por aqui." e segue esperando, porque na abertura das vendas o servidor pode levar até 30 segundos para responder. Tentar de novo não faria andar mais rápido.
+
+As frases daqui para baixo falam de dois assentos. Com um só, vão no singular: "O assento voltou à venda".
 
 ### T1 Eventos · `/eventos` · RFM01
 
