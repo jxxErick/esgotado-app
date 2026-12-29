@@ -34,6 +34,25 @@ void main() {
     );
   });
 
+  test('the stub has a line for each row, with its seats', () {
+    expect(someOrder().seats.byRow, {
+      'Cadeira Inferior, fileira C': '7 inteira, 8 meia',
+    });
+    expect(
+      [
+        bought(box),
+        bought(aSeat('C7')),
+        bought(aSeat('D7'), isHalf: true),
+        bought(aSeat('C8')),
+      ].byRow,
+      {
+        'Camarote, fileira A': '1 inteira',
+        'Cadeira Inferior, fileira C': '7 inteira, 8 inteira',
+        'Cadeira Inferior, fileira D': '7 meia',
+      },
+    );
+  });
+
   test('a kind of ticket that this app does not know has no name', () {
     expect([OrderedSeat(seat: aSeat('C7'), type: .unknown)].words, 'C7');
   });

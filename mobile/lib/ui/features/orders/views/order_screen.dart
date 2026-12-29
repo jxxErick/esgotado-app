@@ -17,6 +17,7 @@ import 'package:soldout/ui/features/orders/view_models/order_state.dart';
 import 'package:soldout/ui/features/orders/view_models/order_view_model.dart';
 import 'package:soldout/ui/features/orders/views/order_over_page.dart';
 import 'package:soldout/ui/features/orders/views/order_wait_page.dart';
+import 'package:soldout/ui/features/orders/views/paid_page.dart';
 import 'package:soldout/ui/features/orders/views/pix_bottom.dart';
 import 'package:soldout/ui/features/orders/views/pix_page.dart';
 
@@ -27,6 +28,7 @@ class const OrderScreen({
   required final VoidCallback onSeeEvents,
   required final ValueChanged<Order> onChooseAgain,
   required final ValueChanged<PixCharge> onOpenBank,
+  required final VoidCallback onSeeTickets,
   super.key,
 }) extends StatelessWidget {
   @override
@@ -40,7 +42,7 @@ class const OrderScreen({
         viewModel.signIn,
       ]),
       builder: (context, _) => Scaffold(
-        appBar: AdaptiveBar(title: 'Pedido', onBack: onBack),
+        appBar: AdaptiveBar(title: 'Pedido', onBack: onBack, isEnd: _isPaid),
         body: switch (viewModel.state.order) {
           final order? when _isRunning => Column(
             children: [
@@ -68,6 +70,10 @@ class const OrderScreen({
       viewModel.state.wall == null &&
       viewModel.state.isAwaitingPayment &&
       !viewModel.state.isPastDue;
+
+  bool get _isPaid =>
+      viewModel.state.wall == null &&
+      viewModel.state.order?.status == .confirmed;
 
   Widget _page() => switch (viewModel.state) {
     OrderState(wall: SessionEndedFailure()) => _inMargins(_signInFirst()),
@@ -98,6 +104,12 @@ class const OrderScreen({
               ? 'Esperando o banco responder sobre o cartão…'
               : 'Esperando o banco responder…',
           failure: failure,
+        ),
+        .confirmed => PaidPage(
+          order: order,
+          now: viewModel.now,
+          isNews: viewModel.state.wasPaidHere,
+          onSeeTickets: onSeeTickets,
         ),
         _ => OrderOverPage(
           order: order,

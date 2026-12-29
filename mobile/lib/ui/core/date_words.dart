@@ -47,6 +47,10 @@ extension DateWords on DateTime {
     if (_isFarFrom(now)) 'de ${toLocal().year}',
   ].join(' ');
 
+  /// "Sábado, 16 de janeiro, às 21:00"
+  String whenWords({required DateTime now}) =>
+      '${dayWords(now: now)}, às $hourWords';
+
   /// "Sáb 16 jan", for where there is little room.
   String shortDayWords({required DateTime now}) => [
     _weekday.substring(0, 3),

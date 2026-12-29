@@ -16,6 +16,9 @@ class const AdaptiveBar({
 
   /// Not while the same words are large on the screen.
   final bool showsTitle = true,
+
+  /// What came before it is over, so there is nothing to go back to.
+  final bool isEnd = false,
   super.key,
 }) extends StatelessWidget implements PreferredSizeWidget {
   static const _height = 52.0;
@@ -38,7 +41,9 @@ class const AdaptiveBar({
       iconTheme: IconThemeData(color: icons),
       titleTextStyle: AppText.bodyOf(context).strong.copyWith(color: words),
       excludeHeaderSemantics: !showsTitle,
-      leading: AdaptiveIconButton(.back, label: 'Voltar', onPressed: onBack),
+      leading: isEnd
+          ? AdaptiveIconButton(.close, label: 'Fechar', onPressed: onBack)
+          : AdaptiveIconButton(.back, label: 'Voltar', onPressed: onBack),
       title: ExcludeSemantics(
         excluding: !showsTitle,
         child: AnimatedOpacity(

@@ -47,6 +47,14 @@ abstract final class AppText {
 
   static final TextStyle stubTime = _archivo(14, .w700, width: 85, height: 1);
 
+  /// How many tickets, on the stub that came off.
+  static final TextStyle stubTitle = _archivo(
+    30,
+    .w800,
+    width: 72,
+    height: 1.05,
+  );
+
   /// Everything that is read. A `Text` with no style is already this.
   static TextStyle body(TargetPlatform platform) => switch (platform) {
     .iOS || .macOS => _iPhone(17, spacing: -0.43),

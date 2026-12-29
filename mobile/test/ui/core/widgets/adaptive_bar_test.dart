@@ -16,6 +16,7 @@ Future<void> main() async {
     builder: () => onBothPhones(
       {
         'on paper': AdaptiveBar(title: 'Escolher assentos', onBack: touch),
+        'at the end': AdaptiveBar(title: 'Pedido', isEnd: true, onBack: touch),
         'on a poster': AdaptiveBar(
           title: 'Encontro Nacional de Contadores de Histórias',
           isOnPoster: true,

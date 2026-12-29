@@ -50,6 +50,7 @@ void main() {
       'stub-day': _lettering(AppText.stubDay),
       'stub-month': _lettering(AppText.stubMonth),
       'stub-time': _lettering(AppText.stubTime),
+      'stub-title': _lettering(AppText.stubTitle),
       'body-ios': _reading(AppText.body(.iOS)),
       'body-android': _reading(AppText.body(.android)),
       'support-ios': _reading(AppText.support(.iOS)),

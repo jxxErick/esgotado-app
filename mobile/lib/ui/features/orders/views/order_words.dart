@@ -21,6 +21,18 @@ extension BoughtSeatsWords on List<OrderedSeat> {
     };
   }
 
+  /// What is printed on the stub: "7 inteira, 8 meia" for the "Cadeira
+  /// Inferior, fileira C".
+  Map<String, String> get byRow {
+    final rows = <String, List<String>>{};
+    for (final OrderedSeat(:seat, :type) in this) {
+      (rows['${seat.sector}, fileira ${seat.row}'] ??= []).add(
+        '${seat.number}${type.afterSeat}',
+      );
+    }
+    return rows.map((row, seats) => MapEntry(row, seats.join(', ')));
+  }
+
   /// "C7, C8 e C9"
   static String _listed(List<String> names) => switch (names) {
     [...final others, final last] when others.isNotEmpty =>

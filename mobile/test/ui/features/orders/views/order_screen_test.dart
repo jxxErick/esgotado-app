@@ -8,11 +8,13 @@ import 'package:soldout/domain/models/failure.dart';
 import 'package:soldout/domain/models/order.dart';
 import 'package:soldout/domain/models/result.dart';
 import 'package:soldout/domain/models/server_clock.dart';
+import 'package:soldout/ui/core/theme/app_motion.dart';
 import 'package:soldout/ui/core/theme/app_theme.dart';
 import 'package:soldout/ui/core/widgets/action_button.dart';
 import 'package:soldout/ui/core/widgets/blank_lines.dart';
 import 'package:soldout/ui/core/widgets/deadline_strip.dart';
 import 'package:soldout/ui/core/widgets/qr_drawing.dart';
+import 'package:soldout/ui/core/widgets/ticket_paper.dart';
 import 'package:soldout/ui/features/orders/view_models/order_view_model.dart';
 import 'package:soldout/ui/features/orders/views/order_screen.dart';
 
@@ -20,6 +22,7 @@ import '../../../../fakes/fake_order_repository.dart';
 import '../../../../fakes/fake_pending_repository.dart';
 import '../../../../fakes/fake_session_repository.dart';
 import '../../../../fakes/some_orders.dart';
+import '../../../../fakes/some_seats.dart';
 import '../../../for_everyone.dart';
 
 Future<void> main() async {
@@ -60,6 +63,7 @@ Future<void> main() async {
       onSeeEvents: () => asked.add('events'),
       onChooseAgain: (order) => asked.add('seats of ${order.eventId}'),
       onOpenBank: (pix) => asked.add('bank ${pix.id}'),
+      onSeeTickets: () => asked.add('tickets'),
     );
   }
 
@@ -113,6 +117,25 @@ Future<void> main() async {
         return screenOf();
       });
     }
+    testForEveryone('when it is paid', () {
+      orders.change('order-1', .confirmed);
+      return screenOf();
+    });
+    testForEveryone('when a lot is paid', () {
+      orders.orders = [
+        someOrder(
+          status: .confirmed,
+          eventTitle: 'Encontro Nacional de Contadores de Histórias do Sertão',
+          startsAt: DateTime(2035, 12, 26, 21),
+          seats: [
+            for (final row in const ['A', 'B', 'C', 'D', 'E', 'F'])
+              bought(aSeat('${row}12')),
+          ],
+          ticketEmail: 'maria.aparecida.de.albuquerque.cavalcanti@example.com',
+        ),
+      ];
+      return screenOf();
+    });
     testForEveryone('with nobody in', () {
       sessions.session.value = null;
       return screenOf();
@@ -150,6 +173,30 @@ Future<void> main() async {
     );
   }
 
+  for (final (name, platform, size) in const <(String, TargetPlatform, Size)>[
+    ('android', .android, Size(402, 874)),
+    ('iphone', .iOS, Size(402, 874)),
+    ('small', .android, Size(360, 640)),
+  ]) {
+    await goldenTest(
+      'the order that was paid, as it was drawn',
+      fileName: 'order_paid_$name',
+      constraints: BoxConstraints.tight(size),
+      pumpBeforeTest: (tester) => tester.pumpAndSettle(),
+      builder: () {
+        start();
+        orders.orders = [
+          someOrder(status: .confirmed, startsAt: DateTime(2027, 1, 16, 21)),
+        ];
+        return MaterialApp(
+          debugShowCheckedModeBanner: false,
+          theme: AppTheme.of(platform),
+          home: screenOf(),
+        );
+      },
+    );
+  }
+
   await goldenTest(
     'the same, with the code for another phone',
     fileName: 'order_pix_qr',
@@ -178,23 +225,22 @@ Future<void> main() async {
     expect(asked, ['back']);
   });
 
+  late List<MethodCall> calls;
+  setUp(() => calls = []);
+
+  /// What was asked of the phone itself: the clipboard and the vibration.
+  void listenToThePhone(WidgetTester tester) {
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        const ours = ['Clipboard.setData', 'HapticFeedback.vibrate'];
+        if (ours.contains(call.method)) calls.add(call);
+        return null;
+      },
+    );
+  }
+
   group('the Pix', () {
-    late List<MethodCall> calls;
-
-    setUp(() => calls = []);
-
-    /// What was asked of the phone itself: the clipboard and the vibration.
-    void listenToThePhone(WidgetTester tester) {
-      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
-        SystemChannels.platform,
-        (call) async {
-          // The click of any button is not worth telling.
-          if (call.method != 'SystemSound.play') calls.add(call);
-          return null;
-        },
-      );
-    }
-
     testWidgets('says what is bought, and for how much', (tester) async {
       await show(tester);
 
@@ -334,6 +380,144 @@ Future<void> main() async {
       expect(asked, ['seats of event-1']);
     });
   }
+
+  group('the payment that went through', () {
+    double torn(WidgetTester tester) =>
+        tester.widget<TearingTicket>(find.byType(TearingTicket)).tearing.value;
+
+    /// The answer of the bank, with the person looking.
+    Future<void> hear(WidgetTester tester) async {
+      await show(tester);
+      listenToThePhone(tester);
+      orders.change('order-1', .confirmed);
+      await nextAnswer(tester);
+      // The scene counts its time from the frame after the page.
+      await tester.pump();
+    }
+
+    /// What takes this long is over in the frame that comes after.
+    Future<void> pass(WidgetTester tester, Duration time) async {
+      await tester.pump(time);
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+
+    testWidgets('takes the stub off, and the phone feels it', (tester) async {
+      await hear(tester);
+      expect(torn(tester), 0);
+      expect(calls, isEmpty);
+
+      await pass(tester, AppMotion.change);
+      expect(calls.single.arguments, 'HapticFeedbackType.successNotification');
+      expect(torn(tester), 0);
+
+      await tester.pump();
+      await tester.pump(AppMotion.tear ~/ 2);
+      expect(torn(tester), inExclusiveRange(0, 1));
+
+      await pass(tester, AppMotion.tear);
+      expect(torn(tester), 1);
+      expect(calls, hasLength(1));
+      expect(tester.hasRunningAnimations, isFalse);
+    });
+
+    testWidgets('has nothing falling for who asked for less motion', (
+      tester,
+    ) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      await hear(tester);
+      expect(torn(tester), 1);
+
+      // The page still comes softly.
+      double opacity() => tester
+          .widget<FadeTransition>(
+            find
+                .ancestor(
+                  of: find.byType(TearingTicket),
+                  matching: find.byType(FadeTransition),
+                )
+                .first,
+          )
+          .opacity
+          .value;
+      await tester.pump(AppMotion.change ~/ 2);
+      expect(opacity(), inExclusiveRange(0, 1));
+      await pass(tester, AppMotion.change ~/ 2);
+      expect(opacity(), 1);
+      expect(calls.single.arguments, 'HapticFeedbackType.successNotification');
+    });
+
+    testWidgets('is told to who listens, once', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await hear(tester);
+      await tester.pump(AppMotion.change);
+      expect(
+        tester.getSemantics(find.text('Pagamento aprovado')),
+        isSemantics(label: 'Pagamento aprovado', isLiveRegion: true),
+      );
+
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+      expect(
+        tester.getSemantics(find.text('Pagamento aprovado')),
+        isSemantics(label: 'Pagamento aprovado', isLiveRegion: false),
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('has no party for who opens it later', (tester) async {
+      orders.change('order-1', .confirmed);
+      listenToThePhone(tester);
+      await show(tester);
+
+      expect(torn(tester), 1);
+      expect(calls, isEmpty);
+    });
+
+    testWidgets('says what was bought, and where it goes', (tester) async {
+      orders.orders = [
+        someOrder(status: .confirmed, startsAt: DateTime(2027, 1, 16, 21)),
+      ];
+      await show(tester);
+
+      expect(
+        find.bySemanticsLabel('Sábado, 16 de janeiro, às 21:00'),
+        findsOneWidget,
+      );
+      expect(find.bySemanticsLabel('2 ingressos'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('Cadeira Inferior, fileira C\n7 inteira, 8 meia'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Eles também vão por e-mail para ana@example.com.'),
+        findsOneWidget,
+      );
+      expect(find.byType(DeadlineStrip), findsNothing);
+
+      await touch(tester, 'Ver ingressos');
+      await tester.tap(find.byTooltip('Fechar'));
+
+      expect(asked, ['tickets', 'back']);
+    });
+
+    testWidgets('promises no e-mail when there is none', (tester) async {
+      orders.orders = [
+        someOrder(
+          status: .confirmed,
+          seats: [bought(aSeat('C7'))],
+          ticketEmail: null,
+        ),
+      ];
+      await show(tester);
+
+      expect(find.bySemanticsLabel('1 ingresso'), findsOneWidget);
+      expect(find.textContaining('e-mail'), findsNothing);
+    });
+  });
 
   group('when there is nothing to show', () {
     testWidgets('nobody is in', (tester) async {

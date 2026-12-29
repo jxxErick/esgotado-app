@@ -240,6 +240,7 @@ GoRoute _orderRoute(AppConfig config) => GoRoute(
       onSeeEvents: () => context.go(_events),
       onChooseAgain: (order) => context.go(_seatsOf(order.eventId)),
       onOpenBank: (pix) => unawaited(_openBank(context, pix, config: config)),
+      onSeeTickets: () => context.go(_tickets),
     ),
   ),
 );

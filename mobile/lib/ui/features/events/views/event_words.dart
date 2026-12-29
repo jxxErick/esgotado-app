@@ -31,9 +31,6 @@ extension EventWords on Event {
 }
 
 extension EventDetailsWords on EventDetails {
-  String whenWords({required DateTime now}) =>
-      '${startsAt.dayWords(now: now)}, às ${startsAt.hourWords}';
-
   String get addressLine => '$address, $city';
 
   /// What a map needs to find it.
@@ -42,7 +39,7 @@ extension EventDetailsWords on EventDetails {
   /// What goes to a friend. In the demo there is no [page] to open.
   String invitation({required DateTime now, Uri? page}) => [
     title,
-    whenWords(now: now),
+    startsAt.whenWords(now: now),
     '$venueName, $city',
     if (page != null) '$page',
   ].join('\n');

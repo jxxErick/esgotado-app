@@ -81,6 +81,12 @@ typography:
     fontWeight: 700
     lineHeight: 1
     fontVariation: "'wdth' 85"
+  stub-title:
+    fontFamily: "Archivo"
+    fontSize: "30px"
+    fontWeight: 800
+    lineHeight: 1.05
+    fontVariation: "'wdth' 72"
   body-ios:
     fontFamily: "system-ui"
     fontSize: "17px"
@@ -294,10 +300,12 @@ A Archivo estreita e pesada é a voz do cartaz. Ela nunca escreve um parágrafo:
 - **Poster date** (800, largura 74%, 25 px, maiúsculas): o dia e a hora no pé do cartaz, um em cada ponta.
 - **Screen title** (850, largura 68%, 38 px, maiúsculas): o título das telas de aba e do pedido.
 - **Section** (800, largura 72%, 21 px, maiúsculas): blocos dentro da tela.
+- **Stub title** (800, largura 72%, 30 px, maiúsculas): quantos ingressos há no canhoto que destacou.
 - **Clock** (850, largura 78%, 23 a 30 px, algarismos de largura fixa): tempo que corre e total a pagar.
 - **Badge** (800, largura 80%, 12,5 px, espaço de 0,04 em, maiúsculas): COM FILA, MEIA, VÁLIDO.
 - **Body** (400, 17 px no iPhone e 16 px no Android): tudo o que se lê. O que manda na linha vai em 600.
 - **Support** (400, 15 px no iPhone e 14 px no Android): o detalhe embaixo do que manda. O menor texto do app é o das abas, com 11 e 12 px.
+- **Código** (400, 14 px, letras de largura fixa: Menlo no iPhone, a do sistema no Android): só o Pix copia e cola, que é para copiar e não para ler.
 
 ### Named Rules
 
@@ -388,6 +396,10 @@ Esgotado: o canhoto vira `ink`, com a palavra. Está desenhado, mas ainda não a
 
 O alto da tela do evento é o cartaz: vermelhão da barra do sistema até o picote, com o título, o dia e a hora em branco. A própria tela é a metade de baixo do ingresso, e as meias-luas do picote mostram o papel dela. Puxado para baixo no iPhone, o cartaz continua para cima.
 
+### Paid ticket (assinatura)
+
+A compra aprovada. Em cima, um cartaz vermelhão com "✓ Pagamento aprovado", o título, o dia e a hora. Embaixo, o canhoto branco já destacado, 9 px abaixo e 2,2° torto, com quantos ingressos são, a fileira e os assentos. São 402 e 172 px de altura quando há espaço. Num celular menor cada um fica do tamanho das palavras, para o canhoto aparecer inteiro na hora em que cai. É a única tela em que a ação de baixo não tem a área branca: não há resumo para separar.
+
 ### Wallet ticket (assinatura)
 
 O próximo evento é um cartaz vermelhão que destaca para baixo, com o botão "Abrir" no canhoto. Os seguintes usam o ingresso da lista.
@@ -429,13 +441,19 @@ Inteira ou Meia, Pix ou Cartão: dois retângulos colados, o escolhido em preto.
 
 ### Deadline strip
 
-Faixa preta de 44 px: à esquerda o que está correndo, à direita o relógio. No último minuto o relógio fica sobre vermelhão. Quando zera, a faixa dá lugar ao que fazer agora.
+Faixa preta de 44 px, de um lado ao outro da tela: à esquerda o que está correndo, à direita o relógio, os dois na margem da página. Fica parada embaixo da barra enquanto o resto rola. No último minuto o relógio fica sobre vermelhão, até a borda. Quando zera, a faixa dá lugar ao que fazer agora.
+
+### QR do Pix
+
+Preto no branco, com uma borda branca de 4 quadrados em volta, porque sem ela a câmera não acha o código. Cada quadrado ocupa pixels inteiros. Fica recolhido em "Pagar com outro celular": no próprio celular, o que serve é copiar.
 
 ### Pending bar
 
 Faixa preta de 60 px colada em cima das abas: quadrado vermelhão com o ícone, o que está pendente, e o tempo ou a posição na fila. É uma só, com o que vence primeiro. Tocar volta para lá.
 
 ### Navigation
+
+A tela que continua de outra tem uma barra com voltar, o nome e pouco mais. O que se toca nela é `vermilion-deep` no iPhone, `ink` no Android e branco em cima do cartaz. Quando não há para onde voltar, como no pedido aprovado, a seta vira um X.
 
 Abas embaixo com ícone e nome. No iPhone, barra de abas com ícone e nome em `vermilion-deep` quando selecionada. No Android, barra de navegação do Material com o fundo `vermilion-tint` atrás do ícone. A partir de 600 dp, trilho do lado nos dois.
 

@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/widgets.dart';
 import 'package:soldout/ui/core/theme/app_colors.dart';
 import 'package:soldout/ui/core/theme/app_metrics.dart';
@@ -94,6 +96,57 @@ class const TicketPaper({
             ),
           ],
         );
+}
+
+/// A large ticket whose stub comes off as [tearing] goes from 0 to 1. The place
+/// where it falls is always there, so nothing around it moves.
+class const TearingTicket({
+  required final Animation<double> tearing,
+  required final Widget body,
+  required final Widget stub,
+  final TicketColor bodyColor = .vermilion,
+  final TicketColor stubColor = .white,
+  super.key,
+}) extends StatelessWidget {
+  static const _opening = 2.0;
+  static const _fall = 9.0;
+  static const double _turn = -2.2 * pi / 180;
+
+  /// First the paper gives way, and then it falls.
+  static const _givesWay = Interval(0, 0.25, curve: Curves.easeOut);
+  static const _falls = Interval(0.25, 1, curve: Curves.easeOutCubic);
+
+  @override
+  Widget build(BuildContext context) => Column(
+    verticalDirection: .up,
+    mainAxisSize: .min,
+    crossAxisAlignment: .stretch,
+    children: [
+      AnimatedBuilder(
+        animation: tearing,
+        child: stub,
+        builder: (_, stub) {
+          final open = _givesWay.transform(tearing.value);
+          final fallen = _falls.transform(tearing.value);
+          final gap = _opening * open + (_fall - _opening) * fallen;
+          return Transform.translate(
+            offset: Offset(0, gap - _fall),
+            child: Transform.rotate(
+              angle: _turn * fallen,
+              child: _Half(
+                color: stubColor,
+                tear: .up,
+                hasDashes: tearing.value == 0,
+                child: stub ?? const SizedBox.shrink(),
+              ),
+            ),
+          );
+        },
+      ),
+      const SizedBox(height: _fall),
+      _Half(color: bodyColor, tear: .down, child: body),
+    ],
+  );
 }
 
 /// The poster on top of a page: the page itself is the half that tears off.

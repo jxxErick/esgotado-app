@@ -1,13 +1,10 @@
 import 'package:flutter/widgets.dart';
 import 'package:soldout/domain/models/event_details.dart';
-import 'package:soldout/ui/core/date_words.dart';
 import 'package:soldout/ui/core/theme/app_colors.dart';
 import 'package:soldout/ui/core/theme/app_metrics.dart';
-import 'package:soldout/ui/core/theme/app_text.dart';
-import 'package:soldout/ui/core/widgets/lettering.dart';
+import 'package:soldout/ui/core/widgets/poster_date.dart';
 import 'package:soldout/ui/core/widgets/poster_title.dart';
 import 'package:soldout/ui/core/widgets/ticket_paper.dart';
-import 'package:soldout/ui/features/events/views/event_words.dart';
 
 /// The top half of the page: what is on, and when.
 class const EventPoster({
@@ -53,21 +50,7 @@ class const EventPoster({
       spacing: AppSpacing.xl,
       children: [
         PosterTitle(event.title, isPage: true, key: titleKey),
-        Semantics(
-          container: true,
-          label: event.whenWords(now: now),
-          excludeSemantics: true,
-          child: Row(
-            mainAxisAlignment: .spaceBetween,
-            children: [
-              for (final words in [
-                event.startsAt.shortDayWords(now: now),
-                event.startsAt.hourWords,
-              ])
-                Lettering(words, style: AppText.posterDate),
-            ],
-          ),
-        ),
+        PosterDate(event.startsAt, now: now),
       ],
     ),
   );

@@ -52,13 +52,8 @@ class const OrderOverPage({
         'O pagamento tinha chegado depois do prazo.',
         'Escolher de novo',
       ),
-      .confirmed => (
-        AlertKind.info,
-        'Pagamento aprovado',
-        'Os assentos são seus.',
-        null,
-      ),
-      .awaitingPayment || .unknown => (
+      // The first two have a page of their own.
+      .awaitingPayment || .confirmed || .unknown => (
         AlertKind.info,
         'Este app não conhece a situação do pedido',
         'Atualize o app, ou veja o pedido no site.',

@@ -40,6 +40,47 @@ Future<void> main() async {
     }),
   );
 
+  await goldenTest(
+    'the stub that comes off',
+    fileName: 'tearing_ticket',
+    builder: () => onBothPhones({
+      for (final (name, moment) in const [
+        ('whole', 0.0),
+        ('giving way', 0.25),
+        ('falling', 0.45),
+        ('torn', 1.0),
+      ])
+        name: Padding(
+          padding: const EdgeInsets.all(AppSpacing.md),
+          child: TearingTicket(
+            tearing: AlwaysStoppedAnimation(moment),
+            body: const _Body('Noite do Rock'),
+            stub: const _Words('2 ingressos'),
+          ),
+        ),
+    }),
+  );
+
+  testWidgets('nothing moves around the stub that falls', (tester) async {
+    Future<Rect> around(double moment) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.of(.android),
+          home: Center(
+            child: TearingTicket(
+              tearing: AlwaysStoppedAnimation(moment),
+              body: const _Body('Noite do Rock'),
+              stub: const _Words('2 ingressos'),
+            ),
+          ),
+        ),
+      );
+      return tester.getRect(find.byType(TearingTicket));
+    }
+
+    expect(await around(0), await around(1));
+  });
+
   testWidgets('the stub is as tall as the body, whatever the body has', (
     tester,
   ) async {

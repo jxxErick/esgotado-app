@@ -22,7 +22,7 @@ class const ReadableText() extends AccessibilityGuideline {
     for (final element in find.byType(RichText).hitTestable().evaluate()) {
       final box = element.renderObject;
       if (box is! RenderParagraph) continue;
-      final area = box.localToGlobal(.zero) & box.size;
+      final area = _visibleAreaOf(box);
       final asked = _ratioFor(element, box.text.style);
       for (final color in _colorsOf(box.text)) {
         final found = _contrast(color, photo.paperOf(area, ink: color));
@@ -35,6 +35,25 @@ class const ReadableText() extends AccessibilityGuideline {
       }
     }
     return result;
+  }
+
+  /// A line at the end of a list may be cut in half, and what comes under it is
+  /// not its paper.
+  static Rect _visibleAreaOf(RenderBox box) {
+    var area = MatrixUtils.transformRect(
+      box.getTransformTo(null),
+      Offset.zero & box.size,
+    );
+    RenderObject child = box;
+    for (var parent = box.parent; parent != null; parent = parent.parent) {
+      if (parent.describeApproximatePaintClip(child) case final clip?) {
+        area = area.intersect(
+          MatrixUtils.transformRect(parent.getTransformTo(null), clip),
+        );
+      }
+      child = parent;
+    }
+    return area;
   }
 
   static double _ratioFor(Element element, TextStyle? style) {
