@@ -81,11 +81,11 @@ A árvore completa, com o nome de cada tipo de classe, está nos [padrões, §1]
 |---|---|
 | `HoldSeatsUseCase` | Passe da fila, reserva e pendência |
 | `PlaceOrderUseCase` | Pedido e pendência |
-| `WatchPendingUseCase` | Reserva, pedido e fila: o que vence primeiro |
+| `CheckPendingUseCase` | Pendência, reserva e pedido (e a fila, no A6): o que foi feito do que ficou pela metade |
 | `ScheduleTurnNoticeUseCase` | Fila, ajustes e avisos |
 | `SignOutUseCase` | Login, ingressos, pendências e avisos: apaga tudo |
 
-Cada um nasce no marco em que passa a ter o que juntar. No A3 já existe o `SignOutUseCase`, porque sair da conta precisa esquecer também a reserva aberta e a escolha; o `HoldSeatsUseCase` espera a pendência (A4), e até lá o mapa fala direto com o `HoldRepository`.
+Cada um nasce no marco em que passa a ter o que juntar. O `SignOutUseCase` é do A3, porque sair da conta precisa esquecer também a reserva aberta e a escolha; os três da compra são do A4, com a pendência.
 
 ## 4. O estado da tela
 
@@ -296,7 +296,15 @@ A regra que atravessa tudo: **sem resposta não é erro.** Se a rede cair depois
 
 **A barra de pendência** lê uma tabela do banco local, não a memória. Cada linha tem o tipo (Pix, reserva, passe, fila), o evento, o texto e a hora em que vence, no relógio do servidor. Ela é escrita no mesmo passo que cria a pendência e apagada quando acaba.
 
-Ao abrir o app, `WatchPendingUseCase` mostra o que está no banco e confere cada item com o servidor. O que já acabou sai, dizendo por quê. Sem internet fica o que estava, com o prazo correndo.
+Ao abrir o app, a barra mostra o que está no banco e o `CheckPendingUseCase` confere cada item com o servidor. O que já acabou sai, dizendo por quê, e a reserva que virou pedido no site passa a ser o pedido. Sem internet fica o que estava, com o prazo correndo.
+
+| Pendência | Quando pergunta de novo | Quando sai |
+|---|---|---|
+| Pedido por pagar | A cada 5 s, com a barra à vista | Só quando o servidor diz como acabou: o dinheiro pode ter chegado no último segundo |
+| Reserva sem pedido | No fim do prazo dela, porque até lá quem mexe nela é a própria pessoa | No fim do prazo, mesmo sem internet |
+| De outra pessoa, ou que o servidor não conhece | | Na hora, sem dizer nada |
+
+Voltar para o app, ou para as abas, também pergunta. Com outra tela por cima, a barra para.
 
 ## 11. A carteira sem internet
 

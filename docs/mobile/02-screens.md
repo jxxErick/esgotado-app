@@ -47,14 +47,17 @@ Fica colada em cima das abas enquanto algo corre (RFM13). É uma só, com o que 
 
 | Pendência | Texto | À direita | Toque |
 |---|---|---|---|
-| Pix por pagar | Pague o Pix da Noite do Rock · R$ 267,30 | Tempo do Pix | T8 |
+| Pix por pagar | Pague o Pix · R$ 267,30 · Noite do Rock | Tempo do Pix | T8 |
+| Cartão que o banco ainda não respondeu | Esperando o banco · R$ 267,30 · Noite do Rock | Tempo do pedido | T8 |
 | Reserva sem pedido | 2 assentos guardados · Noite do Rock | Tempo da reserva | T7 |
 | Passe na mão | Chegou a sua vez · Noite do Rock | Tempo do passe | T4 |
 | Lugar na fila | Noite do Rock, na fila · Sua vez por volta das 10:20 | Posição | T6 |
 
-Com mais de uma, o canto mostra "+1", e o toque abre uma folha com todas. Quando a pendência acaba, a barra diz o que houve por 4 segundos ("O tempo da reserva acabou") e some.
+O nome do evento vai no fim da segunda linha, porque é o que pode ser cortado, e a frase não depende dele: "Pague o Pix da" não serviria para "Forró do Sertão".
 
-Ela é gravada no aparelho. Se o sistema fechar o app, ela volta na próxima abertura, conferida com o servidor.
+Com mais de uma, o canto mostra "+1", e o toque abre uma folha com todas. Lá cada uma diz até que horas vale, porque uma tela não tem dois relógios. Quando a pendência acaba, a barra diz o que houve por 4 segundos ("O tempo da reserva acabou", "Pagamento aprovado") e some; o toque ainda leva até ela. Com o prazo do Pix no fim e sem a resposta do servidor, a barra troca o relógio por "Conferindo o pagamento…": ninguém é convidado a pagar fora do prazo.
+
+Ela é gravada no aparelho. Se o sistema fechar o app, ela volta na próxima abertura, conferida com o servidor. O que acaba enquanto outra tela cobre as abas não vira notícia nela: a outra tela já contou.
 
 ![Eventos com a barra de pendência no iPhone e no Android, e a tela da conta](img/sistemas.png)
 
@@ -258,7 +261,12 @@ O app só pede login quando precisa: entrar na fila, reservar, ver ingressos ou 
 
 ### T12 Meus pedidos · `/pedidos` · RFM14
 
-Lista simples, sem picote, do mais novo para o mais velho: evento, valor, data e a etiqueta do estado (Aguardando pagamento, Confirmado, Recusado, Vencido, Estornando, Estornado).
+Lista simples, sem picote, do mais novo para o mais velho: evento, valor, dia em que o pedido foi feito ("Pedido de hoje", "Pedido de 20 de dezembro") e a etiqueta do estado (Aguardando pagamento, Confirmado, Recusado, Vencido, Estornando, Estornado). O toque abre o pedido (T8), e voltar cai na lista.
+
+- **Chega-se por Conta**, na linha "Meus pedidos", que conta quantos esperam o Pix ("1 esperando o Pix"). As abas continuam embaixo.
+- **Enquanto um deles pode mudar sozinho**, a lista pergunta de novo a cada 5 segundos. Puxar para baixo pergunta na hora.
+- **Sem login:** "Entre para ver os seus pedidos.", com o botão ali mesmo. **Sem nenhum pedido:** diz isso e leva aos eventos.
+- **Sem internet:** a lista que já estava na tela fica, com o aviso de que pode ter mudado.
 
 ## 7. Portaria
 
