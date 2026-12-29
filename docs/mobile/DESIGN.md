@@ -85,7 +85,7 @@ typography:
     fontFamily: "Archivo"
     fontSize: "30px"
     fontWeight: 800
-    lineHeight: 1.05
+    lineHeight: 1.06
     fontVariation: "'wdth' 72"
   body-ios:
     fontFamily: "system-ui"

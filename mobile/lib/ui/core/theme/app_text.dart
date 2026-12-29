@@ -52,7 +52,7 @@ abstract final class AppText {
     30,
     .w800,
     width: 72,
-    height: 1.05,
+    height: 1.06,
   );
 
   /// Everything that is read. A `Text` with no style is already this.

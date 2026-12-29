@@ -60,6 +60,16 @@ void main() {
     });
   });
 
+  test('no line of a text is half a pixel tall: each system rounds it', () {
+    for (final MapEntry(key: name, value: letter as Map)
+        in (design['typography'] as Map).entries) {
+      final size = double.parse('${letter['fontSize']}'.replaceAll('px', ''));
+      final height = size * (letter['lineHeight'] as num);
+
+      expect(height % 1, isNot(closeTo(0.5, 0.01)), reason: '$name: $height');
+    }
+  });
+
   test('the spaces and the corners', () {
     expect(design['spacing'], {
       'xs': _px(AppSpacing.xs),
