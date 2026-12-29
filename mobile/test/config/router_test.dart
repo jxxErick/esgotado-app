@@ -423,6 +423,8 @@ void main() {
       await waitFor(tester, find.byType(PixOnOtherPhone));
       await tester.tap(find.byTooltip('Voltar'));
       await waitFor(tester, find.text('Pague o Pix'));
+      await settleForReal(tester);
+      expect(find.byType(OrderScreen), findsNothing);
 
       await tester.tap(find.text('Pague o Pix'));
       await waitFor(tester, find.byType(PixOnOtherPhone));

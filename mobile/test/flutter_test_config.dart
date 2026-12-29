@@ -17,6 +17,8 @@ Future<void> testExecutable(FutureOr<void> Function() testMain) async {
   TestWidgetsFlutterBinding.ensureInitialized();
   // Each test opens a database of its own.
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+  // A touch that misses proves nothing, and by itself would only be a warning.
+  WidgetController.hitTestWarningShouldBeFatal = true;
   await _loadLetters();
   if (goldenFileComparator case LocalFileComparator(:final basedir)) {
     goldenFileComparator = RoundingComparator(basedir.resolve('a_test.dart'));
