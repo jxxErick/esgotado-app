@@ -45,7 +45,7 @@ class DemoHolds {
       );
     }
     final hold = DemoHold(
-      id: 'de30ffff-0000-4000-8000-${'${_holds.length + 1}'.padLeft(12, '0')}',
+      number: (_holds.lastOrNull?.number ?? 0) + 1,
       key: key,
       from: seats,
       expiresAt: clock.now().toUtc().add(_timeToPay),
@@ -79,6 +79,41 @@ class DemoHolds {
     final now = clock.now();
     for (final hold in _holds) {
       if (hold.isOpen && hold.isPastDueAt(now)) hold.end('EXPIRED');
+    }
+  }
+
+  List<Object?> toMemory() => [for (final hold in _holds) hold.toMemory()];
+
+  /// The ones from before the app closed. What time did to them meanwhile is
+  /// seen at the next question.
+  void recall(
+    List<Object?> memory, {
+    required DemoSeats? Function(String eventId) seatsOf,
+  }) {
+    for (final hold in memory) {
+      if (hold case {
+        'number': final int number,
+        'key': final String key,
+        'eventId': final String eventId,
+        'expiresAt': final String expiresAt,
+        'seatIds': final List<Object?> seatIds,
+        'status': final String status,
+        'hasOrder': final bool hasOrder,
+      }) {
+        final from = seatsOf(eventId);
+        if (from == null) continue;
+        _holds.add(
+          DemoHold(
+              number: number,
+              key: key,
+              from: from,
+              expiresAt: DateTime.parse(expiresAt),
+              seats: from.giveBack(seatIds.cast(), .held),
+            )
+            ..status = status
+            ..hasOrder = hasOrder,
+        );
+      }
     }
   }
 

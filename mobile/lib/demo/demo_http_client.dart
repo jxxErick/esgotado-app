@@ -9,6 +9,7 @@ import 'package:soldout/demo/demo_event.dart';
 import 'package:soldout/demo/demo_events.dart';
 import 'package:soldout/demo/demo_holds.dart';
 import 'package:soldout/demo/demo_login.dart';
+import 'package:soldout/demo/demo_memory.dart';
 import 'package:soldout/demo/demo_orders.dart';
 import 'package:soldout/demo/demo_seats.dart';
 
@@ -16,10 +17,21 @@ import 'package:soldout/demo/demo_seats.dart';
 /// of the API, and nothing ever leaves the phone.
 ///
 /// The contract test asks it what the real API was asked, and compares.
-class DemoHttpClient() extends http.BaseClient {
+class DemoHttpClient({
+  /// Without it, everything starts over when the app does.
+  final DemoMemory? _memory,
+}) extends http.BaseClient {
   this {
-    for (final event in demoEvents.where((it) => it.bought.isNotEmpty)) {
-      _orders.remember(event, _seatsOf(event).withIds(event.boughtSeatIds));
+    if (_memory?.read() case {
+      'holds': final List<Object?> holds,
+      'orders': final List<Object?> orders,
+    }) {
+      _holds.recall(holds, seatsOf: _seatsIn);
+      _orders.recall(orders, seatsOf: _seatsIn);
+    } else {
+      for (final event in demoEvents.where((it) => it.bought.isNotEmpty)) {
+        _orders.remember(event, _seatsOf(event).withIds(event.boughtSeatIds));
+      }
     }
   }
 
@@ -89,6 +101,7 @@ class DemoHttpClient() extends http.BaseClient {
         const DemoAnswer(HttpStatus.noContent),
       _ => DemoAnswer.notFound('Esse endereço não existe.'),
     };
+    _memory?.write({'holds': _holds.toMemory(), 'orders': _orders.toMemory()});
     return http.StreamedResponse(
       answer.body,
       answer.status,
@@ -138,6 +151,12 @@ class DemoHttpClient() extends http.BaseClient {
 
   DemoSeats _seatsOf(DemoEvent event) =>
       _seats.putIfAbsent(event.id, () => DemoSeats(event));
+
+  /// Null for an event that only an older version of the app had.
+  DemoSeats? _seatsIn(String eventId) => switch (_events[eventId]) {
+    final event? => _seatsOf(event),
+    null => null,
+  };
 
   /// Things only happen while there is somebody to see them.
   DemoAnswer _live(DemoSeats seats) => DemoAnswer(

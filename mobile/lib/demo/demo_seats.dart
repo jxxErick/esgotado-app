@@ -95,6 +95,17 @@ class DemoSeats(final DemoEvent event) {
     return seats;
   }
 
+  /// The seats that were of the person when the app closed. By a new draw, they
+  /// may be of somebody else.
+  List<DemoSeat> giveBack(List<String> seatIds, DemoSeatStatus status) {
+    final seats = withIds({...seatIds});
+    for (final others in _holds) {
+      others.removeWhere(seats.contains);
+    }
+    turn(seats, status);
+    return seats;
+  }
+
   /// Whoever is looking gets to know.
   void turn(List<DemoSeat> seats, DemoSeatStatus status) {
     for (final seat in seats) {

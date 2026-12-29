@@ -18,7 +18,7 @@ class DemoOrders(final DemoHolds _holds) {
   void remember(DemoEvent event, List<DemoSeat> seats) {
     final then = clock.now().toUtc().subtract(const Duration(days: 9));
     final order = DemoOrder(
-      number: _orders.length + 1,
+      number: _next,
       holdId: 'de30fffe-0000-4000-8000-000000000000',
       event: event,
       tickets: {
@@ -31,6 +31,52 @@ class DemoOrders(final DemoHolds _holds) {
       ticketEmail: null,
     );
     _orders.add(order..confirm(order.paidAt));
+  }
+
+  List<Object?> toMemory() => [for (final order in _orders) order.toMemory()];
+
+  /// The ones from before the app closed.
+  void recall(
+    List<Object?> memory, {
+    required DemoSeats? Function(String eventId) seatsOf,
+  }) {
+    for (final order in memory) {
+      if (order case {
+        'number': final int number,
+        'holdId': final String holdId,
+        'eventId': final String eventId,
+        'tickets': final Map<String, Object?> tickets,
+        'method': final String method,
+        'createdAt': final String createdAt,
+        'expiresAt': final String expiresAt,
+        'hasCoupon': final bool hasCoupon,
+        'ticketEmail': final String? ticketEmail,
+        'status': final String status,
+        'confirmedAt': final String? confirmedAt,
+      }) {
+        final from = seatsOf(eventId);
+        if (from == null) continue;
+        final seatIds = tickets.keys.toList();
+        final seats = status == 'CONFIRMED'
+            ? from.giveBack(seatIds, .sold)
+            : from.withIds({...seatIds});
+        _orders.add(
+          DemoOrder(
+              number: number,
+              holdId: holdId,
+              event: from.event,
+              tickets: {for (final seat in seats) seat: '${tickets[seat.id]}'},
+              method: method,
+              createdAt: DateTime.parse(createdAt),
+              expiresAt: DateTime.parse(expiresAt),
+              hasCoupon: hasCoupon,
+              ticketEmail: ticketEmail,
+            )
+            ..status = status
+            ..confirmedAt = DateTime.tryParse(confirmedAt ?? ''),
+        );
+      }
+    }
   }
 
   DemoAnswer place(Object? body) {
@@ -57,7 +103,7 @@ class DemoOrders(final DemoHolds _holds) {
             seatId: type,
       };
       final order = DemoOrder(
-        number: _orders.length + 1,
+        number: _next,
         holdId: hold.id,
         event: hold.from.event,
         tickets: {for (final seat in hold.seats) seat: ?types[seat.id]},
@@ -104,6 +150,8 @@ class DemoOrders(final DemoHolds _holds) {
       }
     }
   }
+
+  int get _next => (_orders.lastOrNull?.number ?? 0) + 1;
 
   DemoOrder? _withId(String id) =>
       _orders.where((order) => order.id == id).firstOrNull;

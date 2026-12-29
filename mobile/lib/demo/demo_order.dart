@@ -67,6 +67,24 @@ class DemoOrder({
     ],
   };
 
+  /// What it takes to have it again when the app opens.
+  Map<String, Object?> toMemory() => {
+    'number': number,
+    'holdId': holdId,
+    'eventId': event.id,
+    'tickets': {
+      for (final MapEntry(key: seat, value: type) in tickets.entries)
+        seat.id: type,
+    },
+    'method': method,
+    'createdAt': createdAt.toIso8601String(),
+    'expiresAt': expiresAt.toIso8601String(),
+    'hasCoupon': hasCoupon,
+    'ticketEmail': ticketEmail,
+    'status': status,
+    'confirmedAt': confirmedAt?.toIso8601String(),
+  };
+
   /// Null until the bank has heard of it.
   Map<String, Object?>? toPaymentJson(DateTime now) {
     if (now.isBefore(_chargedAt)) return null;

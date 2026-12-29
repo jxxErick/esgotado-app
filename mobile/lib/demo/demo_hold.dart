@@ -4,7 +4,8 @@ import 'package:soldout/demo/demo_seats.dart';
 
 /// Seats of the demo that are kept for the person.
 class DemoHold({
-  required final String id,
+  /// Every one has its own, which goes in its id.
+  required final int number,
   required final String key,
   required final DemoSeats from,
   required final DateTime expiresAt,
@@ -14,6 +15,8 @@ class DemoHold({
 
   /// From then on the seats wait for the money, and cannot be let go.
   bool hasOrder = false;
+
+  String get id => 'de30ffff-0000-4000-8000-${'$number'.padLeft(12, '0')}';
 
   bool get isOpen => status == 'ACTIVE';
 
@@ -25,6 +28,17 @@ class DemoHold({
     from.turn(seats, isSold ? .sold : .available);
     seats = const [];
   }
+
+  /// What it takes to have it again when the app opens.
+  Map<String, Object?> toMemory() => {
+    'number': number,
+    'key': key,
+    'eventId': from.event.id,
+    'expiresAt': expiresAt.toIso8601String(),
+    'seatIds': [for (final seat in seats) seat.id],
+    'status': status,
+    'hasOrder': hasOrder,
+  };
 
   Map<String, Object?> toJson({bool hasCoupon = false}) => {
     'holdId': id,
