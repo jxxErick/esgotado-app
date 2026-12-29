@@ -29,7 +29,7 @@ void loginOnIphone() => testWidgets(
 
     await touch(tester, find.text('Conta'));
     await touch(tester, find.text('Entrar'));
-    await keycloak.hasBeenSeen.timeout(const Duration(minutes: 1));
+    await keycloak.hasBeenSeen.timeout(const Duration(minutes: 5));
     // It was asked for, and is still to be drawn.
     await Future<void>.delayed(PretendKeycloak.timeToLook ~/ 2);
     await photo('login');
@@ -38,5 +38,5 @@ void loginOnIphone() => testWidgets(
     await photo('login-de-volta');
     expect(find.text('Sair deste aparelho'), findsOneWidget);
   },
-  timeout: const Timeout(Duration(minutes: 4)),
+  timeout: const Timeout(Duration(minutes: 10)),
 );

@@ -3,7 +3,12 @@ name: CI
 on:
   push:
     branches: [develop, master]
-    paths-ignore: &phone-app [mobile/**, docs/mobile/**, scripts/photograph-mobile.mjs, .github/workflows/mobile.yml]
+    paths-ignore: &phone-app
+      - mobile/**
+      - docs/mobile/**
+      - scripts/photograph-mobile.mjs
+      - scripts/run-mobile-journeys.mjs
+      - .github/workflows/mobile.yml
   pull_request:
     paths-ignore: *phone-app
 

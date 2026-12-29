@@ -19,13 +19,12 @@ Future<void> closeApp(WidgetTester tester) async {
 /// By the name that a screen reader says.
 Finder named(String name) => find.bySemanticsLabel(RegExp('^$name'));
 
-Future<void> waitFor(
-  Finder piece, {
-  Duration atMost = const Duration(seconds: 30),
-}) async {
+/// With time to spare: the Mac of the CI takes minutes for what a phone does in
+/// a second.
+Future<void> waitFor(Finder piece) async {
   final watch = Stopwatch()..start();
   while (piece.evaluate().isEmpty) {
-    if (watch.elapsed > atMost) fail('It did not come: $piece');
+    if (watch.elapsed > _patience) fail('It did not come: $piece');
     await _aMoment();
   }
   // It may be on a page that is still moving.
@@ -46,6 +45,8 @@ Future<void> photo(String name) async {
   debugPrint('photo: $name');
   await Future<void>.delayed(const Duration(seconds: 4));
 }
+
+const _patience = Duration(minutes: 2);
 
 Future<void> _aMoment() =>
     Future<void>.delayed(const Duration(milliseconds: 500));
