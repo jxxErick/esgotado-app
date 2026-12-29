@@ -30,13 +30,18 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
-  /// Step by step, for whoever skipped some updates.
+  /// Step by step, for whoever skipped some updates. A table that is only made
+  /// now is already the one of today, and has nothing to add.
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onUpgrade: (tables, from, _) async {
-      if (from < 2) await tables.createTable(pendingItems);
+      if (from < 2) {
+        await tables.createTable(pendingItems);
+      } else if (from < 3) {
+        await tables.addColumn(pendingItems, pendingItems.draft);
+      }
     },
   );
 }

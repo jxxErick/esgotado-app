@@ -13,6 +13,9 @@ class PendingItems extends Table {
   /// By the clock of the server.
   DateTimeColumn get expiresAt => dateTime()();
 
+  /// What was chosen for a hold that is not an order yet, in JSON.
+  TextColumn get draft => text().nullable()();
+
   @override
   Set<Column<Object>> get primaryKey => {id};
 }

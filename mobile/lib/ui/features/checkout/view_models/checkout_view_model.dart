@@ -26,7 +26,7 @@ class CheckoutViewModel({
   required final SessionRepository _sessions,
   required final ServerClock _clock,
 }) extends StateNotifier<CheckoutState> {
-  this : super(_known(_holdId, holds: _holds, orders: _orders));
+  this : super(_known(_holdId, holds: _holds, pending: _pending));
 
   late final load = Command0<void>(_load);
   late final signIn = Command0<bool>(_signIn);
@@ -55,9 +55,9 @@ class CheckoutViewModel({
   static CheckoutState _known(
     String holdId, {
     required HoldRepository holds,
-    required OrderRepository orders,
+    required PendingRepository pending,
   }) {
-    final draft = orders.draftOf(holdId);
+    final draft = pending.draftOf(holdId);
     return CheckoutState(
       hold: holds.open.value.values
           .where((hold) => hold.id == holdId)
@@ -117,7 +117,7 @@ class CheckoutViewModel({
   }
 
   void _keepChoices() {
-    if (state.draft case final draft?) _orders.keepDraft(draft);
+    if (state.draft case final draft?) unawaited(_pending.keepDraft(draft));
   }
 
   Future<Result<void>> _load() async {
@@ -135,7 +135,7 @@ class CheckoutViewModel({
         return _fail(failure);
       case (_, Ok(:final value)):
         await _show(value);
-        if (_orders.draftOf(_holdId)?.coupon case final code? when !_isOver) {
+        if (_pending.draftOf(_holdId)?.coupon case final code? when !_isOver) {
           await _discount(code);
         }
     }

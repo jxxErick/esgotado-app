@@ -3,12 +3,14 @@ import 'dart:async';
 import 'package:collection/collection.dart';
 import 'package:soldout/data/repositories/pending_repository.dart';
 import 'package:soldout/domain/models/order.dart';
+import 'package:soldout/domain/models/order_draft.dart';
 import 'package:soldout/domain/models/pending_item.dart';
 
 /// Remembers for as long as the test lasts.
 class FakePendingRepository({var List<PendingItem> items = const []})
     implements PendingRepository {
   final _changes = StreamController<List<PendingItem>>.broadcast(sync: true);
+  final _drafts = <String, OrderDraft>{};
 
   @override
   Stream<List<PendingItem>> watch() => Stream.multi((listener) {
@@ -22,17 +24,33 @@ class FakePendingRepository({var List<PendingItem> items = const []})
       _change([..._without(item.id), item]);
 
   @override
-  Future<void> follow(Order order) async => _change([
-    for (final item in _without(order.holdId))
-      if (item.id != order.id) item,
-    if (order.status == .awaitingPayment) PendingItem.ofOrder(order),
-  ]);
+  OrderDraft? draftOf(String holdId) => _drafts[holdId];
 
   @override
-  Future<void> drop(String id) async => _change([..._without(id)]);
+  Future<void> keepDraft(OrderDraft draft) async =>
+      _drafts[draft.holdId] = draft;
 
   @override
-  Future<void> forget() async => _change(const []);
+  Future<void> follow(Order order) async {
+    _drafts.remove(order.holdId);
+    _change([
+      for (final item in _without(order.holdId))
+        if (item.id != order.id) item,
+      if (order.status == .awaitingPayment) PendingItem.ofOrder(order),
+    ]);
+  }
+
+  @override
+  Future<void> drop(String id) async {
+    _drafts.remove(id);
+    _change([..._without(id)]);
+  }
+
+  @override
+  Future<void> forget() async {
+    _drafts.clear();
+    _change(const []);
+  }
 
   Iterable<PendingItem> _without(String id) =>
       items.where((item) => item.id != id);

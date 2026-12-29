@@ -252,23 +252,6 @@ void main() {
     expect(valueOf(await orders.ofHold('h3')), isNull);
   });
 
-  test('keeps the choices of each hold, until told to forget', () {
-    const draft = OrderDraft(
-      holdId: 'h1',
-      types: {'s1': .half},
-      method: .card,
-      coupon: 'ROCK10',
-    );
-    expect(orders.draftOf('h1'), isNull);
-
-    orders.keepDraft(draft);
-    expect(orders.draftOf('h1'), draft);
-    expect(orders.draftOf('h2'), isNull);
-
-    orders.forget();
-    expect(orders.draftOf('h1'), isNull);
-  });
-
   group('the Pix', () {
     Map<String, Object?> payment({String? charge, String? pix}) => {
       'paymentId': 'p1',

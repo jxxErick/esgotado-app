@@ -118,7 +118,7 @@ void main() {
     });
 
     test('the choices from before are still there', () async {
-      orders.keepDraft(
+      await pending.keepDraft(
         const OrderDraft(
           holdId: 'hold-1',
           types: {_c7: .full, _c8: .half},
@@ -229,7 +229,7 @@ void main() {
         ..chooseMethod(.card);
 
       expect(
-        orders.draftOf('hold-1'),
+        pending.draftOf('hold-1'),
         const OrderDraft(
           holdId: 'hold-1',
           types: {_c7: .full, _c8: .half},
@@ -253,7 +253,7 @@ void main() {
       expect(state().discount, const Money(2700));
       expect(state().fee, const Money(2430));
       expect(state().total, const Money(26730));
-      expect(orders.draftOf('hold-1')?.coupon, 'ROCK10');
+      expect(pending.draftOf('hold-1')?.coupon, 'ROCK10');
     });
 
     test('may be taken off, with nothing to ask', () async {
@@ -264,7 +264,7 @@ void main() {
       expect(state().typedCoupon, isNull);
       expect(state().total, const Money(39600));
       expect(holds.priced, hasLength(2));
-      expect(orders.draftOf('hold-1')?.coupon, isNull);
+      expect(pending.draftOf('hold-1')?.coupon, isNull);
     });
 
     test('that is not good says why, and stays to be fixed', () async {

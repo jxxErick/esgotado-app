@@ -96,7 +96,7 @@ Future<void> main() async {
   group('for everyone:', () {
     testForEveryone('as it opens', screenOf);
     testForEveryone('with half, coupon and card', () {
-      orders.keepDraft(_drawn.copyWith(method: .card));
+      unawaited(pending.keepDraft(_drawn.copyWith(method: .card)));
       return screenOf();
     });
     testForEveryone(
@@ -126,7 +126,7 @@ Future<void> main() async {
       );
     });
     testForEveryone('while it closes the order', isMoving: true, () {
-      orders.keepDraft(_drawn);
+      unawaited(pending.keepDraft(_drawn));
       return screenOf(
         after: (viewModel) {
           orders.delay = never();
@@ -145,9 +145,8 @@ Future<void> main() async {
       );
     });
     testForEveryone('with no answer', () {
-      orders
-        ..keepDraft(_drawn)
-        ..placeFailures.add(const NoAnswerFailure());
+      unawaited(pending.keepDraft(_drawn));
+      orders.placeFailures.add(const NoAnswerFailure());
       return screenOf(
         after: (viewModel) => unawaited(viewModel.submit.execute()),
       );
@@ -211,7 +210,7 @@ Future<void> main() async {
       constraints: const BoxConstraints.tightFor(width: 402, height: 874),
       builder: () {
         start();
-        orders.keepDraft(_drawn);
+        unawaited(pending.keepDraft(_drawn));
         return MaterialApp(
           debugShowCheckedModeBanner: false,
           theme: AppTheme.of(platform),

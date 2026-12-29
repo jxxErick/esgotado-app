@@ -40,7 +40,7 @@ import 'package:soldout/domain/use_cases/sign_out_use_case.dart';
 /// here someone knows who answers.
 ///
 /// It takes the time of reading the safe: the first screen already knows who is
-/// in.
+/// in, and what had been chosen.
 Future<List<SingleChildWidget>> buildDependencies({
   required AppConfig config,
   required http.Client network,
@@ -56,7 +56,8 @@ Future<List<SingleChildWidget>> buildDependencies({
     vault: const VaultService(),
     clock: clock,
   );
-  await sessions.restore();
+  final pending = DatabasePendingRepository(database: database);
+  await (sessions.restore(), pending.restore()).wait;
   final signed = ApiHttpClient(
     siteUrl: config.siteUrl,
     inner: buildClient(network: network, clock: clock, tokens: sessions),
@@ -96,9 +97,7 @@ Future<List<SingleChildWidget>> buildDependencies({
         payments: PaymentApiService(signed: signed),
       ),
     ),
-    Provider<PendingRepository>(
-      create: (_) => DatabasePendingRepository(database: database),
-    ),
+    Provider<PendingRepository>.value(value: pending),
     Provider<SettingsRepository>(
       create: (_) => DatabaseSettingsRepository(database: database),
     ),
