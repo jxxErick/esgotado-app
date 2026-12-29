@@ -30,6 +30,12 @@ extension SeatNoticeWords on SeatNotice {
     ReleaseComesFirst() => 'Para escolher outros, solte os assentos guardados.',
     SalesOver() => 'As vendas acabaram: este evento já começou.',
     HoldFound() => null,
+    HoldEnded(:final status, seatCount: 1) => switch (status) {
+      .expired => 'O tempo da reserva acabou e o assento voltou à venda.',
+      .paid => 'Pagamento aprovado. O assento é seu.',
+      .released => 'O assento foi solto e voltou à venda.',
+      .open || .unknown => 'A reserva não está mais aberta.',
+    },
     HoldEnded(:final status) => switch (status) {
       .expired => 'O tempo da reserva acabou e os assentos voltaram à venda.',
       .paid => 'Pagamento aprovado. Os assentos são seus.',

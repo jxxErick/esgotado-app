@@ -33,7 +33,12 @@ final class const SalesOver() extends SeatNotice;
 final class const HoldFound(final Hold hold) extends SeatNotice;
 
 /// The hold is over, and it was not the person who ended it here.
-final class const HoldEnded(final HoldStatus status) extends SeatNotice;
+final class const HoldEnded(
+  final HoldStatus status, {
+
+  /// How many it had. Once it is over, the server does not tell anymore.
+  required final int seatCount,
+}) extends SeatNotice;
 
 /// The seats were not held.
 final class const HoldRefused(final Failure failure) extends SeatNotice;

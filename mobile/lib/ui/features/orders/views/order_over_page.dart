@@ -26,24 +26,30 @@ class const OrderOverPage({
   );
 
   Widget _note() {
+    final isOne = order.seats.length == 1;
+    final backOnSale = isOne
+        ? 'O assento voltou à venda.'
+        : 'Os assentos voltaram à venda.';
+    final wereBack = isOne
+        ? 'O assento já tinha voltado'
+        : 'Os assentos já tinham voltado';
     final (kind, title, detail, action) = switch (order.status) {
       .refused => (
         AlertKind.problem,
         'O banco recusou o pagamento',
-        'Os assentos voltaram à venda.',
+        backOnSale,
         'Tentar de novo',
       ),
       .expired => (
         AlertKind.problem,
         'O prazo para pagar acabou',
-        'Os assentos voltaram à venda.',
+        backOnSale,
         'Escolher de novo',
       ),
       .refunding => (
         AlertKind.info,
         'O pagamento chegou depois do prazo',
-        'Os assentos já tinham voltado à venda, então o dinheiro está '
-            'voltando para você.',
+        '$wereBack à venda, então o dinheiro está voltando para você.',
         'Escolher de novo',
       ),
       .refunded => (

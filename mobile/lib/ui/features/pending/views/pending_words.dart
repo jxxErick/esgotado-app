@@ -28,6 +28,7 @@ extension PendingEndWords on PendingEnd {
     .refused => 'O banco recusou o pagamento',
     .timeOver when item.kind == .hold => 'O tempo da reserva acabou',
     .timeOver => 'O prazo para pagar acabou',
+    .released when item.seatCount == 1 => 'O assento foi solto',
     .released => 'Os assentos foram soltos',
     .paidTooLate => 'O pagamento chegou depois do prazo',
     .refunded => 'Dinheiro devolvido',

@@ -33,6 +33,10 @@ void main() {
     expect(wordsOf(hold, .timeOver), 'O tempo da reserva acabou');
     expect(wordsOf(hold, .released), 'Os assentos foram soltos');
     expect(
+      wordsOf(somePending(kind: .hold, seatCount: 1), .released),
+      'O assento foi solto',
+    );
+    expect(
       [
         for (final outcome in PendingOutcome.values)
           wordsOf(somePending(), outcome),

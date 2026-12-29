@@ -673,7 +673,8 @@ void main() {
     }
 
     HoldStatus? toldStatus() => switch (told) {
-      [HoldEnded(:final status)] => status,
+      // The count is from before: the server only says that it is over.
+      [HoldEnded(:final status, seatCount: 2)] => status,
       _ => null,
     };
 

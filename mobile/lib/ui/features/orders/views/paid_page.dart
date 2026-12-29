@@ -63,7 +63,8 @@ class _PaidPageState extends State<PaidPage> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    final email = widget.order.ticketEmail;
+    final Order(ticketEmail: email, :seats) = widget.order;
+    final theyGo = seats.length == 1 ? 'Ele também vai' : 'Eles também vão';
     return FadeTransition(
       opacity: _arriving,
       child: Column(
@@ -86,7 +87,7 @@ class _PaidPageState extends State<PaidPage> with TickerProviderStateMixin {
               children: [
                 if (email != null)
                   Text(
-                    'Eles também vão por e-mail para $email.',
+                    '$theyGo por e-mail para $email.',
                     textAlign: .center,
                     style: AppText.bodyOf(context)
                         .copyWith(color: AppColors.inkSoft),

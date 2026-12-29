@@ -253,7 +253,11 @@ class SeatsViewModel({
     final answer = await _letGo();
     if (answer case Ok(value: final how) when state.hold == null) {
       if (!_dropLost() && how != null) {
-        _tell(how == .released ? SeatsReleased(seats) : HoldEnded(how));
+        _tell(
+          how == .released
+              ? SeatsReleased(seats)
+              : HoldEnded(how, seatCount: seats.length),
+        );
       }
     }
     return answer;
@@ -322,7 +326,7 @@ class SeatsViewModel({
     if (isBusy) return _countDown();
     final now = await _holds.refresh(hold);
     if (now.isOpen || !_ended.add(hold.id)) return;
-    _tell(HoldEnded(now.status));
+    _tell(HoldEnded(now.status, seatCount: hold.seats.length));
     await _pending.drop(hold.id);
   }
 

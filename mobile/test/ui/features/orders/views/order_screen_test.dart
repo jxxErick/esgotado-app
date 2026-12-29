@@ -357,6 +357,30 @@ Future<void> main() async {
     );
   });
 
+  for (final (status, seats, words)
+      in const <(OrderStatus, List<String>, String)>[
+        (.refused, ['C7'], 'O assento voltou'),
+        (.refused, ['C7', 'C8'], 'Os assentos voltaram'),
+        (.expired, ['C7'], 'O assento voltou'),
+        (.expired, ['C7', 'C8'], 'Os assentos voltaram'),
+        (.refunding, ['C7'], 'O assento já tinha voltado'),
+        (.refunding, ['C7', 'C8'], 'Os assentos já tinham voltado'),
+      ]) {
+    testWidgets('${status.name} says that ${seats.join(' and ')} went back', (
+      tester,
+    ) async {
+      orders.orders = [
+        someOrder(
+          status: status,
+          seats: [for (final seat in seats) bought(aSeat(seat))],
+        ),
+      ];
+      await show(tester);
+
+      expect(find.textContaining('$words à venda'), findsOneWidget);
+    });
+  }
+
   for (final (status, words, action) in const <(OrderStatus, String, String)>[
     (.refused, 'O banco recusou o pagamento', 'Tentar de novo'),
     (.expired, 'O prazo para pagar acabou', 'Escolher de novo'),
@@ -502,6 +526,18 @@ Future<void> main() async {
       await tester.tap(find.byTooltip('Fechar'));
 
       expect(asked, ['tickets', 'back']);
+    });
+
+    testWidgets('speaks of a single ticket in the singular', (tester) async {
+      orders.orders = [
+        someOrder(status: .confirmed, seats: [bought(aSeat('C7'))]),
+      ];
+      await show(tester);
+
+      expect(
+        find.text('Ele também vai por e-mail para ana@example.com.'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('promises no e-mail when there is none', (tester) async {

@@ -54,15 +54,33 @@ void main() {
     // This one takes a choice, so it has a sheet.
     (HoldFound(someHold()), null),
     (
-      const HoldEnded(.expired),
+      const HoldEnded(.expired, seatCount: 1),
+      'O tempo da reserva acabou e o assento voltou à venda.',
+    ),
+    (
+      const HoldEnded(.expired, seatCount: 2),
       'O tempo da reserva acabou e os assentos voltaram à venda.',
     ),
-    (const HoldEnded(.paid), 'Pagamento aprovado. Os assentos são seus.'),
     (
-      const HoldEnded(.released),
+      const HoldEnded(.paid, seatCount: 1),
+      'Pagamento aprovado. O assento é seu.',
+    ),
+    (
+      const HoldEnded(.paid, seatCount: 2),
+      'Pagamento aprovado. Os assentos são seus.',
+    ),
+    (
+      const HoldEnded(.released, seatCount: 1),
+      'O assento foi solto e voltou à venda.',
+    ),
+    (
+      const HoldEnded(.released, seatCount: 2),
       'Os assentos foram soltos e voltaram à venda.',
     ),
-    (const HoldEnded(.unknown), 'A reserva não está mais aberta.'),
+    (
+      const HoldEnded(.unknown, seatCount: 2),
+      'A reserva não está mais aberta.',
+    ),
     (SeatsReleased([aSeat('C7')]), 'C7 voltou à venda.'),
     (SeatsReleased([aSeat('C7'), aSeat('C8')]), 'C7 e C8 voltaram à venda.'),
     (
