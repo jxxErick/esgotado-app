@@ -40,6 +40,9 @@ class FakeHoldRepository({Hold? open}) implements HoldRepository {
 
   /// How the server has the holds, when it is not how the phone does.
   Hold? truth;
+
+  /// Why a hold is not found, while the server has none.
+  Failure findFailure = const OfflineFailure();
   Failure? releaseFailure;
 
   /// How the hold that is let go ended: it may have been over by then.
@@ -76,7 +79,7 @@ class FakeHoldRepository({Hold? open}) implements HoldRepository {
   @override
   Future<Result<Hold>> find(String holdId) async => switch (truth) {
     final hold? => Ok(_keep(hold)),
-    null => const Failed(OfflineFailure()),
+    null => Failed(findFailure),
   };
 
   /// The prices of the drawings: R$ 180,00 a seat, a tenth of it for the fee,
