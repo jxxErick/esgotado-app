@@ -220,8 +220,9 @@ class CheckoutViewModel({
   }
 
   Future<Result<Order?>> _submit() async {
-    // A code that was typed and not applied is still meant to count.
-    if (state.typedCoupon?.trim().isNotEmpty ?? false) {
+    // A code that was typed and not applied is still meant to count. One that
+    // was refused is not: the person has seen it, and the price without it.
+    if (state.hasCouponToCheck) {
       await applyCoupon.execute();
       if (state.coupon == null) return const Ok(null);
     }

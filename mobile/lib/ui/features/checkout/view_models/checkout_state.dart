@@ -53,6 +53,11 @@ class const CheckoutState({
 
   Coupon? get coupon => discounted?.coupon;
 
+  /// A code is in the field, and the server did not say no to it yet.
+  bool get hasCouponToCheck =>
+      (typedCoupon?.trim().isNotEmpty ?? false) &&
+      !(couponRefusal?.isRefusal ?? false);
+
   PricedHold? get _priced => discounted ?? plain;
 
   TicketType typeOf(String seatId) => types[seatId] ?? .full;

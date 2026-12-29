@@ -329,6 +329,13 @@ Future<void> main() async {
         findsOneWidget,
       );
       expect(find.text('ROCK99'), findsOneWidget);
+
+      // Whoever gives up on it does not have to erase it.
+      await tester.tap(find.text('Fechar pedido'));
+      await tester.pump();
+      await tester.pump();
+      expect(orders.placed.single.coupon, isNull);
+      expect(asked, ['order order-1']);
     });
 
     testWidgets('may be folded back', (tester) async {

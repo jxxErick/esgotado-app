@@ -207,7 +207,7 @@ Tudo já vem escolhido: inteira em cada assento e Pix. Cada assento tem Inteira 
 |---|---|
 | Fechando | "Fechando…", e o botão não aceita outro toque. Se a resposta se perder, o app pergunta de novo e recebe o mesmo pedido |
 | Fechou e não teve resposta | "O servidor não respondeu", em cima do botão, e as escolhas travadas. Tocar de novo traz o mesmo pedido, nunca outro |
-| Cupom errado | A mensagem do servidor embaixo do campo, com o código ainda lá |
+| Cupom errado | A mensagem do servidor embaixo do campo, com o código ainda lá. "Fechar pedido" confere antes um código digitado e não aplicado; se ele já foi recusado, fecha sem ele, pelo total que está na tela |
 | Falta 1 minuto | O relógio da faixa fica sobre vermelhão |
 | Tempo acabou | "O tempo da reserva acabou. Os assentos voltaram à venda. Se ainda estiverem livres, dá para reservar de novo." e "Escolher assentos de novo" |
 | Já foi paga, no site por exemplo | "Essa reserva já virou um pedido" e "Ver o pedido" |

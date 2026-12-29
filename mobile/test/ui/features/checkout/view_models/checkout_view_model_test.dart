@@ -336,6 +336,26 @@ void main() {
       expect(state().order, isNull);
     });
 
+    test('until who has seen that closes it for the price there is', () async {
+      await applyCoupon('ROCK99');
+      expect(state().total, const Money(39600));
+
+      await viewModel.submit.execute();
+
+      expect(orders.placed.single.coupon, isNull);
+      expect(state().order?.id, 'order-1');
+    });
+
+    test('asks again about a coupon that had no answer', () async {
+      holds.priceFailures.add(const OfflineFailure());
+      await applyCoupon('ROCK10');
+      expect(state().coupon, isNull);
+
+      await viewModel.submit.execute();
+
+      expect(orders.placed.single.coupon, 'ROCK10');
+    });
+
     group('with no answer', () {
       setUp(() async {
         viewModel.chooseType(_c8, .half);
