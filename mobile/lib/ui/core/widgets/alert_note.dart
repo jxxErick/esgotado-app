@@ -20,6 +20,10 @@ class const AlertNote({
 
   /// The buttons, the one that helps the most first.
   final List<Widget> actions = const [],
+
+  /// Said by itself when it comes. The ones to know about were there from the
+  /// start, unless told otherwise.
+  final bool? isNews,
   super.key,
 }) extends StatelessWidget {
   @override
@@ -38,8 +42,7 @@ class const AlertNote({
         children: [
           Semantics(
             container: true,
-            // Said by itself, except when it is not news.
-            liveRegion: kind != .info,
+            liveRegion: isNews ?? kind != .info,
             child: _words(context),
           ),
           if (actions.isNotEmpty) SideBySide(children: actions),

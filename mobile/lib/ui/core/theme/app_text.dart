@@ -59,6 +59,12 @@ abstract final class AppText {
     _ => _android(14),
   }.copyWith(color: AppColors.inkSoft);
 
+  /// A code to be copied, and not read: letters of the same width.
+  static TextStyle code(TargetPlatform platform) => switch (platform) {
+    .iOS || .macOS => _iPhone(14, spacing: 0).copyWith(fontFamily: 'Menlo'),
+    _ => _android(14).copyWith(fontFamily: 'monospace'),
+  };
+
   /// The names of the tabs, the smallest letter of the app.
   static TextStyle tab(TargetPlatform platform) => switch (platform) {
     .iOS || .macOS => _iPhone(11, spacing: 0.06),
@@ -79,6 +85,9 @@ abstract final class AppText {
 
   static TextStyle supportOf(BuildContext context) =>
       support(Theme.of(context).platform);
+
+  static TextStyle codeOf(BuildContext context) =>
+      code(Theme.of(context).platform);
 
   static TextStyle _archivo(
     double size,

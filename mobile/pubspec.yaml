@@ -26,6 +26,7 @@ dependencies:
   material_ui: ^1.14.0
   path_provider: ^2.1.7
   provider: ^6.1.6
+  qr: ^4.0.0
   share_plus: ^13.3.1
   sqlite3: ^3.9.4
   url_launcher: ^6.3.3
