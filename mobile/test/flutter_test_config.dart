@@ -9,6 +9,7 @@ import 'package:soldout/ui/core/theme/app_colors.dart';
 import 'package:soldout/ui/core/theme/app_metrics.dart';
 import 'package:soldout/ui/core/theme/app_theme.dart';
 
+import 'ui/one_height.dart';
 import 'ui/rounding_comparator.dart';
 
 /// `flutter test` runs every test of this folder through here.
@@ -56,7 +57,7 @@ Future<void> _loadLetters() async {
   for (final MapEntry(key: family, value: names) in files.entries) {
     final loader = FontLoader(family);
     for (final name in names) {
-      loader.addFont(rootBundle.load(name));
+      loader.addFont(rootBundle.load(name).then(withOneHeight));
     }
     await loader.load();
   }
