@@ -64,6 +64,11 @@ class const LabeledField({
     );
   }
 
+  /// Between the keyboard and the line where the person types. What is wrong
+  /// goes there, in up to two lines, and it is said while the keyboard is up.
+  static double _roomBelow(BuildContext context) =>
+      28 + 40 * AppText.scaleOf(context);
+
   Widget _field(BuildContext context) {
     final InputDecorationThemeData(
       :errorBorder,
@@ -82,6 +87,7 @@ class const LabeledField({
           autocorrect: !isCode,
           enableSuggestions: !isCode,
           textCapitalization: isCode ? .characters : .none,
+          scrollPadding: .fromLTRB(20, 20, 20, _roomBelow(context)),
           decoration: error == null
               ? const InputDecoration()
               : InputDecoration(

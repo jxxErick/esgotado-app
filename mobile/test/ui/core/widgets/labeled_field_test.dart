@@ -56,6 +56,41 @@ Future<void> main() async {
     builder: () => onBothPhones({'empty': const LabeledField(label: 'Cupom')}),
   );
 
+  for (final scale in const [1.0, 1.3]) {
+    testWidgets('what is wrong shows over the keyboard, letters × $scale', (
+      tester,
+    ) async {
+      const wrong = 'Este cupom venceu em 20 de dezembro. Tente outro.';
+      tester.view
+        ..physicalSize = const Size(360, 640)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      Widget form({String? error}) => MaterialApp(
+        theme: AppTheme.of(.android),
+        home: Scaffold(
+          body: ListView(
+            children: [
+              const SizedBox(height: 400),
+              LabeledField(label: 'Cupom', error: error),
+              const SizedBox(height: 400),
+            ],
+          ),
+        ),
+      );
+      await tester.pumpWidget(form());
+
+      await tester.showKeyboard(find.byType(TextField));
+      tester.view.viewInsets = const FakeViewPadding(bottom: 320);
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(form(error: wrong));
+      await tester.pumpAndSettle();
+
+      expect(tester.getBottomLeft(find.text(wrong)).dy, lessThan(640 - 320));
+    });
+  }
+
   testWidgets('a screen reader hears the name, the text and the error as one', (
     tester,
   ) async {
