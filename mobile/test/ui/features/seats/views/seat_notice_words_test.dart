@@ -50,6 +50,10 @@ void main() {
       const ReleaseComesFirst(),
       'Para escolher outros, solte os assentos guardados.',
     ),
+    (
+      const PaymentComesFirst(),
+      'Para escolher outros, pague antes o pedido aberto.',
+    ),
     (const SalesOver(), 'As vendas acabaram: este evento já começou.'),
     // This one takes a choice, so it has a sheet.
     (HoldFound(someHold()), null),

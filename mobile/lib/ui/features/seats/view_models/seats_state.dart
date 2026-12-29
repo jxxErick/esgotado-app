@@ -33,6 +33,10 @@ class const SeatsState({
   /// What the server keeps for the person in this event.
   final Hold? hold,
 
+  /// It is an order already, waiting for the payment. With none it ends by
+  /// itself: there is no other way of letting go of it.
+  final bool isOrdered = false,
+
   /// The login is open on top of the screen.
   final bool isSigningIn = false,
 
@@ -96,6 +100,7 @@ class const SeatsState({
       .held || .sold => SeatTaken(seat),
       .free when situationAt(now) == .over => const SalesOver(),
       .free when event?.hasWaitingRoom ?? false => const TurnComesFirst(),
+      .free when hold != null && isOrdered => const PaymentComesFirst(),
       .free when hold != null => const ReleaseComesFirst(),
       .free when chosen.length >= max => LimitReached(max),
       .free => null,

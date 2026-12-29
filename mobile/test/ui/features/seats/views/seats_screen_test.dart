@@ -32,6 +32,7 @@ import '../../../../fakes/fake_seat_repository.dart';
 import '../../../../fakes/fake_session_repository.dart';
 import '../../../../fakes/fake_settings_repository.dart';
 import '../../../../fakes/some_events.dart';
+import '../../../../fakes/some_pending.dart';
 import '../../../../fakes/some_seats.dart';
 import '../../../for_everyone.dart';
 
@@ -199,6 +200,17 @@ void main() {
       );
     });
     testForEveryone('with a hold from before', () {
+      holds
+        ..failures.add(_hasAnother)
+        ..truth = someHold(id: 'hold-0', seats: [aSeat('C4'), aSeat('C5')]);
+      return screenOf(
+        map: mapOf(),
+        chosen: two,
+        after: (viewModel) => unawaited(viewModel.reserve.execute()),
+      );
+    });
+    testForEveryone('with an order from before', () {
+      pending.items = [somePending()];
       holds
         ..failures.add(_hasAnother)
         ..truth = someHold(id: 'hold-0', seats: [aSeat('C4'), aSeat('C5')]);
@@ -452,6 +464,25 @@ void main() {
       expect(find.text('Ficar com ele'), findsOneWidget);
     });
 
+    testWidgets('that is an order already is only there to be paid', (
+      tester,
+    ) async {
+      holds.open.value = {'event-1': someHold()};
+      pending.items = [somePending()];
+      await open(tester);
+
+      expect(find.text('Guardados para você até as $until'), findsOneWidget);
+      expect(find.text('Soltar os assentos'), findsNothing);
+      await touchSeat(tester, 'C9');
+      expect(
+        find.text('Para escolher outros, pague antes o pedido aberto.'),
+        findsOneWidget,
+      );
+
+      await touch(tester, 'Continuar o pagamento');
+      expect(asked, ['pay hold-1']);
+    });
+
     testWidgets('may end somewhere else, and the map is back', (tester) async {
       final kept = someHold();
       holds.open.value = {'event-1': kept};
@@ -515,6 +546,25 @@ void main() {
       expect(holds.asked, hasLength(2));
       expect(find.text('C7 e C8'), findsOneWidget);
       expect(find.text('Continuar o pagamento'), findsOneWidget);
+    });
+
+    testWidgets('that is an order already does not give its place', (
+      tester,
+    ) async {
+      pending.items = [somePending()];
+      await meet(tester, chosen: two);
+
+      expect(
+        find.text(
+          'É uma reserva por vez em cada evento, e a sua já virou um pedido. '
+          'Para ficar com C7 e C8, pague antes o que está aberto.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Soltar e reservar estes'), findsNothing);
+      await touch(tester, 'Continuar a reserva');
+
+      expect(find.text('C4 e C5'), findsOneWidget);
     });
 
     testWidgets('may wait, and nothing is lost', (tester) async {

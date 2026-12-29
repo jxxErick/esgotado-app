@@ -152,10 +152,11 @@ A escolha pode juntar setores, e aí diz de qual é cada um: "Camarote A1, Cadei
 | Sem resposta | "O servidor não respondeu. Toque em Reservar de novo: se já deu certo, os assentos aparecem guardados." O segundo toque nunca faz outra reserva |
 | Reservado | Os assentos ficam azuis. Embaixo, "Guardados para você até as 10:34", "Continuar o pagamento" e "Soltar os assentos", que pergunta antes, porque outra pessoa pode pegar. Só depois de soltar dá para escolher outros |
 | Soltou | "C7 e C8 voltaram à venda." |
+| Já fechou o pedido, e falta pagar | "Soltar" sai da tela: um pedido não se desfaz, só vence. Tocar num livre diz "Para escolher outros, pague antes o pedido aberto." |
 | Já fechou o pedido no site | Soltar não dá mais, e o servidor diz por quê: "Essa reserva já virou um pedido." |
 | O tempo da reserva acabou | "O tempo da reserva acabou e os assentos voltaram à venda." O mapa volta a aceitar escolha |
 | Pagou no site | Na volta ao app: "Pagamento aprovado. Os assentos são seus." |
-| Já tem reserva aberta | Folha com os assentos dela, "Continuar a reserva" e "Soltar e reservar estes" |
+| Já tem reserva aberta | Folha com os assentos dela, "Continuar a reserva" e "Soltar e reservar estes". Se ela já virou um pedido, só dá para continuar |
 | Conexão caiu | "Ao vivo" vira "Reconectando…", em âmbar. O mapa fica na tela, e "Reservar" espera. O leitor de tela só fala da conexão quando ela cai e quando volta |
 | Passe venceu | A faixa vira "Seu passe venceu" e o botão, "Entrar na fila de novo" |
 | Já começou | "Vendas encerradas", desligado |

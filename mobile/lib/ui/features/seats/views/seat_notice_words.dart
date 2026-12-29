@@ -28,6 +28,7 @@ extension SeatNoticeWords on SeatNotice {
       'São até $max assentos por pedido. Tire um para escolher outro.',
     TurnComesFirst() => 'Você escolhe os assentos na sua vez.',
     ReleaseComesFirst() => 'Para escolher outros, solte os assentos guardados.',
+    PaymentComesFirst() => 'Para escolher outros, pague antes o pedido aberto.',
     SalesOver() => 'As vendas acabaram: este evento já começou.',
     HoldFound() => null,
     HoldEnded(:final status, seatCount: 1) => switch (status) {

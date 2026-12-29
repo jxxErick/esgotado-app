@@ -130,15 +130,16 @@ class const SeatsBottom({
           label: 'Continuar o pagamento',
           onPressed: isReleasing ? null : () => onPay(hold),
         ),
-        Center(
-          child: LinkButton(
-            label: hold.seats.length == 1
-                ? 'Soltar o assento'
-                : 'Soltar os assentos',
-            working: isReleasing ? working ?? 'Soltando…' : null,
-            onPressed: () => onRelease(hold),
+        if (!viewModel.state.isOrdered)
+          Center(
+            child: LinkButton(
+              label: hold.seats.length == 1
+                  ? 'Soltar o assento'
+                  : 'Soltar os assentos',
+              working: isReleasing ? working ?? 'Soltando…' : null,
+              onPressed: () => onRelease(hold),
+            ),
           ),
-        ),
       ];
     }
     return [

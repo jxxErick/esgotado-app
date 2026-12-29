@@ -10,19 +10,26 @@ import 'package:soldout/ui/core/widgets/paper_sheet.dart';
 
 /// The person asked for the [chosen] seats, and already has others from before:
 /// there is one hold at a time. True is to change them, false is to go on with
-/// what there is, and null is to think about it.
+/// what there is, and null is to think about it. An order is not to be changed.
 Future<bool?> askWhichToKeep(
   BuildContext context,
   Hold hold, {
+  required bool isOrdered,
   required List<NamedSeat> chosen,
   required String? sector,
 }) => showPaperSheet<bool>(
   context,
-  sheet: (_) => _OpenHoldSheet(hold: hold, chosen: chosen, sector: sector),
+  sheet: (_) => _OpenHoldSheet(
+    hold: hold,
+    isOrdered: isOrdered,
+    chosen: chosen,
+    sector: sector,
+  ),
 );
 
 class const _OpenHoldSheet({
   required final Hold hold,
+  required final bool isOrdered,
   required final List<NamedSeat> chosen,
   required final String? sector,
 }) extends StatelessWidget {
@@ -34,8 +41,12 @@ class const _OpenHoldSheet({
       Text(hold.deadlineWords, style: AppText.supportOf(context)),
       const SizedBox(height: AppSpacing.lg),
       Text(
-        'É uma reserva por vez em cada evento. Para ficar com '
-        '${chosen.wordsIn(sector)}, solte a que está aberta.',
+        isOrdered
+            ? 'É uma reserva por vez em cada evento, e a sua já virou um '
+                  'pedido. Para ficar com ${chosen.wordsIn(sector)}, pague '
+                  'antes o que está aberto.'
+            : 'É uma reserva por vez em cada evento. Para ficar com '
+                  '${chosen.wordsIn(sector)}, solte a que está aberta.',
       ),
       const SizedBox(height: AppSpacing.lg),
       ActionButton(
@@ -43,13 +54,14 @@ class const _OpenHoldSheet({
         onPressed: () => Navigator.pop(context, false),
       ),
       const SizedBox(height: AppSpacing.sm),
-      ActionButton(
-        label: chosen.length == 1
-            ? 'Soltar e reservar este'
-            : 'Soltar e reservar estes',
-        kind: .secondary,
-        onPressed: () => Navigator.pop(context, true),
-      ),
+      if (!isOrdered)
+        ActionButton(
+          label: chosen.length == 1
+              ? 'Soltar e reservar este'
+              : 'Soltar e reservar estes',
+          kind: .secondary,
+          onPressed: () => Navigator.pop(context, true),
+        ),
       const SizedBox(height: AppSpacing.sm),
     ],
   );

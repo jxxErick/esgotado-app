@@ -123,6 +123,12 @@ void main() {
       );
     });
 
+    test('any other, while there is an order to pay', () {
+      final ordered = stateOf(hold: someHold()).copyWith(isOrdered: true);
+
+      expect(reason(ordered, seat('D1', .available)), isA<PaymentComesFirst>());
+    });
+
     test('choosing before the turn', () {
       final event = someDetails(hasWaitingRoom: true);
 

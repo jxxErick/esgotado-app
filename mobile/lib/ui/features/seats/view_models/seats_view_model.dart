@@ -12,6 +12,7 @@ import 'package:soldout/domain/models/event_situation.dart';
 import 'package:soldout/domain/models/hold.dart';
 import 'package:soldout/domain/models/live_seats.dart';
 import 'package:soldout/domain/models/named_seat.dart';
+import 'package:soldout/domain/models/pending_item.dart';
 import 'package:soldout/domain/models/result.dart';
 import 'package:soldout/domain/models/seat.dart';
 import 'package:soldout/domain/models/seat_map.dart';
@@ -66,6 +67,7 @@ class SeatsViewModel({
   late final swap = Command0<Hold?>(_swap);
 
   StreamSubscription<LiveSeats>? _watching;
+  StreamSubscription<List<PendingItem>>? _remembering;
   Timer? _deadline;
   var _isPaused = false;
 
@@ -96,6 +98,7 @@ class SeatsViewModel({
   @override
   void dispose() {
     _stopWatching();
+    unawaited(_remembering?.cancel());
     _holds.open.removeListener(_onHolds);
     for (final command in [load, joinLine, reserve, release, swap]) {
       command.dispose();
@@ -146,6 +149,7 @@ class SeatsViewModel({
   /// choosing does not wait for the server.
   Future<Result<EventDetails>> _load() async {
     _watch();
+    _remembering ??= _pending.watch().listen(_onPending);
     unawaited(_recallView());
     final answer = await _events.details(_eventId);
     switch (answer) {
@@ -287,6 +291,12 @@ class SeatsViewModel({
     _dropLost();
     return await _reserve();
   }
+
+  void _onPending(List<PendingItem> items) => state = state.copyWith(
+    isOrdered: items.any(
+      (item) => item.eventId == _eventId && item.kind != .hold,
+    ),
+  );
 
   void _onHolds() {
     state = state.copyWith(hold: _holds.open.value[_eventId]);

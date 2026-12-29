@@ -163,6 +163,7 @@ class _SeatsScreenState extends State<SeatsScreen> {
     final wantsChosen = await askWhichToKeep(
       context,
       hold,
+      isOrdered: _viewModel.state.isOrdered,
       chosen: _viewModel.state.chosen,
       sector: _sector,
     );

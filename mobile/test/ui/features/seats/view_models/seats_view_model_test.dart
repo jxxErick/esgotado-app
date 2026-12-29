@@ -24,6 +24,7 @@ import '../../../../fakes/fake_session_repository.dart';
 import '../../../../fakes/fake_settings_repository.dart';
 import '../../../../fakes/fake_time.dart';
 import '../../../../fakes/some_events.dart';
+import '../../../../fakes/some_orders.dart';
 import '../../../../fakes/some_pending.dart';
 import '../../../../fakes/some_seats.dart';
 
@@ -663,6 +664,38 @@ void main() {
 
       expect(chosen(), ['D2']);
       expect(told.single, isA<SeatsLost>());
+    });
+  });
+
+  group('the hold that is an order already', () {
+    test('is known while the order waits for the payment', () async {
+      pending.items = [somePending()];
+      await start();
+      expect(viewModel.state.isOrdered, isTrue);
+
+      await pending.drop('order-1');
+
+      expect(viewModel.state.isOrdered, isFalse);
+    });
+
+    test('is not one that still has no order, nor one of another event', () {
+      pending.items = [
+        somePending(id: 'hold-1', kind: .hold),
+        somePending(eventId: 'event-2'),
+      ];
+      unawaited(viewModel.load.execute());
+
+      expect(viewModel.state.isOrdered, isFalse);
+    });
+
+    test('nobody listens to after the screen is gone', () async {
+      final other = open();
+      await other.load.execute();
+      other.dispose();
+
+      await pending.follow(someOrder());
+
+      expect(other.state.isOrdered, isFalse);
     });
   });
 

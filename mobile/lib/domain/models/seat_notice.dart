@@ -26,6 +26,9 @@ final class const TurnComesFirst() extends SeatNotice;
 /// There is one hold at a time: to choose others, let go of the ones kept.
 final class const ReleaseComesFirst() extends SeatNotice;
 
+/// The ones kept are an order already, and nobody lets go of an order.
+final class const PaymentComesFirst() extends SeatNotice;
+
 /// The show has started.
 final class const SalesOver() extends SeatNotice;
 
