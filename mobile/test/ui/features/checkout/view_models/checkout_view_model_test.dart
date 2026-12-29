@@ -522,6 +522,25 @@ void main() {
       expect(state().hold?.status, HoldStatus.expired);
     });
 
+    test('is nobody’s business after the screen closes', () async {
+      final slow = Completer<void>();
+      holds.delay = slow.future;
+      final closed = time.run(() {
+        final viewModel = open();
+        unawaited(viewModel.load.execute());
+        return viewModel;
+      });
+      await time.pass(rest);
+
+      closed.dispose();
+      slow.complete();
+      viewModel.pause();
+      final asked = holds.refreshes;
+      await time.pass(almost + rest);
+
+      expect(holds.refreshes, asked);
+    });
+
     test('is looked at when the person comes back, and not before', () async {
       await time.pass(const Duration(minutes: 1));
       final asked = holds.refreshes;

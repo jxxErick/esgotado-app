@@ -80,7 +80,8 @@ class CheckoutViewModel({
 
   @override
   void dispose() {
-    _deadline?.cancel();
+    // An answer may still come, and nothing should start from it.
+    pause();
     for (final command in [load, signIn, applyCoupon, submit, release]) {
       command.dispose();
     }
