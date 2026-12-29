@@ -63,9 +63,9 @@ Só ali apareceram quatro defeitos, já corrigidos: o mapa visto de longe engasg
 ## Marco A4 — Pagamento
 *Pronto quando:* compro de ponta a ponta no celular, com Pix e com cartão, e mato o app no meio sem perder nada.
 
-- [ ] **TA4.1** Pagamento com inteira, meia, cupom e o tempo da reserva; a página do evento passa a levar à reserva aberta **(RFM10)**
-- [ ] **TA4.2** Pedido ao vivo com todos os estados, e o Pix com copia e cola primeiro **(RFM11, RFM12)**
-- [ ] **TA4.3** O canhoto que destaca, com a versão de "reduzir movimento"
+- [x] **TA4.1** Pagamento com inteira, meia, cupom e o tempo da reserva; a página do evento passa a levar à reserva aberta **(RFM10)**
+- [x] **TA4.2** Pedido ao vivo com todos os estados, e o Pix com copia e cola primeiro **(RFM11, RFM12)**
+- [x] **TA4.3** O canhoto que destaca, com a versão de "reduzir movimento"
 - [ ] **TA4.4** Barra de pendência gravada no banco, e apagada ao sair da conta **(RFM13, RFM25 parte)**
 - [ ] **TA4.5** Meus pedidos **(RFM14)**
 - [ ] **TA4.6** Jornada 3: o app morreu no meio da compra

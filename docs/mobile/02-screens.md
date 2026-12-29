@@ -113,6 +113,7 @@ A ação de baixo é uma só, e muda com a situação:
 | Já está na fila | Ver meu lugar | Sua vez por volta das 10:20 |
 | Tem o passe | Escolher assentos | Seu passe vale até as 10:35 |
 | Tem reserva aberta | Continuar o pagamento | Guardados até as 10:34 |
+| Tem Pix a pagar | Continuar o pagamento | O Pix vence às 10:34 |
 | Nenhum lugar livre | Esgotado (desligado) | Se alguém desistir, o lugar volta a aparecer aqui. |
 | Já começou | Vendas encerradas (desligado) | Este evento já começou. |
 
@@ -200,22 +201,27 @@ Tudo já vem escolhido: inteira em cada assento e Pix. Cada assento tem Inteira 
 | Estado | O que aparece |
 |---|---|
 | Fechando | "Fechando…", e o botão não aceita outro toque. Se a resposta se perder, o app pergunta de novo e recebe o mesmo pedido |
+| Fechou e não teve resposta | "O servidor não respondeu", em cima do botão, e as escolhas travadas. Tocar de novo traz o mesmo pedido, nunca outro |
 | Cupom errado | A mensagem do servidor embaixo do campo, com o código ainda lá |
 | Falta 1 minuto | O relógio da faixa fica sobre vermelhão |
-| Tempo acabou | "O tempo da reserva acabou e os assentos voltaram à venda." e "Escolher assentos de novo" |
+| Tempo acabou | "O tempo da reserva acabou. Os assentos voltaram à venda. Se ainda estiverem livres, dá para reservar de novo." e "Escolher assentos de novo" |
+| Já foi paga, no site por exemplo | "Essa reserva já virou um pedido" e "Ver o pedido" |
+| Soltou os assentos | Volta ao mapa: "Cadeira Inferior C7 e C8 voltaram à venda." |
 | Cartão | "O cartão é simulado: o banco responde em instantes." |
 
 ### T8 Pedido · `/pedidos/:id` · RFM11, RFM12
 
 **Para quê:** pagar e saber que deu certo.
 
-Quem compra no celular paga no celular, então o copia e cola vem primeiro e o QR fica recolhido em "Pagar com outro celular". O app do banco é simulado: abre a página do site no navegador. Ao voltar, o app pergunta na hora se já foi pago; com a tela aberta, pergunta a cada 2 segundos.
+Quem compra no celular paga no celular, então o copia e cola vem primeiro e o QR fica recolhido em "Pagar com outro celular". O app do banco é simulado: abre a página do site no navegador. Ao voltar, o app pergunta na hora se já foi pago; com a tela aberta, pergunta a cada 2 segundos, ou a cada 1 enquanto o código não vem. Fechado o pedido, voltar leva aos eventos: atrás dele não há mais nada para pagar.
 
 | Estado | O que aparece |
 |---|---|
 | Gerando o Pix | "Gerando o Pix…" no lugar do código |
 | Copiou | O botão vira "Copiado" por 2 segundos, com vibração curta |
-| Aprovado | O canhoto destaca (§9), e "Ver ingressos" |
+| Sem internet | "Sem internet. Quando ela voltar, esta tela confirma sozinha.", com o código ainda lá para copiar |
+| Prazo acabou, sem resposta ainda | "O prazo acabou. Conferindo se o pagamento chegou a tempo…", e o código sai da tela |
+| Aprovado | O canhoto destaca (§9), "Eles também vão por e-mail para …" e "Ver ingressos". A partir do A5, a frase vira "Guardados no celular: abrem sem internet." |
 | Cartão em análise | "Esperando o banco responder sobre o cartão…" |
 | Recusado | "O banco recusou o pagamento. Os assentos voltaram à venda." e "Tentar de novo" |
 | Venceu | "O prazo para pagar acabou. Os assentos voltaram à venda." e "Escolher de novo" |
