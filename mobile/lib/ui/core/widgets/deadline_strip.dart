@@ -20,16 +20,14 @@ class const DeadlineStrip({
 }) extends StatelessWidget {
   static const _height = 44.0;
   static const _clockSize = 23.0;
-
-  /// When whoever cannot see the clock is told of it.
-  static const _warnings = [Duration(minutes: 1), Duration(minutes: 5)];
+  static const _lastMinute = Duration(minutes: 1);
 
   @override
   Widget build(BuildContext context) => Countdown(
     until: until,
     now: now,
     builder: (context, left) => SaidOnce(
-      news: _warnings.where((warning) => left <= warning).firstOrNull,
+      news: left.warning,
       child: Semantics(
         label: '$label ${left.aboutWords}',
         excludeSemantics: true,
@@ -73,7 +71,7 @@ class const DeadlineStrip({
   /// The last minute does not need to be read: it is of another color.
   Widget _clock(BuildContext context, EdgeInsets margins, Duration left) =>
       ColoredBox(
-        color: left <= _warnings.first ? AppColors.vermilion : AppColors.ink,
+        color: left <= _lastMinute ? AppColors.vermilion : AppColors.ink,
         child: Padding(
           padding: .only(left: AppSpacing.lg, right: margins.right),
           child: Center(

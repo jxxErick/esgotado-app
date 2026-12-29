@@ -13,6 +13,13 @@ extension DurationWords on Duration {
         : '$hours:${two(minutes)}:${two(seconds)}';
   }
 
+  /// Whoever cannot see the clock is told twice that the time runs out: five
+  /// minutes before, and in the last one.
+  Duration? get warning => const [
+    Duration(minutes: 1),
+    Duration(minutes: 5),
+  ].where((mark) => this <= mark).firstOrNull;
+
   /// "cerca de 9 minutos". It changes little, or a screen reader would have
   /// something new to say at each second.
   String get aboutWords => switch ((inSeconds / 60).round()) {

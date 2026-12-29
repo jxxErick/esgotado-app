@@ -11,10 +11,11 @@ class FakePendingRepository({var List<PendingItem> items = const []})
   final _changes = StreamController<List<PendingItem>>.broadcast(sync: true);
 
   @override
-  Stream<List<PendingItem>> watch() async* {
-    yield items;
-    yield* _changes.stream;
-  }
+  Stream<List<PendingItem>> watch() => Stream.multi((listener) {
+    listener.add(items);
+    final changes = _changes.stream.listen(listener.add);
+    listener.onCancel = changes.cancel;
+  });
 
   @override
   Future<void> keep(PendingItem item) async =>

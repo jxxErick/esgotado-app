@@ -7,9 +7,9 @@ import 'package:soldout/config/app_config.dart';
 import 'package:soldout/data/services/link_service.dart';
 import 'package:soldout/data/services/share_service.dart';
 import 'package:soldout/domain/models/event_details.dart';
+import 'package:soldout/domain/models/pending_item.dart';
 import 'package:soldout/domain/models/pix_charge.dart';
 import 'package:soldout/domain/models/server_clock.dart';
-
 import 'package:soldout/ui/core/theme/app_motion.dart';
 import 'package:soldout/ui/core/widgets/adaptive_tabs.dart';
 import 'package:soldout/ui/core/widgets/passing_notice.dart';
@@ -24,6 +24,8 @@ import 'package:soldout/ui/features/events/views/event_words.dart';
 import 'package:soldout/ui/features/events/views/events_screen.dart';
 import 'package:soldout/ui/features/orders/view_models/order_view_model.dart';
 import 'package:soldout/ui/features/orders/views/order_screen.dart';
+import 'package:soldout/ui/features/pending/view_models/pending_view_model.dart';
+import 'package:soldout/ui/features/pending/views/pending_bar.dart';
 import 'package:soldout/ui/features/seats/view_models/seats_view_model.dart';
 import 'package:soldout/ui/features/seats/views/seats_screen.dart';
 import 'package:soldout/ui/features/tickets/views/tickets_screen.dart';
@@ -59,16 +61,27 @@ GoRouter buildRouter(AppConfig config) {
     onException: (_, _, router) => router.go(_events),
     routes: [
       StatefulShellRoute.indexedStack(
-        builder: (context, _, shell) => AdaptiveTabs(
-          tabs: _tabs,
-          current: shell.currentIndex,
-          onSelected: (tab) {
-            final isOpen = tab == shell.currentIndex;
-            if (isOpen) _toTheTop(context, scrolls[tab]);
-            // Touching the open tab goes back to its first screen.
-            shell.goBranch(tab, initialLocation: isOpen);
-          },
-          child: shell,
+        builder: (_, _, shell) => ChangeNotifierProvider(
+          create: (context) => PendingViewModel(
+            pending: context.read(),
+            check: context.read(),
+            clock: context.read(),
+          ),
+          builder: (context, _) => AdaptiveTabs(
+            tabs: _tabs,
+            current: shell.currentIndex,
+            onSelected: (tab) {
+              final isOpen = tab == shell.currentIndex;
+              if (isOpen) _toTheTop(context, scrolls[tab]);
+              // Touching the open tab goes back to its first screen.
+              shell.goBranch(tab, initialLocation: isOpen);
+            },
+            overTabs: PendingBar(
+              viewModel: context.read(),
+              onOpen: (item) => _goOnWith(context, item),
+            ),
+            child: shell,
+          ),
         ),
         branches: [
           StatefulShellBranch(
@@ -142,12 +155,7 @@ GoRoute _eventRoute(AppConfig config, GlobalKey<NavigatorState> wholeScreen) =>
             ).toString(),
           ),
           onJoinLine: () => _sayNotYet(context),
-          onContinue: (item) => unawaited(
-            context.push(switch (item.kind) {
-              .hold => '$_checkout/${item.id}',
-              .pix || .card => '$_orders/${item.id}',
-            }),
-          ),
+          onContinue: (item) => _goOnWith(context, item),
         ),
       ),
       routes: [_seatsRoute(wholeScreen)],
@@ -285,6 +293,14 @@ String? _onlyWithId(BuildContext _, GoRouterState state) =>
     _uuid.hasMatch(_idIn(state)) ? null : _events;
 
 String _seatsOf(String eventId) => '$_events/$eventId/assentos';
+
+/// Back to what was left halfway.
+void _goOnWith(BuildContext context, PendingItem item) => unawaited(
+  context.push(switch (item.kind) {
+    .hold => '$_checkout/${item.id}',
+    .pix || .card => '$_orders/${item.id}',
+  }),
+);
 
 /// A link may open a screen with nothing behind it.
 void _goBack(BuildContext context) =>

@@ -31,6 +31,7 @@ import 'package:soldout/data/services/seat_stream_service.dart';
 import 'package:soldout/data/services/share_service.dart';
 import 'package:soldout/data/services/vault_service.dart';
 import 'package:soldout/domain/models/server_clock.dart';
+import 'package:soldout/domain/use_cases/check_pending_use_case.dart';
 import 'package:soldout/domain/use_cases/hold_seats_use_case.dart';
 import 'package:soldout/domain/use_cases/place_order_use_case.dart';
 import 'package:soldout/domain/use_cases/sign_out_use_case.dart';
@@ -108,6 +109,14 @@ Future<List<SingleChildWidget>> buildDependencies({
     Provider(
       create: (context) =>
           PlaceOrderUseCase(orders: context.read(), pending: context.read()),
+    ),
+    Provider(
+      create: (context) => CheckPendingUseCase(
+        pending: context.read(),
+        holds: context.read(),
+        orders: context.read(),
+        clock: clock,
+      ),
     ),
     Provider(
       create: (context) => SignOutUseCase(

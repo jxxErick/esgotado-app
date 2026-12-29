@@ -410,6 +410,37 @@ void main() {
       expect(find.byType(OrderScreen), findsOneWidget);
     });
 
+    testWidgets('waits over the tabs for whoever leaves it', (tester) async {
+      final router = await hold(tester);
+      router.go('/conta');
+      await settleForReal(tester);
+      expect(find.text('1 assento guardado'), findsOneWidget);
+
+      await touch(tester, '1 assento guardado');
+      expect(find.byType(CheckoutScreen), findsOneWidget);
+      await tester.tap(find.text('Fechar pedido'));
+      await waitFor(tester, find.byType(PixOnOtherPhone));
+      await tester.tap(find.byTooltip('Voltar'));
+      await waitFor(tester, find.text('Pague o Pix'));
+
+      await tester.tap(find.text('Pague o Pix'));
+      await waitFor(tester, find.byType(PixOnOtherPhone));
+      expect(find.byType(OrderScreen), findsOneWidget);
+    }, variant: systems);
+
+    testWidgets('leaves with the person who signs out', (tester) async {
+      final router = await hold(tester);
+      router.go('/conta');
+      await settleForReal(tester);
+
+      await tester.ensureVisible(find.text('Sair deste aparelho'));
+      await settleForReal(tester);
+      await touch(tester, 'Sair deste aparelho');
+
+      expect(find.text('Você saiu da conta neste aparelho.'), findsOneWidget);
+      expect(find.text('1 assento guardado'), findsNothing);
+    });
+
     testWidgets('opens the bank, that is a page of the site', (tester) async {
       await order(tester, config: AppConfig(site: 'https://esgotado.test'));
 

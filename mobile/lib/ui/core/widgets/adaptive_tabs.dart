@@ -15,6 +15,9 @@ class const AdaptiveTabs({
 
   /// The screen of the [current] tab.
   required final Widget child,
+
+  /// Stays between the screen and the tabs, whatever the tab.
+  final Widget? overTabs,
   super.key,
 }) extends StatelessWidget {
   @override
@@ -28,18 +31,31 @@ class const AdaptiveTabs({
       },
       child: Scaffold(
         body: isWide ? _besideRail(context) : child,
-        bottomNavigationBar: isWide
-            ? null
-            : MediaQuery.withClampedTextScaling(
-                maxScaleFactor: 1.3,
-                child: switch (Theme.of(context).platform) {
-                  .iOS || .macOS => _iPhoneBar(),
-                  _ => _androidBar(),
-                },
-              ),
+        bottomNavigationBar: isWide ? null : _bars(context),
       ),
     );
   }
+
+  Widget _bars(BuildContext context) => Column(
+    mainAxisSize: .min,
+    crossAxisAlignment: .stretch,
+    children: [
+      if (overTabs case final overTabs?)
+        // The tabs below already stand clear of the edge of the phone.
+        MediaQuery.removePadding(
+          context: context,
+          removeBottom: true,
+          child: overTabs,
+        ),
+      MediaQuery.withClampedTextScaling(
+        maxScaleFactor: 1.3,
+        child: switch (Theme.of(context).platform) {
+          .iOS || .macOS => _iPhoneBar(),
+          _ => _androidBar(),
+        },
+      ),
+    ],
+  );
 
   Widget _androidBar() => DecoratedBox(
     position: .foreground,
@@ -91,7 +107,13 @@ class const AdaptiveTabs({
         child: MediaQuery.removePadding(
           context: context,
           removeLeft: true,
-          child: child,
+          child: Column(
+            crossAxisAlignment: .stretch,
+            children: [
+              Expanded(child: child),
+              ?overTabs,
+            ],
+          ),
         ),
       ),
     ],
