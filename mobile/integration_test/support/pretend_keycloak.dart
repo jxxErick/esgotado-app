@@ -4,8 +4,9 @@ import 'dart:io';
 
 import 'package:soldout/data/services/login_page_service.dart';
 
-/// Plays the part of Keycloak on the phone itself. Its page lets in whoever
-/// comes, after the time to look at it, by the same way back as the real one.
+/// Plays the part of Keycloak on the phone itself. Its page has nothing to fill
+/// in: it knocks until it is let in, and takes the same way back as the real
+/// one.
 class PretendKeycloak(final HttpServer _server) {
   this {
     _server.listen((request) async {
@@ -16,21 +17,27 @@ class PretendKeycloak(final HttpServer _server) {
 
   static const email = 'ana@example.com';
 
-  /// How long the page stays before it lets anybody in. After ten seconds with
-  /// no touch, a browser may not let it open the app by itself.
-  static const timeToLook = Duration(seconds: 8);
-  static const _doorbell = '/entrar';
+  static const _knock = '/bater';
+  static const _door = '/entrar';
+
+  /// One every half a second. A page that has knocked this much is drawn, and
+  /// the window of the system has stopped moving.
+  static const _enoughKnocks = 8;
 
   static Future<PretendKeycloak> open() async =>
       PretendKeycloak(await HttpServer.bind(InternetAddress.loopbackIPv4, 0));
 
-  final _seen = Completer<void>();
+  final _isOnScreen = Completer<void>();
   Map<String, String> _asked = const {};
+  var _knocks = 0;
+  var _isOpen = false;
 
   int get port => _server.port;
 
-  /// Somebody opened the page.
-  Future<void> get hasBeenSeen => _seen.future;
+  /// The page is there to be looked at, and stays until [letIn].
+  Future<void> get isOnScreen => _isOnScreen.future;
+
+  void letIn() => _isOpen = true;
 
   Future<void> close() => _server.close(force: true);
 
@@ -41,8 +48,10 @@ class PretendKeycloak(final HttpServer _server) {
         _asked = uri.queryParameters;
         response.headers.contentType = .html;
         response.write(_page);
-        if (!_seen.isCompleted) _seen.complete();
-      case _doorbell:
+      case _knock:
+        if (++_knocks == _enoughKnocks) _isOnScreen.complete();
+        response.statusCode = _isOpen ? HttpStatus.ok : HttpStatus.accepted;
+      case _door:
         await response.redirect(
           Uri.parse('${_asked['redirect_uri']}').replace(
             queryParameters: {'code': 'the-code', 'state': _asked['state']},
@@ -62,16 +71,23 @@ class PretendKeycloak(final HttpServer _server) {
     }
   }
 
-  static final _page =
+  static const _page =
       '''
 <!doctype html>
 <html lang="pt-BR">
   <meta name="viewport" content="width=device-width">
-  <meta http-equiv="refresh" content="${timeToLook.inSeconds};url=$_doorbell">
   <title>Entrar</title>
   <body style="font: 20px system-ui; margin: 24px; background: #f3f2ed">
     <h1>Página de mentira</h1>
     <p>Ela faz o papel do Keycloak e volta sozinha para o app.</p>
+    <script>
+      const knock = async () => {
+        const { status } = await fetch('$_knock');
+        if (status === ${HttpStatus.ok}) location = '$_door';
+        else setTimeout(knock, 500);
+      };
+      knock();
+    </script>
   </body>
 </html>
 ''';

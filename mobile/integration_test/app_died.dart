@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:soldout/main_demo.dart' as demo;
 
 import 'support/on_the_phone.dart';
+import 'support/photographer.dart';
 
 /// Journey 3: the app dies halfway through the purchase, twice, and nothing is
 /// lost. All that is left of it is what it wrote on the phone.
@@ -21,33 +22,34 @@ void appDied() =>
       await touch(tester, find.text('Continuar o pagamento'));
       await touch(tester, find.text('Meia'));
       await waitFor(_half);
-      await photo('pagamento');
+      await photo(tester, 'pagamento');
 
       await closeApp(tester);
       await demo.main();
       await waitFor(find.text('1 assento guardado'));
-      await photo('barra-reserva');
+      await photo(tester, 'barra-reserva');
       await touch(tester, find.text('1 assento guardado'));
       await waitFor(_half);
       await touch(tester, find.text('Fechar pedido'));
-      await waitFor(find.text('Copiar código Pix'));
-      await photo('pix');
+      // Only there once the code is.
+      await waitFor(find.text('Pagar com outro celular'));
+      await photo(tester, 'pix');
 
       await closeApp(tester);
       await demo.main();
       await waitFor(find.text('Pague o Pix'));
-      await photo('barra-pix');
+      await photo(tester, 'barra-pix');
       await touch(tester, find.text('Pague o Pix'));
       // The bank of the demo pays by itself, half a minute after the app opens.
       await waitFor(find.text('Ver ingressos'));
-      await photo('pago');
+      await photo(tester, 'pago');
 
       await touch(tester, find.byTooltip('Fechar'));
       expect(find.text('Pague o Pix'), findsNothing);
       await touch(tester, find.text('Conta'));
       await touch(tester, find.text('Meus pedidos'));
       await waitFor(find.text('CONFIRMADO'));
-      await photo('pedidos');
+      await photo(tester, 'pedidos');
     }, timeout: const Timeout(Duration(minutes: 15)));
 
 /// A seat of R$ 50,00 and its fee, for who pays half.

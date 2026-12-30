@@ -7,6 +7,7 @@ import 'package:soldout/config/start_app.dart';
 import 'package:soldout/data/services/login_page_service.dart';
 
 import 'support/on_the_phone.dart';
+import 'support/photographer.dart';
 import 'support/pretend_keycloak.dart';
 
 /// The page of the login opens over the app, and what it gives comes back.
@@ -29,13 +30,12 @@ void loginOnIphone() => testWidgets(
 
     await touch(tester, find.text('Conta'));
     await touch(tester, find.text('Entrar'));
-    await keycloak.hasBeenSeen.timeout(const Duration(minutes: 5));
-    // It was asked for, and is still to be drawn.
-    await Future<void>.delayed(PretendKeycloak.timeToLook ~/ 2);
-    await photo('login');
+    await keycloak.isOnScreen.timeout(const Duration(minutes: 5));
+    await photoOfScreen('login');
+    keycloak.letIn();
 
     await waitFor(find.text(PretendKeycloak.email));
-    await photo('login-de-volta');
+    await photo(tester, 'login-de-volta');
     expect(find.text('Sair deste aparelho'), findsOneWidget);
   },
   timeout: const Timeout(Duration(minutes: 10)),

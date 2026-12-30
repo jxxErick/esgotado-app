@@ -39,13 +39,6 @@ Future<void> touch(WidgetTester tester, Finder piece) async {
   await _aMoment();
 }
 
-/// Whoever runs the journey from outside sees this line, and has the time to
-/// take a picture (scripts/run-mobile-journeys.mjs).
-Future<void> photo(String name) async {
-  debugPrint('photo: $name');
-  await Future<void>.delayed(const Duration(seconds: 4));
-}
-
 const _patience = Duration(minutes: 2);
 
 Future<void> _aMoment() =>
