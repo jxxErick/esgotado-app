@@ -41,7 +41,7 @@ A leitura do SSE era do A3 e veio antes, porque a página do evento já conta os
 - [x] **TA2.3** Entrar no meio de uma ação e continuar de onde parou
 - [x] **TA2.4** Tela da conta, e sair apagando o login **(RFM25 parte)**
 
-O login é tudo que o app guarda hoje de quem entrou. Pendências, ingressos e avisos entram nessa limpeza no marco em que nascem (A4, A5 e A6). Até a carteira chegar, a aba Ingressos diz que eles estão no site.
+Sair apaga o login e, desde o A4, a compra que ficou no meio. Os ingressos e os avisos entram nessa limpeza no marco em que nascem (A5 e A6). Até a carteira chegar, a aba Ingressos diz que eles estão no site.
 
 Conferido no emulador com a stack local: entrar, criar conta, desistir, abrir de novo sem internet, sair, e o login encerrado pelo servidor. Ali apareceram dois jeitos de o Android perder o login na volta do navegador, que nenhum teste mostrava. A correção dos dois está no [03 §7](03-architecture.md#7-login). Ouvir a conta com o TalkBack mostrou mais dois defeitos, contados no [04 §6](04-code-standards.md#6-testes).
 
@@ -54,7 +54,7 @@ Conferido no emulador com a stack local: entrar, criar conta, desistir, abrir de
 - [x] **TA3.4** Escolha por lista, que abre primeiro com o leitor de tela **(RFM05)**
 - [x] **TA3.5** Reservar com `Idempotency-Key`, assento perdido, limite, reserva já aberta, soltar **(RFM06)**
 
-Até o A4 ficar pronto, "Continuar o pagamento" abre o checkout do site no navegador, que é onde dá para pagar, e a demonstração avisa que o pagamento ainda não chegou ao app. Também até lá, a reserva aberta fica só na memória: se o sistema fechar o app, ela volta na próxima tentativa, pela resposta do servidor. Em evento com fila o mapa abre para olhar, e "Entrar na fila" continua só avisando até o A6.
+Neste marco o pagamento ainda era pelo site; ele veio para o app no A4. Em evento com fila o mapa abre para olhar, e "Entrar na fila" continua só avisando até o A6.
 
 Conferido no emulador com a stack local e um evento de 5.000 lugares: escolher dois assentos, perder um para outra pessoa, criar a conta no meio e voltar com a reserva feita, passar do limite, a reserva aberta em outro aparelho, soltar, a conexão que cai, e pagar no site e voltar. Um intermediário engoliu a resposta de uma reserva que o servidor já tinha feito: o app repetiu com a mesma chave, e a reserva continuou uma só. Escolher, reservar e soltar foram feitos também só com os gestos do TalkBack, e o mapa e a lista vistos com a letra em 200%.
 
