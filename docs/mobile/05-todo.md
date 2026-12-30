@@ -68,7 +68,7 @@ Só ali apareceram quatro defeitos, já corrigidos: o mapa visto de longe engasg
 - [x] **TA4.3** O canhoto que destaca, com a versão de "reduzir movimento"
 - [x] **TA4.4** Barra de pendência gravada no banco, e apagada ao sair da conta **(RFM13, RFM25 parte)**
 - [x] **TA4.5** Meus pedidos **(RFM14)**
-- [ ] **TA4.6** Jornada 3: o app morreu no meio da compra
+- [x] **TA4.6** Jornada 3: o app morreu no meio da compra. No Android o processo morre de verdade; no iPhone, o app monta tudo outra vez só com o que gravou
 - [ ] **TA4.7** Com o `patrol` já no CI, abrir o login no iPhone simulado e voltar para o app, com uma página de mentira no lugar do Keycloak ([03 §17](03-architecture.md#17-riscos-e-limites)) **(RFM24)**
 
 ## Marco A5 — Ingressos
