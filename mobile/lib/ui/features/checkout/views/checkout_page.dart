@@ -5,7 +5,6 @@ import 'package:soldout/domain/models/hold.dart';
 import 'package:soldout/domain/models/payment_method.dart';
 import 'package:soldout/ui/core/theme/app_metrics.dart';
 import 'package:soldout/ui/core/theme/app_text.dart';
-
 import 'package:soldout/ui/core/widgets/ink_rule.dart';
 import 'package:soldout/ui/core/widgets/lettering.dart';
 import 'package:soldout/ui/core/widgets/link_button.dart';

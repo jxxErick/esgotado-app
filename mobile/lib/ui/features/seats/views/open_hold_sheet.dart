@@ -5,7 +5,6 @@ import 'package:soldout/ui/core/seat_words.dart';
 import 'package:soldout/ui/core/theme/app_metrics.dart';
 import 'package:soldout/ui/core/theme/app_text.dart';
 import 'package:soldout/ui/core/widgets/action_button.dart';
-
 import 'package:soldout/ui/core/widgets/paper_sheet.dart';
 
 /// The person asked for the [chosen] seats, and already has others from before:
