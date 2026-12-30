@@ -42,6 +42,8 @@ void appDied() =>
       await touch(tester, find.text('Pague o Pix'));
       // The bank of the demo pays by itself, half a minute after the app opens.
       await waitFor(find.text('Ver ingressos'));
+      // The stub is still falling.
+      await Future<void>.delayed(const Duration(seconds: 2));
       await photo(tester, 'pago');
 
       await touch(tester, find.byTooltip('Fechar'));
