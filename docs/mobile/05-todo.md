@@ -71,6 +71,12 @@ Só ali apareceram quatro defeitos, já corrigidos: o mapa visto de longe engasg
 - [x] **TA4.6** Jornada 3: o app morreu no meio da compra. No Android o processo morre de verdade; no iPhone, o app monta tudo outra vez só com o que gravou
 - [ ] **TA4.7** Com o `patrol` já no CI, abrir o login no iPhone simulado e voltar para o app, com uma página de mentira no lugar do Keycloak ([03 §17](03-architecture.md#17-riscos-e-limites)) **(RFM24)**
 
+Até o A5 ficar pronto, "Ver ingressos" leva à aba que diz que eles estão no site. Em evento com fila ainda não se compra pelo app: a vez chega no A6.
+
+Conferido no emulador com a stack local: pagar com Pix, pela página do banco simulado, e com cartão; meia num dos assentos e o cupom, até o ingresso; um cupom errado; e o app morto no pagamento e de novo com o Pix na tela, que volta com tudo o que já estava escolhido. A demonstração passa pela mesma compra a cada push, no Android 7, no 16 e no iPhone.
+
+Ali apareceram três defeitos que os testes não mostravam, já corrigidos: quem desistia de um cupom recusado não conseguia fechar o pedido, o mapa oferecia soltar uma reserva que já era pedido, e com um ingresso só as frases falavam no plural.
+
 ## Marco A5 — Ingressos
 *Pronto quando:* ponho o celular em modo avião e o ingresso abre, com o QR lido pela portaria do site.
 
