@@ -537,7 +537,9 @@ Future<void> main() async {
       );
       expect(find.bySemanticsLabel('2 ingressos'), findsOneWidget);
       expect(
-        find.bySemanticsLabel('Cadeira Inferior, fileira C\n7 inteira, 8 meia'),
+        find.bySemanticsLabel(
+          'Cadeira Inferior, fileira C\nC7 inteira, C8 meia',
+        ),
         findsOneWidget,
       );
       expect(

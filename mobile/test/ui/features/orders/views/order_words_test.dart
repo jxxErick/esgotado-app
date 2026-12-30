@@ -36,7 +36,7 @@ void main() {
 
   test('the stub has a line for each row, with its seats', () {
     expect(someOrder().seats.byRow, {
-      'Cadeira Inferior, fileira C': '7 inteira, 8 meia',
+      'Cadeira Inferior, fileira C': 'C7 inteira, C8 meia',
     });
     expect(
       [
@@ -46,9 +46,9 @@ void main() {
         bought(aSeat('C8')),
       ].byRow,
       {
-        'Camarote, fileira A': '1 inteira',
-        'Cadeira Inferior, fileira C': '7 inteira, 8 inteira',
-        'Cadeira Inferior, fileira D': '7 meia',
+        'Camarote, fileira A': 'A1 inteira',
+        'Cadeira Inferior, fileira C': 'C7 inteira, C8 inteira',
+        'Cadeira Inferior, fileira D': 'D7 meia',
       },
     );
   });

@@ -227,7 +227,7 @@ Quem compra no celular paga no celular, então o copia e cola vem primeiro e o Q
 | Copiou | O botão vira "Copiado" por 2 segundos, com vibração curta |
 | Sem internet | "Sem internet. Quando ela voltar, esta tela confirma sozinha.", com o código ainda lá para copiar |
 | Prazo acabou, sem resposta ainda | "O prazo acabou. Conferindo se o pagamento chegou a tempo…", e o código sai da tela |
-| Aprovado | O canhoto destaca (§9), "Eles também vão por e-mail para …" e "Ver ingressos". A partir do A5, a frase vira "Guardados no celular: abrem sem internet." |
+| Aprovado | O canhoto destaca (§9), "Eles também vão por e-mail para …" e "Ver ingressos". Nele cada assento leva a letra da fileira, "A2 inteira, A3 meia": no desenho era só o número, e "2 inteira, 3 meia" parecia a quantidade. A partir do A5, a frase vira "Guardados no celular: abrem sem internet." |
 | Cartão em análise | "Esperando o banco responder sobre o cartão…" |
 | Recusado | "O banco recusou o pagamento. Os assentos voltaram à venda." e "Tentar de novo" |
 | Venceu | "O prazo para pagar acabou. Os assentos voltaram à venda." e "Escolher de novo" |
