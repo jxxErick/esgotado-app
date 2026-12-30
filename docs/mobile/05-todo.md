@@ -1,6 +1,6 @@
 # Esgotado no celular — Plano de tarefas
 
-> **Versão:** 0.1 · **Data:** 24/12/2026 · **Status:** marcos A0 (24/12/2026), A1 (25/12/2026), A2 (26/12/2026) e A3 (27/12/2026) prontos; do A3 falta medir o mapa num celular de verdade
+> **Versão:** 0.1 · **Data:** 24/12/2026 · **Status:** marcos A0 (24/12/2026), A1 (25/12/2026), A2 (26/12/2026), A3 (27/12/2026) e A4 (29/12/2026) prontos; do A3 falta medir o mapa num celular de verdade
 > **Base:** [01-requirements.md](01-requirements.md) · [02-screens.md](02-screens.md) · [03-architecture.md](03-architecture.md) · [04-code-standards.md](04-code-standards.md)
 >
 > Legenda: `[ ]` a fazer · `[~]` em andamento · `[x]` feito · **(RFMxx)** = requisito atendido
@@ -69,7 +69,7 @@ Só ali apareceram quatro defeitos, já corrigidos: o mapa visto de longe engasg
 - [x] **TA4.4** Barra de pendência gravada no banco, e apagada ao sair da conta **(RFM13, RFM25 parte)**
 - [x] **TA4.5** Meus pedidos **(RFM14)**
 - [x] **TA4.6** Jornada 3: o app morreu no meio da compra. No Android o processo morre de verdade; no iPhone, o app monta tudo outra vez só com o que gravou
-- [ ] **TA4.7** Com o `patrol` já no CI, abrir o login no iPhone simulado e voltar para o app, com uma página de mentira no lugar do Keycloak ([03 §17](03-architecture.md#17-riscos-e-limites)) **(RFM24)**
+- [x] **TA4.7** Abrir o login no iPhone simulado e voltar para o app, com uma página de mentira no lugar do Keycloak ([03 §17](03-architecture.md#17-riscos-e-limites)) **(RFM24)**. Foi sem o `patrol`, pelo motivo que está no [04 §6](04-code-standards.md#6-testes)
 
 Até o A5 ficar pronto, "Ver ingressos" leva à aba que diz que eles estão no site. Em evento com fila ainda não se compra pelo app: a vez chega no A6.
 
