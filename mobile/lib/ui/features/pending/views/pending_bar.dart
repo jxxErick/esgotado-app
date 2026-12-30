@@ -57,7 +57,9 @@ class const PendingBar({
       detail: item.detailWith(left),
       left: left,
       others: others,
-      news: left.warning,
+      // Who opens the app again hears what was left halfway.
+      news: (item.id, left.warning),
+      isSaidAtFirst: true,
       onTap: onTap,
     ),
   );

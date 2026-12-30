@@ -336,7 +336,7 @@ Com "reduzir movimento" ligado, tudo vira troca suave de 200 ms, e o canhoto já
 - **Tudo tem nome para o leitor de tela.** O assento é lido como "Fileira C, assento 7, R$ 180,00, livre". O cartão do evento é um botão só, lido na ordem título, data, local, preço.
 - **O mapa não é lido assento por assento.** São 5.000 botões invisíveis. Com o leitor ligado abre a lista (T5), e o mapa avisa que ela existe.
 - **O número do assento não segue a letra do sistema**, porque não caberia no quadrado. Quem precisa dele maior aproxima com dois dedos, até o dobro, ou usa a lista, que segue.
-- **O que muda sozinho é anunciado** sem roubar o foco: a posição na fila (só quando anda um lote), o assento perdido, o pagamento aprovado e a resposta da portaria. O relógio não é lido a cada segundo: avisa aos 5 minutos, a 1 minuto e no fim.
+- **O que muda sozinho é anunciado** sem roubar o foco: a posição na fila (só quando anda um lote), o assento perdido, o código do Pix que chegou, o pagamento aprovado e a resposta da portaria. A barra de pendência também, uma vez, quando aparece: quem reabre o app ouve o que ficou no meio. O relógio não é lido a cada segundo: avisa aos 5 minutos, a 1 minuto e no fim.
 - **Texto até 200%.** A área de baixo cresce até metade da tela; daí em diante ela rola por dentro.
 - **Alvos** de 44 px no iPhone e 48 px no Android, com 8 px entre eles.
 - **Teclado e controle externo:** a ordem do foco segue a da tela, e o foco se vê.

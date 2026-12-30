@@ -203,23 +203,28 @@ Future<void> main() async {
     semantics.dispose();
   });
 
-  testWidgets('is heard as a whole, without a clock that never stops', (
+  testWidgets('is heard as a whole, once, without a clock that never stops', (
     tester,
   ) async {
-    final semantics = tester.ensureSemantics();
-    await show(tester);
-
-    expect(
-      tester.getSemantics(find.byType(PendingStrip)),
-      isSemantics(
-        label:
-            'Pague o Pix. R\$\u{a0}267,30 · Noite do Rock. '
-            'Falta cerca de 6 minutos',
-        isButton: true,
-        hasTapAction: true,
-        isLiveRegion: false,
-      ),
+    Matcher isTheBar({required bool isSaid}) => isSemantics(
+      label:
+          'Pague o Pix. R\$\u{a0}267,30 · Noite do Rock. '
+          'Falta cerca de 6 minutos',
+      isButton: true,
+      hasTapAction: true,
+      isLiveRegion: isSaid,
     );
+    final semantics = tester.ensureSemantics();
+    await show(tester, items: []);
+
+    // Whoever sees it knows at once that something was left halfway.
+    await pending.keep(somePending());
+    await tester.pump();
+    final strip = find.byType(PendingStrip);
+    expect(tester.getSemantics(strip), isTheBar(isSaid: true));
+
+    await tester.pump(const Duration(seconds: 1));
+    expect(tester.getSemantics(strip), isTheBar(isSaid: false));
     semantics.dispose();
   });
 
