@@ -298,6 +298,30 @@ Future<void> main() async {
       expect(find.text('Gerando o Pix…'), findsNothing);
     });
 
+    testWidgets('says by itself that the code is there to copy', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      orders.charge = null;
+      await show(tester);
+
+      orders.charge = FakeOrderRepository.pix;
+      await nextAnswer(tester);
+      final code = find.text(FakeOrderRepository.pix.code);
+      const words = 'Código Pix copia e cola, pronto para copiar';
+      expect(
+        tester.getSemantics(code),
+        isSemantics(label: words, isLiveRegion: true),
+      );
+
+      await tester.pump(const Duration(seconds: 1));
+      expect(
+        tester.getSemantics(code),
+        isSemantics(label: words, isLiveRegion: false),
+      );
+      semantics.dispose();
+    });
+
     testWidgets('shows the code to another phone only when asked', (
       tester,
     ) async {

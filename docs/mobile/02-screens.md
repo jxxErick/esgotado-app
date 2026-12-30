@@ -223,7 +223,7 @@ Quem compra no celular paga no celular, então o copia e cola vem primeiro e o Q
 
 | Estado | O que aparece |
 |---|---|
-| Gerando o Pix | "Gerando o Pix…" no lugar do código |
+| Gerando o Pix | "Gerando o Pix…" no lugar do código. Quando ele chega, o leitor de tela avisa: "Código Pix copia e cola, pronto para copiar" |
 | Copiou | O botão vira "Copiado" por 2 segundos, com vibração curta |
 | Sem internet | "Sem internet. Quando ela voltar, esta tela confirma sozinha.", com o código ainda lá para copiar |
 | Prazo acabou, sem resposta ainda | "O prazo acabou. Conferindo se o pagamento chegou a tempo…", e o código sai da tela |
