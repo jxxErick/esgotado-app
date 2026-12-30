@@ -77,6 +77,8 @@ Conferido no emulador com a stack local: pagar com Pix, pela página do banco si
 
 Ali apareceram três defeitos que os testes não mostravam, já corrigidos: quem desistia de um cupom recusado não conseguia fechar o pedido, o mapa oferecia soltar uma reserva que já era pedido, e com um ingresso só as frases falavam no plural.
 
+Do pagamento ao canhoto, a compra foi feita também só com os gestos do TalkBack, na demonstração. Ouvir mostrou mais três: o código do Pix chegava calado, quem reabria o app não ficava sabendo da compra que tinha ficado no meio, e o canhoto dizia "2 inteira, 3 meia" dos assentos 2 e 3, como se fosse a quantidade. Lá também uma reserva e um Pix venceram com o app morto, e a barra contou isso quando ele abriu.
+
 ## Marco A5 — Ingressos
 *Pronto quando:* ponho o celular em modo avião e o ingresso abre, com o QR lido pela portaria do site.
 
