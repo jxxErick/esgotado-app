@@ -2,6 +2,7 @@ import 'package:soldout/data/models/hold_api_model.dart';
 import 'package:soldout/data/models/order_api_model.dart';
 import 'package:soldout/data/models/payment_method_api_model.dart';
 import 'package:soldout/data/models/seat_map_api_model.dart';
+import 'package:soldout/data/models/ticket_api_model.dart';
 import 'package:soldout/data/models/ticket_type_api_model.dart';
 import 'package:soldout/data/services/http/api_http_client.dart';
 import 'package:soldout/domain/models/result.dart';
@@ -76,4 +77,8 @@ class const BookingApiService({
 
   Future<Result<OrderApiModel>> findOrder(String orderId) =>
       _signed.get('$_orders/$orderId', read: OrderApiModel.fromJson);
+
+  /// Every ticket that the person ever had, the newest purchase first.
+  Future<Result<List<TicketApiModel>>> tickets() =>
+      _signed.getAll('/api/booking/tickets', read: TicketApiModel.fromJson);
 }
