@@ -102,6 +102,18 @@ Future<void> main() async {
     }),
   );
 
+  await goldenTest(
+    'on a short phone the seat gives its room to the code',
+    fileName: 'open_ticket_short',
+    builder: () => onBothPhones(width: 360, height: 592, {
+      for (final (name, tickets) in [
+        ('the first of two', [c7, c8]),
+        ('used', [used]),
+      ])
+        name: phoneWith(size: const Size(360, 592), tickets),
+    }),
+  );
+
   const lyingDown = Size(740, 340);
   await goldenTest(
     'the code goes beside the seat when the phone lies down',
@@ -114,22 +126,29 @@ Future<void> main() async {
   );
 
   group('the code', () {
-    testWidgets('is in sight on a small phone, with nothing to scroll', (
-      tester,
-    ) async {
-      for (final count in [1, 2]) {
-        tickets.wallet = Wallet(
-          events: [
-            rock([c7, c8].sublist(2 - count)),
-          ],
-        );
-        await pumpScreen(tester, screenOf());
+    // The camera at the gate has to come so near that the paper fills most of
+    // what it sees. With half of this it would not even focus.
+    for (final (phone, size, bars, width) in const [
+      ('the smallest phone', Size(360, 640), FakeViewPadding(bottom: 48), 256),
+      ('an iPhone SE', Size(375, 667), FakeViewPadding.zero, 343),
+      ('a common phone', Size(360, 800), FakeViewPadding(bottom: 24), 328),
+    ]) {
+      testWidgets('is large on $phone, with nothing to scroll', (tester) async {
+        tester.view.padding = FakeViewPadding(top: 24, bottom: bars.bottom);
+        for (final count in [1, 2]) {
+          tickets.wallet = Wallet(
+            events: [
+              rock([c7, c8].sublist(2 - count)),
+            ],
+          );
+          await pumpScreen(tester, screenOf(), size: size);
 
-        final code = tester.getRect(find.byType(QrDrawing));
-        expect(code.shortestSide, greaterThan(200));
-        expect(code.bottom, lessThan(640));
-      }
-    });
+          final code = tester.getRect(find.byType(QrDrawing));
+          expect(code.shortestSide, greaterThanOrEqualTo(width));
+          expect(code.bottom, lessThan(size.height - bars.bottom));
+        }
+      });
+    }
 
     testWidgets('is the one of the ticket on the page', (tester) async {
       await pumpScreen(tester, screenOf());

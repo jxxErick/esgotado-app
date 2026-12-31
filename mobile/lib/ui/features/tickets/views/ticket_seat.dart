@@ -14,8 +14,14 @@ class const TicketSeat({
 
   /// The event is, and nobody is at the gate anymore.
   required final bool isOver,
+
+  /// Gives its room to the code.
+  final bool isSmall = false,
   super.key,
 }) extends StatelessWidget {
+  static const _large = 104.0;
+  static const _small = 56.0;
+
   @override
   Widget build(BuildContext context) => Semantics(
     container: true,
@@ -24,7 +30,7 @@ class const TicketSeat({
     child: Column(
       mainAxisSize: .min,
       crossAxisAlignment: .stretch,
-      spacing: AppSpacing.md,
+      spacing: isSmall ? AppSpacing.sm : AppSpacing.md,
       children: [
         PosterTitle(ticket.sector),
         // With large letters, the badges go below.
@@ -40,8 +46,8 @@ class const TicketSeat({
               child: Row(
                 spacing: AppSpacing.xl,
                 children: [
-                  _Large(label: 'Fileira', value: ticket.row),
-                  _Large(label: 'Assento', value: '${ticket.number}'),
+                  _lettering('Fileira', ticket.row),
+                  _lettering('Assento', '${ticket.number}'),
                 ],
               ),
             ),
@@ -51,6 +57,9 @@ class const TicketSeat({
       ],
     ),
   );
+
+  Widget _lettering(String label, String value) =>
+      _Lettering(label: label, value: value, size: isSmall ? _small : _large);
 
   Widget _badges() => Column(
     mainAxisSize: .min,
@@ -69,10 +78,11 @@ class const TicketSeat({
   );
 }
 
-class const _Large({required final String label, required final String value})
-    extends StatelessWidget {
-  static const _size = 104.0;
-
+class const _Lettering({
+  required final String label,
+  required final String value,
+  required final double size,
+}) extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(
     mainAxisSize: .min,
@@ -83,7 +93,7 @@ class const _Large({required final String label, required final String value})
         value.toUpperCase(),
         // It is large enough for whoever asked for larger letters.
         textScaler: .noScaling,
-        style: AppText.poster.copyWith(fontSize: _size),
+        style: AppText.poster.copyWith(fontSize: size),
       ),
     ],
   );

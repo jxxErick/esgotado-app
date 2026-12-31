@@ -263,6 +263,7 @@ Setor, fileira e assento em letra de cartaz, e o QR com a largura toda. A tela v
 | O evento passou | "JÁ PASSOU", e a tela não acende |
 | Um estado que o app não conhece | Nenhuma etiqueta: "VÁLIDO" só aparece com certeza |
 | Não está neste aparelho | "Neste aparelho não há ingressos para esse evento." e "Ver ingressos" |
+| Celular baixo | As letras do assento diminuem para o QR continuar grande: é ele que a portaria lê |
 | Celular deitado | O QR ao lado do assento, na altura toda. A tela não trava em pé: quem gira o celular tem um motivo |
 
 ## 6. Conta
