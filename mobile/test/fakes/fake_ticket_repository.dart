@@ -16,8 +16,8 @@ class FakeTicketRepository({
   final _changes = StreamController<Wallet>.broadcast(sync: true);
   int questions = 0;
 
-  /// What the next questions get, one each. After them, all goes well.
-  final failures = <Failure>[];
+  /// While there is one, it is all that the questions get.
+  Failure? failure;
 
   /// While there is one, the answers wait for it.
   Future<void>? delay;
@@ -33,7 +33,7 @@ class FakeTicketRepository({
   Future<Result<void>> refresh() async {
     questions++;
     await delay;
-    if (failures.isNotEmpty) return Failed(failures.removeAt(0));
+    if (failure case final failure?) return Failed(failure);
     _change(next ?? wallet);
     return const Ok(null);
   }

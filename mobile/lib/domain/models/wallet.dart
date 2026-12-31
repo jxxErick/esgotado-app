@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:soldout/domain/models/ticket.dart';
 
@@ -45,4 +47,11 @@ class const EventTickets({
 
   Iterable<Ticket> get used =>
       tickets.where((ticket) => ticket.status == .used);
+
+  /// There is nobody left at the door.
+  bool get isAllUsed => used.length == tickets.length;
+
+  /// Where the first ticket that still opens the door is.
+  int get firstOfUse =>
+      max(0, tickets.indexWhere((ticket) => ticket.status != .used));
 }
