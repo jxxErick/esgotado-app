@@ -25,11 +25,9 @@ class const EventAction({
   @override
   Widget build(BuildContext context) {
     final (label, support, act) = switch (pending) {
-      final pending? => (
-        'Continuar o pagamento',
-        _deadlineOf(pending),
-        () => onContinue(pending),
-      ),
+      // With the last seat gone, the pass opens nothing.
+      PendingItem(kind: .pass) when situation != .hasLine => _newOrder(),
+      final pending? => _halfway(pending),
       null => _newOrder(),
     };
     return BottomArea(
@@ -75,13 +73,21 @@ class const EventAction({
     .over => ('Vendas encerradas', 'Este evento já começou.', null),
   };
 
-  static String _deadlineOf(PendingItem pending) {
+  (String, String, VoidCallback) _halfway(PendingItem pending) {
     final hour = pending.expiresAt.hourWords;
-    return switch (pending.kind) {
+    final label = switch (pending.kind) {
+      .hold || .pix || .card => 'Continuar o pagamento',
+      .pass => 'Escolher assentos',
+      .line => 'Ver meu lugar',
+    };
+    final support = switch (pending.kind) {
       .hold when pending.seatCount == 1 => 'Guardado até as $hour',
       .hold => 'Guardados até as $hour',
       .pix => 'O Pix vence às $hour',
       .card => 'O banco está conferindo o cartão',
+      .pass => 'Seu passe vale até as $hour',
+      .line => 'Sua vez por volta das $hour',
     };
+    return (label, support, () => onContinue(pending));
   }
 }

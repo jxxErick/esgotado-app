@@ -15,30 +15,38 @@ import '../../../../fakes/fake_pending_repository.dart';
 import '../../../../fakes/fake_seat_repository.dart';
 import '../../../../fakes/fake_session_repository.dart';
 import '../../../../fakes/fake_time.dart';
+import '../../../../fakes/fake_waiting_room_repository.dart';
+import '../../../../fakes/line_follower.dart';
 import '../../../../fakes/some_events.dart';
 import '../../../../fakes/some_pending.dart';
 import '../../../../fakes/some_seats.dart';
+import '../../../../fakes/some_spots.dart';
 
 void main() {
   late FakeEventRepository events;
   late FakeSeatRepository seats;
   late FakeSessionRepository sessions;
   late FakePendingRepository pending;
+  late FakeWaitingRoomRepository line;
   late EventViewModel viewModel;
+
+  EventViewModel open({ServerClock? clock}) => EventViewModel(
+    eventId: 'event-1',
+    events: events,
+    seats: seats,
+    sessions: sessions,
+    pending: pending,
+    followLine: lineFollower(line: line, pending: pending),
+    clock: clock ?? ServerClock(),
+  );
 
   setUp(() {
     events = FakeEventRepository();
     seats = FakeSeatRepository();
     sessions = FakeSessionRepository();
     pending = FakePendingRepository();
-    viewModel = EventViewModel(
-      eventId: 'event-1',
-      events: events,
-      seats: seats,
-      sessions: sessions,
-      pending: pending,
-      clock: ServerClock(),
-    );
+    line = FakeWaitingRoomRepository();
+    viewModel = open();
   });
   tearDown(() => viewModel.dispose());
 
@@ -123,55 +131,98 @@ void main() {
   });
 
   test('closing the screen lets go of the seats', () async {
-    final closed = EventViewModel(
-      eventId: 'event-1',
-      events: events,
-      seats: seats,
-      sessions: sessions,
-      pending: pending,
-      clock: ServerClock(),
-    );
+    final closed = open();
     await closed.load.execute();
     closed.dispose();
 
     expect(seats.watched, isEmpty);
   });
 
-  test('knows what was left halfway here, while there is time', () async {
-    final time = FakeTime();
-    final now = DateTime.utc(2027, 1, 10, 13, 24);
-    final hold = somePending(
-      id: 'hold-1',
-      kind: .hold,
-      expiresAt: now.add(const Duration(minutes: 10)),
-    );
-    final viewModel = time.run(
-      () => EventViewModel(
-        eventId: 'event-1',
-        events: events,
-        seats: seats,
-        sessions: sessions,
-        pending: pending,
-        clock: ServerClock()..learn(now, trip: Duration.zero),
-      ),
-    );
-    addTearDown(viewModel.dispose);
-    time.run(() => unawaited(viewModel.load.execute()));
+  group('what was left halfway here', () {
     const moment = Duration(seconds: 1);
+    final now = DateTime.utc(2027, 1, 10, 13, 24);
+    late FakeTime time;
 
-    final elsewhere = somePending(id: 'hold-2', eventId: 'event-2');
-    time.run(() => unawaited(pending.keep(elsewhere)));
-    await time.pass(moment);
-    expect(viewModel.state.pending, isNull);
+    Future<EventViewModel> openAt(DateTime now) async {
+      time = FakeTime();
+      final viewModel = time.run(() {
+        final viewModel = open(
+          clock: ServerClock()..learn(now, trip: Duration.zero),
+        );
+        unawaited(viewModel.load.execute());
+        return viewModel;
+      });
+      addTearDown(viewModel.dispose);
+      await time.pass(moment);
+      return viewModel;
+    }
 
-    time.run(() => unawaited(pending.keep(hold)));
-    await time.pass(moment);
-    expect(viewModel.state.pending, hold);
+    test('is known while there is time', () async {
+      final viewModel = await openAt(now);
+      final hold = somePending(
+        id: 'hold-1',
+        kind: .hold,
+        expiresAt: now.add(const Duration(minutes: 10)),
+      );
 
-    await time.pass(const Duration(minutes: 9, seconds: 57));
-    expect(viewModel.state.pending, hold);
-    await time.pass(moment);
-    expect(viewModel.state.pending, isNull);
+      final elsewhere = somePending(id: 'hold-2', eventId: 'event-2');
+      time.run(() => unawaited(pending.keep(elsewhere)));
+      await time.pass(moment);
+      expect(viewModel.state.pending, isNull);
+
+      time.run(() => unawaited(pending.keep(hold)));
+      await time.pass(moment);
+      expect(viewModel.state.pending, hold);
+
+      await time.pass(const Duration(minutes: 9, seconds: 56));
+      expect(viewModel.state.pending, hold);
+      await time.pass(moment);
+      expect(viewModel.state.pending, isNull);
+    });
+
+    group('may be a place in the line', () {
+      final place = somePendingPlace(
+        somePlace(turnAt: now.add(const Duration(minutes: 5))),
+      );
+      final pass = somePass(expiresAt: now.add(const Duration(minutes: 20)));
+
+      setUp(() => pending.items = [place]);
+
+      test('and the turn shows up at its hour', () async {
+        final viewModel = await openAt(now);
+        line.answers = [Ok(pass)];
+
+        await time.pass(const Duration(minutes: 4, seconds: 58));
+        expect(viewModel.state.pending, place);
+        expect(line.questions, 0);
+
+        await time.pass(moment);
+        expect(viewModel.state.pending, somePendingPass(pass));
+        expect(line.asked, ['event-1']);
+      });
+
+      test('and nobody asks about it out of sight', () async {
+        final viewModel = await openAt(now);
+        line.answers = [Ok(pass)];
+        time.run(viewModel.pause);
+
+        await time.pass(const Duration(minutes: 6));
+        expect(line.questions, 0);
+
+        time.run(viewModel.resume);
+        await time.pass(moment);
+        expect(viewModel.state.pending, somePendingPass(pass));
+      });
+
+      test('and is not asked about over and over', () async {
+        final viewModel = await openAt(now);
+
+        await time.pass(const Duration(minutes: 6));
+
+        expect(line.questions, 1);
+        expect(viewModel.state.pending, place);
+      });
+    });
   });
 
   group('joining the line', () {

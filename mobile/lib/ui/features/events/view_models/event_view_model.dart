@@ -10,6 +10,7 @@ import 'package:soldout/domain/models/live_seats.dart';
 import 'package:soldout/domain/models/pending_item.dart';
 import 'package:soldout/domain/models/result.dart';
 import 'package:soldout/domain/models/server_clock.dart';
+import 'package:soldout/domain/use_cases/follow_line_use_case.dart';
 import 'package:soldout/ui/core/command.dart';
 import 'package:soldout/ui/core/state_notifier.dart';
 import 'package:soldout/ui/features/events/view_models/event_state.dart';
@@ -20,6 +21,7 @@ class EventViewModel({
   required final SeatRepository _seats,
   required final SessionRepository _sessions,
   required final PendingRepository _pending,
+  required final FollowLineUseCase _followLine,
   required final ServerClock _clock,
 }) extends StateNotifier<EventState> {
   this : super(const EventState());
@@ -32,6 +34,7 @@ class EventViewModel({
 
   StreamSubscription<LiveSeats>? _watching;
   StreamSubscription<List<PendingItem>>? _remembering;
+  var _items = const <PendingItem>[];
   Timer? _deadline;
   var _isPaused = false;
 
@@ -43,6 +46,7 @@ class EventViewModel({
   /// Nobody is looking: there is no reason to keep the connection open.
   void pause() {
     _isPaused = true;
+    _deadline?.cancel();
     _stopWatching();
     state = state.copyWith(
       seats: LiveSeats(isLive: false, map: state.seats.map),
@@ -51,6 +55,7 @@ class EventViewModel({
 
   void resume() {
     _isPaused = false;
+    _onPending(_items);
     if (state.failure == null) _watch();
   }
 
@@ -102,15 +107,19 @@ class EventViewModel({
   /// Only for as long as there is time to go on with it. The phone knows it by
   /// itself, and who opens it hears the rest from the server.
   void _onPending(List<PendingItem> items) {
+    _items = items;
     _deadline?.cancel();
     final pending = items
         .where((item) => item.eventId == _eventId && !item.isPastDueAt(now))
         .firstOrNull;
     state = state.copyWith(pending: pending);
-    if (pending == null) return;
+    if (pending == null || _isPaused) return;
     _deadline = Timer(
       pending.expiresAt.difference(now),
-      () => _onPending(items),
+      // The answer comes back here, as something else that is pending.
+      () => pending.kind == .line
+          ? unawaited(_followLine.find(_eventId))
+          : _onPending(items),
     );
   }
 }

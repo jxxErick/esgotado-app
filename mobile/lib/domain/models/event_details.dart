@@ -21,10 +21,15 @@ class const EventDetails({
   required final List<Sector> sectors,
   final String? description,
 }) with _$EventDetails {
-  /// While nobody knows how the [seats] are, there may be one left.
-  EventSituation situationAt(DateTime now, {SeatMap? seats}) {
+  /// While nobody knows how the [seats] are, there may be one left. The line is
+  /// behind whoever [hasPass].
+  EventSituation situationAt(
+    DateTime now, {
+    SeatMap? seats,
+    bool hasPass = false,
+  }) {
     if (!now.isBefore(startsAt)) return .over;
     if (seats?.isSoldOut ?? false) return .soldOut;
-    return hasWaitingRoom ? .hasLine : .open;
+    return hasWaitingRoom && !hasPass ? .hasLine : .open;
   }
 }

@@ -31,10 +31,24 @@ void main() {
     expect(event.situationAt(before, seats: free), EventSituation.hasLine);
   });
 
+  test('for whoever has the pass, the line is over', () {
+    final event = someDetails(startsAt: startsAt, hasWaitingRoom: true);
+
+    expect(
+      event.situationAt(before, seats: free, hasPass: true),
+      EventSituation.open,
+    );
+  });
+
   test('with no seat left, a line leads nowhere', () {
     final event = someDetails(startsAt: startsAt, hasWaitingRoom: true);
 
-    expect(event.situationAt(before, seats: soldOut), EventSituation.soldOut);
+    for (final hasPass in [false, true]) {
+      expect(
+        event.situationAt(before, seats: soldOut, hasPass: hasPass),
+        EventSituation.soldOut,
+      );
+    }
   });
 
   test('while nobody knows of the seats, there may be one', () {

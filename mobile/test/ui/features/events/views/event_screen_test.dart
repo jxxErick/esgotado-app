@@ -22,9 +22,11 @@ import '../../../../fakes/fake_event_repository.dart';
 import '../../../../fakes/fake_pending_repository.dart';
 import '../../../../fakes/fake_seat_repository.dart';
 import '../../../../fakes/fake_session_repository.dart';
+import '../../../../fakes/line_follower.dart';
 import '../../../../fakes/some_events.dart';
 import '../../../../fakes/some_pending.dart';
 import '../../../../fakes/some_seats.dart';
+import '../../../../fakes/some_spots.dart';
 import '../../../for_everyone.dart';
 
 const _notFound = ServerFailure(
@@ -68,6 +70,7 @@ void main() {
       seats: seats,
       sessions: sessions,
       pending: pending,
+      followLine: lineFollower(pending: pending),
       clock: ServerClock()
         ..learn(now ?? DateTime(2027, 1, 10, 20), trip: Duration.zero),
     );
@@ -94,6 +97,14 @@ void main() {
     kind: kind,
     seatCount: seatCount,
     expiresAt: DateTime(2027, 1, 10, 20, 9),
+  );
+
+  /// Of a line that ends some minutes after the page opens too.
+  final place = somePendingPlace(
+    somePlace(turnAt: DateTime(2027, 1, 10, 20, 9)),
+  );
+  final pass = somePendingPass(
+    somePass(expiresAt: DateTime(2027, 1, 10, 20, 9)),
   );
 
   group('for everyone:', () {
@@ -130,6 +141,15 @@ void main() {
       pending.items = [halfway(.hold)];
       return screenOf(map: someSeats());
     });
+    for (final item in [place, pass]) {
+      testForEveryone('in a line, with a ${item.kind.name}', () {
+        pending.items = [item];
+        return screenOf(
+          map: someSeats(),
+          event: someDetails(startsAt: startsAt, hasWaitingRoom: true),
+        );
+      });
+    }
     testForEveryone('before the seats', isMoving: true, screenOf);
     testForEveryone('the wait', isMoving: true, () {
       events.delay = never();
@@ -351,6 +371,37 @@ void main() {
         expect(asked, ['on with order-1']);
       });
     }
+
+    for (final (item, action, support) in [
+      (place, 'Ver meu lugar', 'Sua vez por volta das 20:09'),
+      (pass, 'Escolher assentos', 'Seu passe vale até as 20:09'),
+    ]) {
+      testWidgets('with a ${item.kind.name}: $action', (tester) async {
+        pending.items = [item];
+        await open(
+          tester,
+          event: someDetails(startsAt: startsAt, hasWaitingRoom: true),
+        );
+        expect(find.text(support), findsOneWidget);
+        expect(find.text('Entrar na fila'), findsNothing);
+
+        await touch(tester, action);
+
+        expect(asked, ['on with event-1']);
+      });
+    }
+
+    testWidgets('with a pass and no seat left, wait for one', (tester) async {
+      pending.items = [pass];
+      await open(
+        tester,
+        event: someDetails(startsAt: startsAt, hasWaitingRoom: true),
+        map: someSeats(box: 0, stalls: 0),
+      );
+
+      expect(isOff(tester), isTrue);
+      expect(find.text('Esgotado'), findsWidgets);
+    });
 
     testWidgets('with no seat left, wait for one', (tester) async {
       await open(tester, map: someSeats(box: 0, stalls: 0));
