@@ -38,7 +38,9 @@ Para entrar na conta, o Keycloak precisa conhecer o app. Uma stack nova já nasc
 node scripts/add-mobile-client.mjs
 ```
 
-A conta é a mesma do site. Na demonstração não há senha: "Entrar" entra como uma cliente de exemplo.
+A conta é a mesma do site. Na demonstração não há senha: "Entrar" entra como uma cliente de exemplo, que já tem dois ingressos.
+
+Para ver o app sem internet, toque em "Cortar a internet" na aba Conta da demonstração, feche e abra de novo. Com o app de verdade, é pôr o celular em modo avião.
 
 Outro servidor vai na compilação e precisa ser HTTPS: `fvm flutter run --dart-define=SITE_URL=https://…`.
 
@@ -55,7 +57,7 @@ fvm dart run tool/check_coverage.dart
 
 Quando uma peça muda de cara de propósito, `fvm flutter test --update-goldens` desenha de novo as imagens que os testes comparam.
 
-Para ver o app andando, com um emulador ligado, rode da raiz do repositório. O script instala a demonstração, passa pelas telas, compra um ingresso e deixa uma foto de cada uma em `photos/`. No meio da compra ele mata o app duas vezes, e ela tem de continuar de onde estava:
+Para ver o app andando, com um emulador ligado, rode da raiz do repositório. O script instala a demonstração, passa pelas telas, compra um ingresso e deixa uma foto de cada uma em `photos/`. No meio da compra ele mata o app duas vezes, e ela tem de continuar de onde estava. No fim, corta a internet e mata o app mais uma vez, e os ingressos têm de abrir:
 
 ```powershell
 cd mobile
@@ -64,7 +66,7 @@ cd ..
 node scripts/photograph-mobile.mjs android mobile/build/app/outputs/flutter-apk/app-demo-release.apk photos
 ```
 
-A mesma compra também roda de dentro do app, que é como o CI a faz no iPhone:
+A mesma compra e os ingressos sem internet também rodam de dentro do app, que é como o CI os confere no iPhone:
 
 ```powershell
 cd mobile
