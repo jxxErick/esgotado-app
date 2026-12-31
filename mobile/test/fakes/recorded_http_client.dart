@@ -22,6 +22,9 @@ class Recording({
   /// What made it safe to ask again.
   required final String? key,
 
+  /// What the line gave to whoever got to the end of it.
+  required final String? pass,
+
   /// What was filled in, when the question was a form.
   required final Map<String, String> form,
 
@@ -64,6 +67,7 @@ class Recording({
         after: _textOf(recording['after']),
         isSigned: recording['signed'] == true,
         key: _textOf(recording['key']),
+        pass: _textOf(recording['pass']),
         form: switch (recording['form']) {
           final Map<String, Object?> form => form.cast(),
           _ => const {},
@@ -95,6 +99,7 @@ class Recording({
       request.headers.containsKey(HttpHeaders.authorizationHeader) ==
           isSigned &&
       request.headers['Idempotency-Key'] == key &&
+      request.headers['X-Queue-Pass'] == pass &&
       _hasTheBodyOf(request);
 
   bool _hasTheBodyOf(http.BaseRequest request) {

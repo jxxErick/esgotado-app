@@ -1,0 +1,16 @@
+{
+  "request": "POST /api/booking/waiting-room/00000000-0000-4000-8000-000000000035/join",
+  "signed": true,
+  "json": {},
+  "status": 200,
+  "contentType": "application/json",
+  "body": {
+    "eventId": "00000000-0000-4000-8000-000000000035",
+    "state": "WAITING",
+    "position": 1,
+    "estimatedWaitSeconds": 10,
+    "retryAfterSeconds": 10,
+    "pass": null,
+    "passExpiresAt": null
+  }
+}

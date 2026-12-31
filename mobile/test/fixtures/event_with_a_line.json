@@ -1,0 +1,26 @@
+{
+  "request": "GET /api/catalog/events/00000000-0000-4000-8000-000000000035",
+  "status": 200,
+  "contentType": "application/json",
+  "body": {
+    "id": "00000000-0000-4000-8000-000000000035",
+    "title": "Festival da Varanda",
+    "description": "Oito bandas em um dia só, do meio da tarde até a meia-noite.",
+    "category": "FESTIVAL",
+    "startsAt": "2035-04-07T18:00:00Z",
+    "venueName": "Parque do Cais",
+    "city": "Recife",
+    "address": "Rua Chile, 3",
+    "maxSeatsPerOrder": 4,
+    "waitingRoomEnabled": true,
+    "sectors": [
+      {
+        "id": "00000000-0000-4000-8000-000000000036",
+        "name": "Plateia",
+        "rowCount": 2,
+        "seatsPerRow": 5,
+        "price": 80.00
+      }
+    ]
+  }
+}

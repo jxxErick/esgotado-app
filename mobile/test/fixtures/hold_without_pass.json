@@ -1,0 +1,19 @@
+{
+  "request": "POST /api/booking/holds",
+  "signed": true,
+  "key": "no-pass",
+  "json": {
+    "eventId": "00000000-0000-4000-8000-000000000035",
+    "seatIds": [
+      "00000000-0000-4000-8000-000000000037"
+    ]
+  },
+  "status": 403,
+  "contentType": "application/problem+json",
+  "body": {
+    "detail": "Este evento tem fila virtual: entre na sala de espera e, quando chegar sua vez, escolha os assentos.",
+    "status": 403,
+    "title": "Fila virtual",
+    "type": "urn:soldout:problem:queue-pass"
+  }
+}

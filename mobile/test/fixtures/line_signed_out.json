@@ -1,0 +1,12 @@
+{
+  "request": "POST /api/booking/waiting-room/00000000-0000-4000-8000-000000000035/join",
+  "json": {},
+  "status": 401,
+  "contentType": "application/problem+json",
+  "body": {
+    "type": "urn:soldout:problem:unauthenticated",
+    "title": "Não autenticado",
+    "status": 401,
+    "detail": "Entre na sua conta para continuar."
+  }
+}

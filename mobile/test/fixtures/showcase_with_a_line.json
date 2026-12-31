@@ -1,0 +1,23 @@
+{
+  "request": "GET /api/catalog/events?q=varanda&page=0&size=12",
+  "status": 200,
+  "contentType": "application/json",
+  "body": {
+    "events": [
+      {
+        "id": "00000000-0000-4000-8000-000000000035",
+        "title": "Festival da Varanda",
+        "category": "FESTIVAL",
+        "startsAt": "2035-04-07T18:00:00Z",
+        "venueName": "Parque do Cais",
+        "city": "Recife",
+        "priceFrom": 80.00,
+        "waitingRoomEnabled": true
+      }
+    ],
+    "page": 0,
+    "size": 12,
+    "totalEvents": 1,
+    "totalPages": 1
+  }
+}

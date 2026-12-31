@@ -1,0 +1,83 @@
+{
+  "request": "GET /api/booking/events/00000000-0000-4000-8000-000000000035/seats",
+  "status": 200,
+  "contentType": "application/json",
+  "body": {
+    "eventId": "00000000-0000-4000-8000-000000000035",
+    "title": "Festival da Varanda",
+    "venueName": "Parque do Cais",
+    "city": "Recife",
+    "startsAt": "2035-04-07T18:00:00Z",
+    "maxSeatsPerOrder": 4,
+    "sectors": [
+      {
+        "sectorId": "00000000-0000-4000-8000-000000000036",
+        "name": "Plateia",
+        "price": 80.00,
+        "availableSeats": 10,
+        "seats": [
+          {
+            "seatId": "00000000-0000-4000-8000-000000000037",
+            "row": "A",
+            "number": 1,
+            "status": "AVAILABLE"
+          },
+          {
+            "seatId": "00000000-0000-4000-8000-000000000038",
+            "row": "A",
+            "number": 2,
+            "status": "AVAILABLE"
+          },
+          {
+            "seatId": "00000000-0000-4000-8000-000000000039",
+            "row": "A",
+            "number": 3,
+            "status": "AVAILABLE"
+          },
+          {
+            "seatId": "00000000-0000-4000-8000-000000000040",
+            "row": "A",
+            "number": 4,
+            "status": "AVAILABLE"
+          },
+          {
+            "seatId": "00000000-0000-4000-8000-000000000041",
+            "row": "A",
+            "number": 5,
+            "status": "AVAILABLE"
+          },
+          {
+            "seatId": "00000000-0000-4000-8000-000000000042",
+            "row": "B",
+            "number": 1,
+            "status": "AVAILABLE"
+          },
+          {
+            "seatId": "00000000-0000-4000-8000-000000000043",
+            "row": "B",
+            "number": 2,
+            "status": "AVAILABLE"
+          },
+          {
+            "seatId": "00000000-0000-4000-8000-000000000044",
+            "row": "B",
+            "number": 3,
+            "status": "AVAILABLE"
+          },
+          {
+            "seatId": "00000000-0000-4000-8000-000000000045",
+            "row": "B",
+            "number": 4,
+            "status": "AVAILABLE"
+          },
+          {
+            "seatId": "00000000-0000-4000-8000-000000000046",
+            "row": "B",
+            "number": 5,
+            "status": "AVAILABLE"
+          }
+        ]
+      }
+    ]
+  }
+}

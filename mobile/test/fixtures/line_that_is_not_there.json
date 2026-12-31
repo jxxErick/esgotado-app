@@ -1,0 +1,13 @@
+{
+  "request": "POST /api/booking/waiting-room/00000000-0000-4000-8000-000000000001/join",
+  "signed": true,
+  "json": {},
+  "status": 422,
+  "contentType": "application/problem+json",
+  "body": {
+    "detail": "Este evento não tem fila: é só escolher os assentos no mapa.",
+    "status": 422,
+    "title": "Não foi possível concluir",
+    "type": "urn:soldout:problem:business-rule"
+  }
+}

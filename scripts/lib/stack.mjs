@@ -75,6 +75,7 @@ export async function publishEvent(
     tag = Date.now().toString(36),
     venueName = `Sala Fumaça ${tag}`,
     title = `Fumaça do ${label} ${tag}`,
+    description,
     city = "Natal",
     category = "SHOW",
     price = 60.0,
@@ -89,6 +90,7 @@ export async function publishEvent(
   const draft = await created(organizer, "/api/catalog/events", {
     venueId: venue.id,
     title,
+    description,
     category,
     startsAt,
     maxSeatsPerOrder: 4,

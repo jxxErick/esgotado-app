@@ -14,6 +14,7 @@ import 'package:soldout/data/models/seat_status_api_model.dart';
 import 'package:soldout/data/models/seats_changed_api_model.dart';
 import 'package:soldout/data/models/ticket_status_api_model.dart';
 import 'package:soldout/data/models/ticket_type_api_model.dart';
+import 'package:soldout/data/models/waiting_room_api_model.dart';
 import 'package:soldout/data/services/booking_api_service.dart';
 import 'package:soldout/data/services/catalog_api_service.dart';
 import 'package:soldout/data/services/http/api_http_client.dart';
@@ -80,7 +81,7 @@ class _TheSameInTheDemo._(
     });
   }
 
-  var _asked = 0;
+  var _now = DateTime.now();
 
   Future<({http.StreamedResponse answer, String said})> ask(
     Recording real,
@@ -96,20 +97,33 @@ class _TheSameInTheDemo._(
     );
     if (real.isSigned) request.headers['Authorization'] = 'Bearer of-the-demo';
     if (real.key case final key?) request.headers['Idempotency-Key'] = key;
+    if (real.pass case final pass?) {
+      request.headers['X-Queue-Pass'] = _translated(pass);
+    }
     if (real.form.isNotEmpty) request.bodyFields = _filledIn(real.form);
     if (real.json != null) request.body = _translated(jsonEncode(real.json));
-    // Some seconds after the one before: the bank takes a moment to answer.
-    final now = DateTime.now().add(const Duration(seconds: 2) * ++_asked);
-    final answer = await withClock(Clock.fixed(now), () => _demo.send(request));
+    _now = _now.add(_waitUntil(real));
+    final answer = await withClock(
+      Clock.fixed(_now),
+      () => _demo.send(request),
+    );
     final body = <int>[];
     final time = FakeTime()..run(() => answer.stream.listen(body.addAll));
     await time.pass(const Duration(seconds: 30));
     return (answer: answer, said: utf8.decode(body));
   }
 
-  /// Holds and orders get their ids when they are made.
+  /// Some seconds after the question before: the bank takes a moment to answer.
+  /// The line of the demo takes much longer than that.
+  static Duration _waitUntil(Recording real) => switch (real.body) {
+    {'state': 'ADMITTED'} => _wholeLine,
+    _ => const Duration(seconds: 2),
+  };
+
+  /// Holds and orders get their ids when they are made, and a pass is of who
+  /// waited for it.
   void _learn(String real, String demo) {
-    for (final name in ['holdId', 'orderId']) {
+    for (final name in ['holdId', 'orderId', 'pass']) {
       if ((_idIn(real, name), _idIn(demo, name)) case (
         final id?,
         final same?,
@@ -136,16 +150,20 @@ class _TheSameInTheDemo._(
     ),
   );
 
-  /// The events by their titles, the seats of two of them by how they are (the
-  /// first free one, the second free one, the first taken one…), and what the
-  /// person had already bought.
+  /// The events by their titles, the seats of three of them by how they are
+  /// (the first free one, the second free one, the first taken one…), and what
+  /// the person had already bought.
   static Future<Map<String, String>> _namesIn(http.Client client) async {
     final booking = _bookingOf(client);
-    final page = _valueOf(
-      await _catalogOf(client).showcase(city: 'joao pessoa'),
-    );
-    final names = {for (final event in page.events) event.title: event.id};
-    for (final title in [_held, _ordered]) {
+    final catalog = _catalogOf(client);
+    final names = {
+      for (final page in [
+        await catalog.showcase(city: 'joao pessoa'),
+        await catalog.showcase(text: 'varanda'),
+      ])
+        for (final event in _valueOf(page).events) event.title: event.id,
+    };
+    for (final title in [_held, _ordered, _lined]) {
       final (:free, :taken) = await _seatsIn(booking, names[title] ?? title);
       names.addAll({
         for (final (index, id) in free.take(5).indexed)
@@ -158,9 +176,14 @@ class _TheSameInTheDemo._(
   }
 }
 
-/// The events whose seats are held, and the ones that are paid for.
+/// The events whose seats are held, the ones that are paid for, and the ones
+/// that have a line before them.
 const _held = 'Forró do Sertão';
 const _ordered = 'Clássico da Praia';
+const _lined = 'Festival da Varanda';
+
+/// More than the whole line of the demo, and less than a pass lasts.
+const _wholeLine = Duration(minutes: 17);
 
 Future<({List<String> free, List<String> taken})> _seatsIn(
   BookingApiService booking,
@@ -512,6 +535,103 @@ void soldoutApiContract(
 
       expect(refusal.status, 409);
       expect(refusal.detail, 'Essa reserva já foi encerrada.');
+    });
+  });
+
+  group('the line of an event', () {
+    late String event;
+
+    setUp(() async {
+      event = _valueOf(await catalog.showcase(text: 'varanda')).events.first.id;
+    });
+
+    /// By then everybody ahead has gone in.
+    Future<AdmittedApiModel> theTurn() async {
+      await booking.joinLine(event);
+      await booking.findInLine(event);
+      final later = clock.now().add(_wholeLine);
+      final answer = await withClock(
+        Clock.fixed(later),
+        () => booking.findInLine(event),
+      );
+      return _valueOf(answer) as AdmittedApiModel;
+    }
+
+    test('is told by the page of the event', () async {
+      final details = _valueOf(await catalog.details(event));
+
+      expect(details.title, _lined);
+      expect(details.waitingRoomEnabled, isTrue);
+    });
+
+    test('gives a place, and says when to ask about it', () async {
+      for (final answer in [
+        await booking.joinLine(event),
+        await booking.findInLine(event),
+      ]) {
+        final place = _valueOf(answer) as WaitingApiModel;
+        expect(place.position, greaterThan(0));
+        expect(place.estimatedWaitSeconds, greaterThan(0));
+        expect(place.retryAfterSeconds, inInclusiveRange(1, 30));
+      }
+    });
+
+    test('ends with a pass, and says until when', () async {
+      final AdmittedApiModel(:pass, :passExpiresAt) = await theTurn();
+
+      expect(pass, isNotEmpty);
+      expect(passExpiresAt.isUtc, isTrue);
+      expect(passExpiresAt.isAfter(DateTime.now()), isTrue);
+    });
+
+    test('lets nobody take seats without the pass', () async {
+      final (:free, taken: _) = await _seatsIn(booking, event);
+
+      final refusal = refusalOf(
+        await booking.hold(event, [free.first], key: 'no-pass'),
+      );
+
+      expect(refusal.status, 403);
+      expect(refusal.isA('queue-pass'), isTrue);
+      expect(refusal.title, 'Fila virtual');
+      expect(refusal.detail, startsWith('Este evento tem fila virtual'));
+    });
+
+    test('leads to the seats, for who has it', () async {
+      final (:free, taken: _) = await _seatsIn(booking, event);
+      final AdmittedApiModel(pass: code) = await theTurn();
+
+      final held = _valueOf(
+        await withClock(
+          Clock.fixed(clock.now().add(_wholeLine)),
+          () => booking.hold(event, [free.first], key: 'pass', pass: code),
+        ),
+      );
+
+      expect(held.status, HoldStatusApiModel.active);
+      expect(held.seats.single.seatId, free.first);
+    });
+
+    test('says when the person is not in it', () async {
+      final refusal = refusalOf(await booking.findInLine(event));
+
+      expect(refusal.status, 404);
+      expect(refusal.isA('not-found'), isTrue);
+    });
+
+    test('is not there when the event has none', () async {
+      final refusal = refusalOf(await booking.joinLine(await anEvent()));
+
+      expect(refusal.status, 422);
+      expect(refusal.isA('business-rule'), isTrue);
+      expect(refusal.detail, contains('não tem fila'));
+    });
+
+    test('is for who is in', () async {
+      expect(
+        _failureOf(await nobody.joinLine(event)),
+        isA<SessionEndedFailure>(),
+      );
     });
   });
 

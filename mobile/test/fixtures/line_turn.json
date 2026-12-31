@@ -1,0 +1,16 @@
+{
+  "request": "GET /api/booking/waiting-room/00000000-0000-4000-8000-000000000035",
+  "after": "line_waiting",
+  "signed": true,
+  "status": 200,
+  "contentType": "application/json",
+  "body": {
+    "eventId": "00000000-0000-4000-8000-000000000035",
+    "state": "ADMITTED",
+    "position": null,
+    "estimatedWaitSeconds": null,
+    "retryAfterSeconds": null,
+    "pass": "pass-1",
+    "passExpiresAt": "2035-03-18T00:15:00Z"
+  }
+}
