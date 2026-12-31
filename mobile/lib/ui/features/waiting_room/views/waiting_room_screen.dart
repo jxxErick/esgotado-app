@@ -10,6 +10,7 @@ import 'package:soldout/ui/core/failure_words.dart';
 import 'package:soldout/ui/core/theme/app_metrics.dart';
 import 'package:soldout/ui/core/widgets/action_button.dart';
 import 'package:soldout/ui/core/widgets/adaptive_bar.dart';
+import 'package:soldout/ui/core/widgets/alarms_sheet.dart';
 import 'package:soldout/ui/core/widgets/alert_note.dart';
 import 'package:soldout/ui/core/widgets/attention.dart';
 import 'package:soldout/ui/core/widgets/failure_page.dart';
@@ -18,6 +19,7 @@ import 'package:soldout/ui/core/widgets/sign_in_first.dart';
 import 'package:soldout/ui/features/waiting_room/view_models/waiting_room_state.dart';
 import 'package:soldout/ui/features/waiting_room/view_models/waiting_room_view_model.dart';
 import 'package:soldout/ui/features/waiting_room/views/queue_slip.dart';
+import 'package:soldout/ui/features/waiting_room/views/turn_notice_area.dart';
 
 /// Where the person learns the hour of their turn, and may put the phone away.
 class const WaitingRoomScreen({
@@ -57,6 +59,7 @@ class _WaitingRoomScreenState extends State<WaitingRoomScreen> {
         _viewModel,
         _viewModel.load,
         _viewModel.signIn,
+        _viewModel.turnNoticeOn,
       ]),
       builder: (_, _) => Scaffold(
         appBar: AdaptiveBar(title: 'Fila virtual', onBack: widget.onBack),
@@ -86,7 +89,21 @@ class _WaitingRoomScreenState extends State<WaitingRoomScreen> {
       onTryAgain: () => unawaited(_viewModel.load.execute()),
       onSeeEvents: widget.onBack,
     ),
-    _ => QueueSlip(state: _state, now: () => _viewModel.now),
+    _ => QueueSlip(state: _state, now: () => _viewModel.now, noticeOf: _notice),
+  };
+
+  Widget _notice(PlaceInLine place) => switch (_state.notice) {
+    // Not known yet, and for so little that there is nothing to say.
+    null => const SizedBox.shrink(),
+    final status => TurnNoticeArea(
+      status: status,
+      hour: place.turnAt.hourWords,
+      isAsking: _viewModel.turnNoticeOn.isRunning,
+      onTurnOn: () => unawaited(_turnNoticeOn()),
+      onTurnOff: () => unawaited(_viewModel.turnNoticeOff.execute()),
+      onBeOnTime: () => unawaited(_viewModel.askToBeOnTime.execute()),
+      onOpenSettings: _viewModel.openNoticeSettings,
+    ),
   };
 
   Widget _out({
@@ -138,6 +155,14 @@ class _WaitingRoomScreenState extends State<WaitingRoomScreen> {
       child: child,
     ),
   );
+
+  /// Android has a second permission, for the hour. It comes off, and is given
+  /// on a page of the settings: nobody should land there without knowing why.
+  Future<void> _turnNoticeOn() async {
+    await _viewModel.turnNoticeOn.execute();
+    if (!mounted || _state.notice != .late) return;
+    if (await explainAlarms(context)) await _viewModel.askToBeOnTime.execute();
+  }
 
   void _onNews() {
     if (_state.spot is! QueuePass) return;

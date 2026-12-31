@@ -1,10 +1,14 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:soldout/domain/models/failure.dart';
 import 'package:soldout/domain/models/line_spot.dart';
+import 'package:soldout/domain/models/notice.dart';
 import 'package:soldout/domain/models/result.dart';
+import 'package:soldout/domain/use_cases/follow_line_use_case.dart';
 
 import '../../fakes/fake_event_repository.dart';
+import '../../fakes/fake_notice_repository.dart';
 import '../../fakes/fake_pending_repository.dart';
+import '../../fakes/fake_settings_repository.dart';
 import '../../fakes/fake_waiting_room_repository.dart';
 import '../../fakes/line_follower.dart';
 import '../../fakes/some_events.dart';
@@ -15,23 +19,25 @@ void main() {
   late FakeWaitingRoomRepository line;
   late FakeEventRepository events;
   late FakePendingRepository pending;
+  late FakeNoticeRepository notices;
 
   setUp(() {
     line = FakeWaitingRoomRepository();
     events = FakeEventRepository()..seenBefore = someDetails();
     pending = FakePendingRepository();
+    notices = FakeNoticeRepository();
   });
 
-  Future<Result<LineSpot>> join() => lineFollower(
+  /// For somebody who wants to be called at the turn.
+  FollowLineUseCase follower() => lineFollower(
     line: line,
     events: events,
     pending: pending,
-  ).join('event-1');
-  Future<Result<LineSpot>> find() => lineFollower(
-    line: line,
-    events: events,
-    pending: pending,
-  ).find('event-1');
+    settings: FakeSettingsRepository(notices: {.turn: true}),
+    notices: notices,
+  );
+  Future<Result<LineSpot>> join() => follower().join('event-1');
+  Future<Result<LineSpot>> find() => follower().find('event-1');
 
   Matcher isSpot(LineSpot spot) =>
       isA<Ok<LineSpot>>().having((it) => it.value, 'spot', spot);
@@ -42,6 +48,10 @@ void main() {
     expect(await join(), isSpot(somePlace()));
     expect(line.joined, ['event-1']);
     expect(pending.items, [somePendingPlace(somePlace())]);
+    expect(
+      notices.scheduled.values.single,
+      isA<TurnNotice>().having((it) => it.turnAt, 'turn', somePlace().turnAt),
+    );
   });
 
   test('looking for a place does not take one', () async {
@@ -53,11 +63,12 @@ void main() {
   });
 
   test('the turn takes the place of the wait', () async {
-    pending.items = [somePendingPlace(somePlace())];
-    line.answers = [Ok(somePass())];
+    line.answers = [Ok(somePlace()), Ok(somePass())];
+    await find();
 
     expect(await find(), isSpot(somePass()));
     expect(pending.items, [somePendingPass(somePass())]);
+    expect(notices.scheduled, isEmpty);
   });
 
   for (final (name, answer) in <(String, Result<LineSpot>)>[
@@ -66,20 +77,35 @@ void main() {
     ('a line that closed', const Failed(salesOver)),
   ]) {
     test('$name is nothing to go back to', () async {
-      pending.items = [somePendingPlace(somePlace())];
-      line.answers = [answer];
+      line.answers = [Ok(somePlace()), answer];
+      await find();
 
       expect(await find(), same(answer));
       expect(pending.items, isEmpty);
+      expect(notices.scheduled, isEmpty);
     });
   }
 
   test('with no answer, all is as it was', () async {
-    pending.items = [somePendingPlace(somePlace())];
-    line.answers = [const Failed(NoAnswerFailure())];
+    line.answers = [Ok(somePlace()), const Failed(NoAnswerFailure())];
+    await find();
 
     expect(await find(), isA<Failed<LineSpot>>());
     expect(pending.items, [somePendingPlace(somePlace())]);
+    expect(notices.scheduled, hasLength(1));
+  });
+
+  test('whoever left while the name was coming leaves nothing', () async {
+    events
+      ..seenBefore = null
+      ..event = someDetails()
+      ..delay = Future(line.forget);
+    line.answers = [Ok(somePlace())];
+
+    await find();
+
+    expect(pending.items, isEmpty);
+    expect(notices.scheduled, isEmpty);
   });
 
   group('the name of the event', () {

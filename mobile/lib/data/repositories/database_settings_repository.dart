@@ -1,6 +1,7 @@
 import 'package:logging/logging.dart';
 import 'package:soldout/data/repositories/settings_repository.dart';
 import 'package:soldout/data/services/database/app_database.dart';
+import 'package:soldout/domain/models/notice.dart';
 import 'package:soldout/domain/models/seat_view.dart';
 
 /// Keeps each setting in a line of the database. None is worth an error: when
@@ -23,6 +24,16 @@ class DatabaseSettingsRepository({required final AppDatabase _database})
 
   @override
   Future<void> rememberSeatView(SeatView view) => _write(_seatView, view.name);
+
+  @override
+  Future<bool?> wantsNotice(NoticeKind kind) async =>
+      bool.tryParse(await _read(_noticeOf(kind)) ?? '');
+
+  @override
+  Future<void> rememberNotice(NoticeKind kind, {required bool isWanted}) =>
+      _write(_noticeOf(kind), '$isWanted');
+
+  static String _noticeOf(NoticeKind kind) => 'notice.${kind.name}';
 
   Future<String?> _read(String name) async {
     try {

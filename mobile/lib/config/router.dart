@@ -5,11 +5,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:provider/single_child_widget.dart';
 import 'package:soldout/config/app_config.dart';
+import 'package:soldout/data/repositories/notice_repository.dart';
 import 'package:soldout/data/repositories/pending_repository.dart';
 import 'package:soldout/data/services/link_service.dart';
 import 'package:soldout/data/services/screen_service.dart';
 import 'package:soldout/data/services/share_service.dart';
 import 'package:soldout/domain/models/event_details.dart';
+import 'package:soldout/domain/models/notice.dart';
 import 'package:soldout/domain/models/pending_item.dart';
 import 'package:soldout/domain/models/pix_charge.dart';
 import 'package:soldout/domain/models/server_clock.dart';
@@ -64,14 +66,17 @@ final _uuid = RegExp(
 
 /// Only here a screen is tied to an address, the same as on the site when it
 /// has the screen too. A screen says what the person wants, and the way there
-/// is decided here.
-GoRouter buildRouter(AppConfig config) {
+/// is decided here. A notice also leads somewhere, with the app closed or open.
+GoRouter buildRouter(AppConfig config, {required NoticeRepository notices}) {
   final wholeScreen = GlobalKey<NavigatorState>();
   final scrolls = [for (final _ in _tabs) ScrollController()];
   final [events, tickets, account] = scrolls;
-  return GoRouter(
+  final router = GoRouter(
     navigatorKey: wholeScreen,
-    initialLocation: _events,
+    initialLocation: switch (notices.opening) {
+      final opening? => _placeOf(opening),
+      null => _events,
+    },
     // A link may come from anywhere, and lead nowhere.
     onException: (_, _, router) => router.go(_events),
     routes: [
@@ -113,6 +118,9 @@ GoRouter buildRouter(AppConfig config) {
       _orderRoute(config),
     ],
   );
+  // For as long as there is an app.
+  notices.touched.listen((notice) => router.go(_placeOf(notice)));
+  return router;
 }
 
 /// What goes on whatever the tab.
@@ -243,6 +251,8 @@ GoRoute _lineRoute(GlobalKey<NavigatorState> wholeScreen) => GoRoute(
         isJoining: state.uri.queryParameters.containsKey(_joining),
         line: context.read(),
         followLine: context.read(),
+        scheduleNotice: context.read(),
+        notices: context.read(),
         events: context.read(),
         pending: context.read(),
         sessions: context.read(),
@@ -426,6 +436,13 @@ String _seatsOf(String eventId) => '$_events/$eventId/assentos';
 
 String _lineOf(String eventId, {bool isJoining = false}) =>
     '$_events/$eventId/fila${isJoining ? '?$_joining=sim' : ''}';
+
+/// The turn has to be confirmed by the server, and it is in the line that the
+/// app asks for it. The day of the event is for the ticket.
+String _placeOf(NoticeKey notice) => switch (notice.kind) {
+  .turn => _lineOf(notice.eventId),
+  .eventDay => '$_tickets/${notice.eventId}',
+};
 
 /// Back to what was left halfway. Before there are seats, the event comes
 /// behind it: there is still a lot to decide.

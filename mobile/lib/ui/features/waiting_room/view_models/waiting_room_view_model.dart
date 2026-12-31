@@ -1,14 +1,17 @@
 import 'dart:async';
 
 import 'package:soldout/data/repositories/event_repository.dart';
+import 'package:soldout/data/repositories/notice_repository.dart';
 import 'package:soldout/data/repositories/pending_repository.dart';
 import 'package:soldout/data/repositories/session_repository.dart';
 import 'package:soldout/data/repositories/waiting_room_repository.dart';
 import 'package:soldout/domain/models/failure.dart';
 import 'package:soldout/domain/models/line_spot.dart';
+import 'package:soldout/domain/models/notice_status.dart';
 import 'package:soldout/domain/models/result.dart';
 import 'package:soldout/domain/models/server_clock.dart';
 import 'package:soldout/domain/use_cases/follow_line_use_case.dart';
+import 'package:soldout/domain/use_cases/schedule_turn_notice_use_case.dart';
 import 'package:soldout/ui/core/command.dart';
 import 'package:soldout/ui/core/state_notifier.dart';
 import 'package:soldout/ui/features/waiting_room/view_models/waiting_room_state.dart';
@@ -23,6 +26,8 @@ class WaitingRoomViewModel({
   required bool isJoining,
   required WaitingRoomRepository line,
   required final FollowLineUseCase _followLine,
+  required final ScheduleTurnNoticeUseCase _scheduleNotice,
+  required final NoticeRepository _notices,
   required final EventRepository _events,
   required final PendingRepository _pending,
   required final SessionRepository _sessions,
@@ -51,6 +56,18 @@ class WaitingRoomViewModel({
   /// Takes a place at the end, for whoever is out of the line.
   late final join = Command0<void>(_join);
 
+  late final turnNoticeOn = Command0<NoticeStatus>(
+    () => _showNotice(_scheduleNotice.turnOn),
+  );
+  late final turnNoticeOff = Command0<NoticeStatus>(
+    () => _showNotice(_scheduleNotice.turnOff),
+  );
+
+  /// Without it Android may leave the notice for later.
+  late final askToBeOnTime = Command0<NoticeStatus>(
+    () => _showNotice(_scheduleNotice.askToBeOnTime),
+  );
+
   /// The answer to an old question is of no use.
   var _question = 0;
   Timer? _next;
@@ -67,13 +84,25 @@ class WaitingRoomViewModel({
   void resume() {
     _isPaused = false;
     if (_isWaiting) unawaited(_ask());
+    // The person may be back from the settings of the phone.
+    unawaited(_showNotice(_scheduleNotice.call));
   }
+
+  /// Where the person can let the notices through again.
+  void openNoticeSettings() => unawaited(_notices.openSettings());
 
   @override
   void dispose() {
     // An answer may still come, and nothing should start from it.
     pause();
-    for (final command in [load, signIn, join]) {
+    for (final command in [
+      load,
+      signIn,
+      join,
+      turnNoticeOn,
+      turnNoticeOff,
+      askToBeOnTime,
+    ]) {
       command.dispose();
     }
     super.dispose();
@@ -91,6 +120,7 @@ class WaitingRoomViewModel({
       state = state.copyWith(failure: const SessionEndedFailure());
     } else {
       unawaited(_nameEvent());
+      unawaited(_showNotice(_scheduleNotice.call));
       await _ask();
     }
     return const Ok(null);
@@ -104,6 +134,14 @@ class WaitingRoomViewModel({
     if (await _events.details(_eventId) case Ok(value: final event)) {
       state = state.copyWith(title: event.title, startsAt: event.startsAt);
     }
+  }
+
+  Future<Result<NoticeStatus>> _showNotice(
+    Future<NoticeStatus> Function() change,
+  ) async {
+    final status = await change();
+    state = state.copyWith(notice: status);
+    return Ok(status);
   }
 
   Future<Result<bool>> _signIn() async {

@@ -12,6 +12,9 @@ class const TurnHour({
 
   /// The hour of the server.
   required final DateTime Function() now,
+
+  /// What there is to do until then. So close to the turn, nothing.
+  required final Widget meanwhile,
   super.key,
 }) extends StatelessWidget {
   static const _hourSize = 62.0;
@@ -29,10 +32,7 @@ class const TurnHour({
         if (place.isNearAt(now()))
           Text('É já. Fique por aqui.', style: AppText.bodyOf(context).strong)
         else
-          Text(
-            'Pode fechar o app: seu lugar continua guardado.',
-            style: AppText.supportOf(context),
-          ),
+          meanwhile,
       ],
     ),
   );

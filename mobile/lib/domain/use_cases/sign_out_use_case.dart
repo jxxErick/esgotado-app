@@ -1,4 +1,5 @@
 import 'package:soldout/data/repositories/hold_repository.dart';
+import 'package:soldout/data/repositories/notice_repository.dart';
 import 'package:soldout/data/repositories/order_repository.dart';
 import 'package:soldout/data/repositories/pending_repository.dart';
 import 'package:soldout/data/repositories/seat_repository.dart';
@@ -16,6 +17,7 @@ class const SignOutUseCase({
   required final OrderRepository _orders,
   required final PendingRepository _pending,
   required final TicketRepository _tickets,
+  required final NoticeRepository _notices,
 }) {
   Future<void> call() async {
     _seats.forgetChoices();
@@ -26,6 +28,8 @@ class const SignOutUseCase({
     // sees that they have to leave again.
     await _pending.forget();
     await _tickets.forget();
+    // Both were about to change them. What the person chose stays for the next.
+    await _notices.cancelAll();
     await _sessions.signOut();
   }
 }

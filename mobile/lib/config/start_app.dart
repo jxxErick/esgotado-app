@@ -10,10 +10,12 @@ import 'package:provider/provider.dart';
 import 'package:soldout/app.dart';
 import 'package:soldout/config/app_config.dart';
 import 'package:soldout/config/dependencies.dart';
+import 'package:soldout/config/notices.dart';
 import 'package:soldout/config/router.dart';
 import 'package:soldout/config/storage.dart';
 import 'package:soldout/data/services/login_page_service.dart';
 import 'package:soldout/data/services/screen_reader_service.dart';
+import 'package:soldout/domain/models/server_clock.dart';
 
 /// What the app and its demo have in common before the first screen. All that
 /// changes between them is who is on the other side: of the [network], and of
@@ -28,17 +30,21 @@ Future<void> startApp(
   if (kDebugMode) _showTheLog();
   // Android 15 draws behind its bars by itself. This is for the ones before.
   unawaited(SystemChrome.setEnabledSystemUIMode(.edgeToEdge));
+  final clock = ServerClock();
+  final (database, notices) = await (openStorage(), openNotices(clock)).wait;
   final dependencies = await buildDependencies(
     config: config,
+    clock: clock,
     network: network,
     loginPage: loginPage,
-    database: await openStorage(),
+    database: database,
+    notices: notices,
   );
   runApp(
     MultiProvider(
       providers: dependencies,
       child: SoldoutApp(
-        router: buildRouter(config),
+        router: buildRouter(config, notices: notices),
         screenReader: const ScreenReaderService().watch(),
       ),
     ),

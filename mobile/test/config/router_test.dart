@@ -23,6 +23,8 @@ import 'package:soldout/demo/demo_events.dart';
 import 'package:soldout/demo/demo_http_client.dart';
 import 'package:soldout/demo/demo_login_page_service.dart';
 import 'package:soldout/domain/models/money.dart';
+import 'package:soldout/domain/models/notice.dart';
+import 'package:soldout/domain/models/server_clock.dart';
 import 'package:soldout/ui/core/money_words.dart';
 import 'package:soldout/ui/core/widgets/qr_drawing.dart';
 import 'package:soldout/ui/features/account/views/account_screen.dart';
@@ -39,6 +41,7 @@ import 'package:soldout/ui/features/tickets/views/event_tickets_screen.dart';
 import 'package:soldout/ui/features/tickets/views/tickets_screen.dart';
 import 'package:soldout/ui/features/waiting_room/views/waiting_room_screen.dart';
 
+import '../fakes/fake_notice_repository.dart';
 import '../fakes/fake_phone.dart';
 import 'real_time.dart';
 
@@ -64,16 +67,19 @@ void main() {
     String address = '/',
     AppConfig? config,
     http.Client? network,
+    FakeNoticeRepository? notices,
   }) async {
     tester.platformDispatcher.defaultRouteNameTestValue = address;
     addTearDown(tester.platformDispatcher.clearDefaultRouteNameTestValue);
     final about = config ?? AppConfig.demo();
-    final router = buildRouter(about);
+    final phone = notices ?? FakeNoticeRepository();
+    final router = buildRouter(about, notices: phone);
     addTearDown(router.dispose);
     final dependencies = await tester.runAsync(() async {
       await emptyPhone();
       return await buildDependencies(
         config: about,
+        clock: ServerClock(),
         network: network ?? DemoHttpClient(),
         loginPage: const DemoLoginPageService(),
         // A query that closes later would outlive the test.
@@ -83,6 +89,7 @@ void main() {
             closeStreamsSynchronously: true,
           ),
         ),
+        notices: phone,
       );
     });
     await tester.pumpWidget(
@@ -124,6 +131,22 @@ void main() {
   Future<void> touch(WidgetTester tester, String words) async {
     await tester.tap(find.text(words));
     await settleForReal(tester);
+  }
+
+  /// From wherever the person is, down to the end of the account.
+  Future<void> signOut(WidgetTester tester, GoRouter router) async {
+    router.go('/conta');
+    await settleForReal(tester);
+    await tester.scrollUntilVisible(
+      find.text('Sair deste aparelho'),
+      100,
+      // The tabs come before it, on a wide screen.
+      scrollable: find.byType(Scrollable).last,
+    );
+    await settleForReal(tester);
+    await touch(tester, 'Sair deste aparelho');
+    // There are the tickets of the demo too, and they are worth a question.
+    await touch(tester, 'Sair');
   }
 
   testWidgets('opens on the events', (tester) async {
@@ -283,12 +306,14 @@ void main() {
       WidgetTester tester, {
       AppConfig? config,
       http.Client? network,
+      FakeNoticeRepository? notices,
     }) async {
       final router = await open(
         tester,
         address: rock,
         config: config,
         network: network,
+        notices: notices,
       );
       await tester.tap(find.text('Entrar na fila'));
       await waitFor(tester, find.text('4.812º'));
@@ -374,6 +399,21 @@ void main() {
       await tester.tap(find.byTooltip('Voltar'));
       await settleForReal(tester);
       expect(find.byType(EventScreen), findsOneWidget);
+    });
+
+    testWidgets('has the phone call the person, until they sign out', (
+      tester,
+    ) async {
+      final notices = FakeNoticeRepository();
+      final router = await join(tester, notices: notices);
+      final turn = NoticeKey(kind: .turn, eventId: demoEvents.first.id);
+
+      await touch(tester, 'Avise quando for a minha vez');
+      expect(notices.scheduled.keys, contains(turn));
+      expect(find.textContaining('Aviso ligado para as'), findsOneWidget);
+
+      await signOut(tester, router);
+      expect(notices.scheduled, isEmpty);
     });
 
     testWidgets('goes faster in the demo, and says so at once', (tester) async {
@@ -559,14 +599,8 @@ void main() {
 
     testWidgets('leaves with the person who signs out', (tester) async {
       final router = await hold(tester);
-      router.go('/conta');
-      await settleForReal(tester);
 
-      await tester.ensureVisible(find.text('Sair deste aparelho'));
-      await settleForReal(tester);
-      await touch(tester, 'Sair deste aparelho');
-      // There are the tickets of the demo too, and they are worth a question.
-      await touch(tester, 'Sair');
+      await signOut(tester, router);
 
       expect(find.text('Você saiu da conta neste aparelho.'), findsOneWidget);
       expect(find.text('1 assento guardado'), findsNothing);
@@ -720,6 +754,33 @@ void main() {
       expect(find.byType(EventTicketsScreen), findsNothing);
       expect(find.byType(TicketsScreen), findsOneWidget);
     });
+  });
+
+  group('a notice', () {
+    for (final (kind, eventId, screen) in [
+      (NoticeKind.turn, demoEvents.first.id, WaitingRoomScreen),
+      (NoticeKind.eventDay, bought.id, EventTicketsScreen),
+    ]) {
+      final key = NoticeKey(kind: kind, eventId: eventId);
+
+      testWidgets('opens the app where it leads: ${kind.name}', (tester) async {
+        await open(tester, notices: FakeNoticeRepository(opening: key));
+
+        expect(find.byType(screen), findsOneWidget);
+      });
+
+      testWidgets('leads there with the app open too: ${kind.name}', (
+        tester,
+      ) async {
+        final notices = FakeNoticeRepository();
+        await open(tester, address: '/conta', notices: notices);
+
+        notices.touch(key);
+        await settleForReal(tester);
+
+        expect(find.byType(screen), findsOneWidget);
+      });
+    }
   });
 
   testWidgets('with no internet, the list leads to the tickets', (

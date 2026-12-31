@@ -4,11 +4,14 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:soldout/config/app_config.dart';
 import 'package:soldout/config/start_app.dart';
+import 'package:soldout/demo/demo_events.dart';
 import 'package:soldout/demo/demo_http_client.dart';
 import 'package:soldout/demo/demo_login_page_service.dart';
 import 'package:soldout/ui/features/events/views/event_ticket.dart';
+import 'package:soldout/ui/features/waiting_room/views/waiting_room_screen.dart';
 
 import '../fakes/fake_phone.dart';
+import '../fakes/notifying_phone.dart';
 import 'real_time.dart';
 
 void main() {
@@ -16,8 +19,10 @@ void main() {
   Future<List<MethodCall>> start(
     WidgetTester tester, {
     bool hasScreenReader = false,
+    NotifyingPhone? notices,
+    Type screen = EventTicket,
   }) async {
-    final asked = <MethodCall>[];
+    final asked = (notices ?? NotifyingPhone(.android)).heard;
     final answer =
         tester.binding.defaultBinaryMessenger.setMockMethodCallHandler;
     answer(SystemChannels.platform, (call) async {
@@ -33,7 +38,7 @@ void main() {
         loginPage: const DemoLoginPageService(),
       );
     });
-    await waitFor(tester, find.byType(EventTicket));
+    await waitFor(tester, find.byType(screen));
     return asked;
   }
 
@@ -58,6 +63,37 @@ void main() {
         ),
       ),
     );
+    await leave(tester);
+  });
+
+  testWidgets('asks the person for nothing before they want something', (
+    tester,
+  ) async {
+    final asked = await start(tester);
+
+    expect(asked.map((call) => call.method), contains('initialize'));
+    expect(asked.where((call) => call.method.startsWith('request')), isEmpty);
+    await leave(tester);
+  });
+
+  testWidgets('a notice that opens the app leads to the line', (tester) async {
+    await start(
+      tester,
+      screen: WaitingRoomScreen,
+      notices: NotifyingPhone(
+        .android,
+        answers: {
+          'getNotificationAppLaunchDetails': {
+            'notificationLaunchedApp': true,
+            'notificationResponse': NotifyingPhone.responseTo(
+              'turn:${demoEvents.first.id}',
+            ),
+          },
+        },
+      ),
+    );
+
+    expect(find.byType(WaitingRoomScreen), findsOneWidget);
     await leave(tester);
   });
 

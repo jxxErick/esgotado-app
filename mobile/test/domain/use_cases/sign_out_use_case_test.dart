@@ -1,8 +1,10 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:soldout/domain/models/notice.dart';
 import 'package:soldout/domain/models/wallet.dart';
 import 'package:soldout/domain/use_cases/sign_out_use_case.dart';
 
 import '../../fakes/fake_hold_repository.dart';
+import '../../fakes/fake_notice_repository.dart';
 import '../../fakes/fake_order_repository.dart';
 import '../../fakes/fake_pending_repository.dart';
 import '../../fakes/fake_seat_repository.dart';
@@ -28,6 +30,16 @@ void main() {
       wallet: Wallet(events: [someTickets()], updatedAt: DateTime.utc(2027)),
     );
 
+    final notices = FakeNoticeRepository();
+    await notices.schedule(
+      TurnNotice(
+        eventId: 'event-1',
+        eventTitle: 'Noite do Rock',
+        turnAt: DateTime.utc(2027),
+        passUntil: DateTime.utc(2027),
+      ),
+    );
+
     await SignOutUseCase(
       sessions: sessions,
       seats: seats,
@@ -36,6 +48,7 @@ void main() {
       orders: orders,
       pending: pending,
       tickets: tickets,
+      notices: notices,
     )();
 
     expect(sessions.session.value, isNull);
@@ -45,6 +58,7 @@ void main() {
     expect(orders.seen('order-1'), isNull);
     expect(pending.items, isEmpty);
     expect(tickets.wallet, const Wallet());
+    expect(notices.scheduled, isEmpty);
     // The seats are still kept for them: it is only this phone that forgets.
     expect(holds.released, isEmpty);
   });

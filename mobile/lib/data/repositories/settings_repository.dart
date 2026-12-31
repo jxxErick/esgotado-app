@@ -1,3 +1,4 @@
+import 'package:soldout/domain/models/notice.dart';
 import 'package:soldout/domain/models/seat_view.dart';
 
 /// How the person left things the last time.
@@ -12,4 +13,9 @@ abstract interface class SettingsRepository {
   Future<SeatView> seatView();
 
   Future<void> rememberSeatView(SeatView view);
+
+  /// Whether the person wants the notices of this [kind]. Null until they say.
+  Future<bool?> wantsNotice(NoticeKind kind);
+
+  Future<void> rememberNotice(NoticeKind kind, {required bool isWanted});
 }

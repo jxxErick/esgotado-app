@@ -42,13 +42,26 @@ void main() {
     expect(await settings.seatView(), SeatView.map);
   });
 
+  test('each kind of notice has an answer, or none yet', () async {
+    expect(await settings.wantsNotice(.turn), isNull);
+
+    await settings.rememberNotice(.turn, isWanted: true);
+    expect(await settings.wantsNotice(.turn), isTrue);
+    expect(await settings.wantsNotice(.eventDay), isNull);
+
+    await settings.rememberNotice(.turn, isWanted: false);
+    expect(await settings.wantsNotice(.turn), isFalse);
+  });
+
   test('a database that does not work forgets, and nothing else', () async {
     await database.customStatement('DROP TABLE settings');
 
     await settings.rememberCity('Recife');
     await settings.rememberSeatView(.list);
+    await settings.rememberNotice(.turn, isWanted: true);
 
     expect(await settings.city(), isEmpty);
     expect(await settings.seatView(), SeatView.map);
+    expect(await settings.wantsNotice(.turn), isNull);
   });
 }

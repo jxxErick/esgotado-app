@@ -8,6 +8,7 @@ enum AppIcon(final IconData _android, final IconData _iPhone) {
 
   /// The set of the iPhone has none.
   bank(Icons.account_balance_outlined, Icons.account_balance_outlined),
+  bell(Icons.notifications_none, CupertinoIcons.bell),
   chosen(Icons.check, CupertinoIcons.check_mark),
   close(Icons.close, CupertinoIcons.xmark),
   copy(Icons.copy_outlined, CupertinoIcons.doc_on_doc),

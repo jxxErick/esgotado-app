@@ -20,6 +20,9 @@ class const QueueSlip({
 
   /// The hour of the server.
   required final DateTime Function() now,
+
+  /// What the phone does about the turn at the place that it is given.
+  required final Widget Function(PlaceInLine place) noticeOf,
   super.key,
 }) extends StatelessWidget {
   static const _side = EdgeInsets.symmetric(horizontal: 22);
@@ -51,10 +54,12 @@ class const QueueSlip({
           ),
         ),
         // All that is left of the page, or what the words need.
-        SliverPadding(
-          padding: margins.copyWith(bottom: AppSpacing.xl),
-          sliver: SliverFillRemaining(
-            hasScrollBody: false,
+        SliverFillRemaining(
+          hasScrollBody: false,
+          child: Padding(
+            padding: margins.copyWith(
+              bottom: AppSpacing.xl + MediaQuery.paddingOf(context).bottom,
+            ),
             child: TicketHalf(
               color: .white,
               tear: .up,
@@ -98,7 +103,11 @@ class const QueueSlip({
   );
 
   Widget _stub(BuildContext context) => switch (state.spot) {
-    final PlaceInLine place => TurnHour(place: place, now: now),
+    final PlaceInLine place => TurnHour(
+      place: place,
+      now: now,
+      meanwhile: noticeOf(place),
+    ),
     _ => Center(
       child: Text(
         'A hora da sua vez aparece aqui.',
