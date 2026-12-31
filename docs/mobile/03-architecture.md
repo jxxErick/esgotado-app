@@ -317,9 +317,11 @@ A decisão está no [ADR 0008](../adr/0008-offline-tickets.md). Um banco só, co
 | `cached_tickets` | Tudo que a tela do ingresso mostra, mais o texto do QR | `TicketRepository` |
 | `cached_events` | A primeira página da lista sem filtro, com a hora em que veio e a cidade que valia, para a tela de eventos sem internet. O que já passou não aparece | `EventRepository` |
 | `pending_items` | A barra de pendência e as escolhas do pagamento (§10) | `PendingRepository` |
-| `settings` | Cidade, mapa ou lista, avisos ligados, evento e nome do portão, hora da última atualização | `SettingsRepository` |
+| `settings` | Cidade, mapa ou lista, avisos ligados, evento e nome do portão | `SettingsRepository`. A hora da última atualização dos ingressos também mora ali, e quem a escreve é o `TicketRepository`, junto com eles |
 
-**O caminho é um só.** `TicketRepository.watch()` devolve o que está no banco e avisa quando muda. A atualização busca `GET /tickets`, troca as linhas numa transação e guarda a hora. Ela roda ao abrir o app, ao abrir a aba, ao puxar a lista e quando um pagamento é aprovado. Se falhar, a tela continua como estava, com a hora antiga.
+**O caminho é um só.** `TicketRepository.watch()` devolve o que está no banco e avisa quando muda. A atualização busca `GET /tickets`, troca as linhas numa transação e guarda a hora. Ela roda ao abrir o app e ao voltar para ele, em qualquer aba; ao abrir a aba dos ingressos ou puxar a lista; quando alguém entra na conta; e quando um pagamento é aprovado. Se falhar, a tela continua como estava, com a hora antiga.
+
+**Quem apaga é só o botão de sair.** Ele esvazia a tabela na hora, sem esperar o servidor, e o `PRAGMA secure_delete` escreve zeros por cima do que havia nela. Um login que terminou sozinho não apaga nem esconde nada: a pessoa pode estar na porta. Se quem entrar depois for outra pessoa, a primeira resposta do servidor troca todos os ingressos pelos dela.
 
 **A chave:** 32 bytes no cofre do sistema, com o acesso `first_unlock_this_device` no iPhone, que não vai para outro aparelho pelo backup. No Android o backup do app fica desligado (`allowBackup="false"`), e as `dataExtractionRules` deixam tudo de fora também da cópia de um celular para outro: do Android 12 em diante, os aparelhos de alguns fabricantes [ignoram ali o `allowBackup`](https://developer.android.com/identity/data/autobackup#EnablingAutoBackup). Na partida, em ordem:
 
@@ -329,7 +331,7 @@ A decisão está no [ADR 0008](../adr/0008-offline-tickets.md). Um banco só, co
 
 **Mudança de tabela** é migração do `drift`, com o esquema de cada versão guardado (`test/data/services/database/schemas/`) e testado de uma para a outra, como o Flyway faz no backend.
 
-**O brilho e a tela acesa** são de quem abriu: a tela do ingresso guarda o valor de antes e devolve ao sair, ao ir para segundo plano e se der erro.
+**O brilho e a tela acesa** valem enquanto um ingresso que ainda serve está aberto. O `ScreenService` acende e devolve ao sair. Em segundo plano ninguém precisa devolver: no Android o brilho é só da janela do app, e no iPhone o próprio pacote guarda o de antes e o põe de volta. Se o aparelho recusar, o ingresso abre do mesmo jeito.
 
 ## 12. A portaria
 
@@ -381,7 +383,7 @@ O sistema tira o app da frente a qualquer hora, e o Android ainda o mata sem avi
 | Página de login | O navegador está na frente | Dentro da conta, na mesma tela, e a ação continua | Dentro da conta, na lista de eventos (§7) |
 | Fila | Para de perguntar | Pergunta na hora | A barra de pendência e o aviso continuam |
 | Pedido | Para de perguntar | Pergunta na hora | Pela barra, no mesmo pedido |
-| Ingresso | Devolve o brilho | Brilho no máximo | Abre do banco |
+| Ingresso | Devolve o brilho | Brilho no máximo, e os ingressos são pedidos de novo | Abre do banco |
 | Portaria | Desliga a câmera | Liga | Evento e portão lembrados |
 
 São dois apps do mesmo código (*flavors*), para caberem juntos no celular:
@@ -395,7 +397,7 @@ São dois apps do mesmo código (*flavors*), para caberem juntos no celular:
 
 **No celular ligado ao PC**, a stack roda no computador e o celular a alcança com `adb reverse tcp:8040 tcp:8040`. O endereço precisa ser `http://localhost:8040` dos dois lados, porque é o emissor que o Keycloak escreve no token, e o servidor recusa outro.
 
-**A demonstração troca só três peças:** o `http.Client` de dentro (§6), o serviço de login e a câmera da portaria, porque ninguém aponta o celular para ele mesmo. Tela, regra, repositório, repetição de pedido, leitura do SSE e banco são os mesmos. O `DemoHttpClient` responde às mesmas rotas, com os mesmos JSON que a API de verdade devolveu, e simula a fila andando, alguém pegando o seu assento, o Pix aprovado e o ingresso já usado. O teste de contrato compara os dois formatos, para a demonstração não virar ficção.
+**A demonstração troca só três peças:** o `http.Client` de dentro (§6), o serviço de login e a câmera da portaria, porque ninguém aponta o celular para ele mesmo. Tela, regra, repositório, repetição de pedido, leitura do SSE e banco são os mesmos. Um botão na aba Conta corta a internet dela: nem o servidor de mentira responde mais, inclusive depois de fechar e abrir o app, até alguém ligar de novo. O `DemoHttpClient` responde às mesmas rotas, com os mesmos JSON que a API de verdade devolveu, e simula a fila andando, alguém pegando o seu assento, o Pix aprovado e o ingresso já usado. O teste de contrato compara os dois formatos, para a demonstração não virar ficção.
 
 ## 15. O que o backend precisa
 

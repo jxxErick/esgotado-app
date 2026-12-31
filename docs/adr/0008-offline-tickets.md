@@ -33,3 +33,10 @@ O QR do Esgotado é um texto assinado na emissão (Ed25519) que não muda mais. 
 - **Custo:** o app leva o próprio SQLite, em vez de usar o do sistema.
 - **Limite:** com o celular desbloqueado na mão, qualquer um abre o ingresso, como em toda carteira.
 - **Limite:** o app não impede o print. Mandar o ingresso para quem vai junto é uso normal, e a portaria já resolve o resto: a segunda leitura do mesmo QR é JÁ USADO.
+
+## Nota de 30/12/2026, depois de construir
+
+Duas coisas ficaram diferentes do que está na decisão:
+
+- **Sair esvazia a tabela dos ingressos, e não apaga o banco nem a chave.** O mesmo banco guarda a cidade, a última lista de eventos e as preferências, que não são da conta. O `PRAGMA secure_delete` escreve zeros por cima das linhas apagadas, então o texto do QR não sobra no arquivo.
+- **Um login que terminou sozinho não apaga os ingressos.** Isso pode acontecer com a pessoa na fila da porta, e o QR continua valendo. A carteira os mostra com o aviso para entrar de novo. Quem quer tirá-los do aparelho entra e sai.

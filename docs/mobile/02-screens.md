@@ -227,7 +227,7 @@ Quem compra no celular paga no celular, então o copia e cola vem primeiro e o Q
 | Copiou | O botão vira "Copiado" por 2 segundos, com vibração curta |
 | Sem internet | "Sem internet. Quando ela voltar, esta tela confirma sozinha.", com o código ainda lá para copiar |
 | Prazo acabou, sem resposta ainda | "O prazo acabou. Conferindo se o pagamento chegou a tempo…", e o código sai da tela |
-| Aprovado | O canhoto destaca (§9), "Eles também vão por e-mail para …" e "Ver ingressos". Nele cada assento leva a letra da fileira, "A2 inteira, A3 meia": no desenho era só o número, e "2 inteira, 3 meia" parecia a quantidade. A partir do A5, a frase vira "Guardados no celular: abrem sem internet." |
+| Aprovado | O canhoto destaca (§9), e embaixo "Guardados no celular: abrem sem internet." e "Ver ingressos". A frase só aparece quando os ingressos chegaram mesmo ao aparelho; se não vieram, fica "Eles também vão por e-mail para …". No canhoto cada assento leva a letra da fileira, "A2 inteira, A3 meia": no desenho era só o número, e "2 inteira, 3 meia" parecia a quantidade |
 | Cartão em análise | "Esperando o banco responder sobre o cartão…" |
 | Recusado | "O banco recusou o pagamento. Os assentos voltaram à venda." e "Tentar de novo" |
 | Venceu | "O prazo para pagar acabou. Os assentos voltaram à venda." e "Escolher de novo" |
@@ -244,13 +244,26 @@ O próximo evento é um cartaz; os outros, ingressos em lista; os que passaram f
 | Estado | O que aparece |
 |---|---|
 | Sem login | "Entre para ver seus ingressos." e "Entrar" |
+| O login terminou sozinho | Os ingressos continuam ali, embaixo de "Seu login terminou. Os ingressos continuam aqui e valem na portaria. Para atualizar, entre de novo." e "Entrar" |
 | Nenhum | "Você ainda não tem ingressos. Eles aparecem aqui assim que o pagamento é aprovado." e "Ver eventos" |
-| Sem internet | Tudo igual, com a hora da última atualização. Não é erro, então não há aviso |
-| Já usado | O canhoto vira `ink`: "Entrou às 20:14" |
+| Só de eventos que passaram | "Nenhum evento pela frente." e "Ver eventos", com os que passaram recolhidos embaixo |
+| Sem internet | Tudo igual, com a hora da última atualização. Não é erro, então não há aviso. Só quem puxa a lista ouve "Sem internet. Os ingressos guardados continuam valendo." |
+| Já usado | O canhoto vira `ink`: "Entrou às 20:14". Quando só parte entrou, "1 de 2 já entrou" |
+
+Um evento só passa 12 horas depois de começar. O servidor não sabe a que horas ele termina, e ninguém pode perder o ingresso de vista no meio do show.
 
 ### T10 Ingresso aberto · `/ingressos/:eventId` · RFM17
 
-Setor, fileira e assento em letra de cartaz, e o QR com a largura toda. A tela vai ao brilho máximo e não apaga; ao sair, tudo volta como estava. O gesto de lado, ou um toque em "1 de 2", passa para o próximo do mesmo evento. O × fecha, e o voltar do sistema também.
+Setor, fileira e assento em letra de cartaz, e o QR com a largura toda. A tela vai ao brilho máximo e não apaga; ao sair, tudo volta como estava. Abre no primeiro que ainda não foi usado. O gesto de lado, ou um toque em "1 de 2", passa para o próximo do mesmo evento. O × fecha, e o voltar do sistema também.
+
+| Estado | O que aparece |
+|---|---|
+| Vale | "VÁLIDO", ao lado de "INTEIRA" ou "MEIA". Na meia, "Leve o documento da meia-entrada." |
+| Já usado | "JÁ USADO", e o papel do QR vira `ink` com "Entrou às 20:14". O QR continua ali, porque a portaria pode precisar ler de novo |
+| O evento passou | "JÁ PASSOU", e a tela não acende |
+| Um estado que o app não conhece | Nenhuma etiqueta: "VÁLIDO" só aparece com certeza |
+| Não está neste aparelho | "Neste aparelho não há ingressos para esse evento." e "Ver ingressos" |
+| Celular deitado | O QR ao lado do assento, na altura toda. A tela não trava em pé: quem gira o celular tem um motivo |
 
 ## 6. Conta
 
@@ -258,7 +271,9 @@ Setor, fileira e assento em letra de cartaz, e o QR com a largura toda. A tela v
 
 **Sem login:** "Entrar" e "Criar conta", que abrem a página do Keycloak no navegador do sistema, com uma linha que diz que a conta é a do site e que o app nunca vê a senha. **Com login:** o nome no título, o e-mail, pedidos e avisos. Nos dois casos, a versão do app e as licenças.
 
-**Sair** fica sozinho no pé da tela: "Sair deste aparelho" e, embaixo, o que isso apaga e o que continua ("Em outros aparelhos, você continua na conta."). Do site a tela não fala, porque no navegador do mesmo celular ele pode sair junto ([03 §7](03-architecture.md#7-login)). A tela volta às duas portas e avisa "Você saiu da conta neste aparelho." Enquanto só o login se apaga, não pergunta "tem certeza?", porque entrar de novo resolve. Com ingressos guardados (A5) passa a perguntar: na porta do show pode não haver sinal para entrar de novo.
+**Sair** fica sozinho no pé da tela: "Sair deste aparelho" e, embaixo, o que isso apaga e o que continua ("Em outros aparelhos, você continua na conta."). Do site a tela não fala, porque no navegador do mesmo celular ele pode sair junto ([03 §7](03-architecture.md#7-login)). A tela volta às duas portas e avisa "Você saiu da conta neste aparelho."
+
+**Com um ingresso guardado que ainda vale, sair pergunta antes**, porque na porta do show pode não haver sinal para entrar de novo: "Sair deste aparelho?", "Os 2 ingressos guardados saem daqui também. Para abrir de novo, você vai precisar de internet e do seu login.", com "Sair" e "Ficar". Sem nenhum, ou só com usados e passados, não pergunta: entrar de novo resolve.
 
 O app só pede login quando precisa: entrar na fila, reservar, ver ingressos ou pedidos. Enquanto a página está aberta, o botão diz "Entrando…". Depois de entrar, a pessoa volta para onde estava e o app termina o que ela pediu. Quem fecha a página volta para o mesmo lugar, sem aviso de erro.
 
@@ -365,4 +380,4 @@ Nada disso trava o começo; se algum estiver errado, muda aqui antes de virar c�
 1. **Fechar pedido não pede confirmação.** O pedido sem pagamento vence sozinho, então errar não custa nada.
 2. **O lembrete do evento (RFM18) toca 3 horas antes.** Pode atrasar até 1 hora no Android, e tudo bem: não precisa da permissão de alarme.
 3. **O ícone do app é o ingresso vermelhão com o E branco**, o mesmo do site. A abertura é o papel com esse desenho no meio.
-4. **O modo demonstração (RFM27) diz que é demonstração** numa faixa na Conta, onde também se troca de cliente para portaria e se acelera a fila.
+4. **O modo demonstração (RFM27) diz que é demonstração** numa faixa na Conta, onde também se corta a internet, para ver o que sobra do app sem ela, se troca de cliente para portaria e se acelera a fila.
