@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:soldout/domain/models/line_spot.dart';
 import 'package:soldout/ui/core/duration_words.dart';
+import 'package:soldout/ui/core/place_words.dart';
 import 'package:soldout/ui/core/theme/app_colors.dart';
 import 'package:soldout/ui/core/theme/app_metrics.dart';
 import 'package:soldout/ui/core/theme/app_text.dart';
@@ -19,6 +21,9 @@ class const PendingStrip({
 
   /// Null when no time runs.
   final Duration? left,
+
+  /// In a line, at the end where the time would be.
+  final PlaceInLine? place,
 
   /// How many more there are.
   final int others = 0,
@@ -41,6 +46,7 @@ class const PendingStrip({
           words,
           detail,
           if (_running case final left?) 'Falta ${left.aboutWords}',
+          ?place?.spokenPosition,
           if (others > 0) 'E mais $others',
         ].join('. '),
         child: Material(
@@ -75,9 +81,9 @@ class const PendingStrip({
       ),
       const SizedBox(width: AppSpacing.md),
       Expanded(child: _words(context)),
-      if (_running case final left?) ...[
+      if (_running?.clockWords ?? place?.ordinal case final atTheEnd?) ...[
         const SizedBox(width: AppSpacing.md),
-        Center(child: _lettering(context, left.clockWords, AppText.clock)),
+        Center(child: _lettering(context, atTheEnd, AppText.clock)),
       ],
       if (others > 0) ...[
         const SizedBox(width: AppSpacing.sm),

@@ -1,10 +1,13 @@
 import 'package:alchemist/alchemist.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:soldout/domain/models/order.dart';
 import 'package:soldout/domain/models/pending_item.dart';
+import 'package:soldout/domain/models/result.dart';
 import 'package:soldout/domain/models/server_clock.dart';
 import 'package:soldout/domain/use_cases/check_pending_use_case.dart';
+import 'package:soldout/ui/core/date_words.dart';
 import 'package:soldout/ui/core/widgets/adaptive_tabs.dart';
 import 'package:soldout/ui/features/pending/view_models/pending_view_model.dart';
 import 'package:soldout/ui/features/pending/views/pending_bar.dart';
@@ -14,9 +17,12 @@ import '../../../../fakes/fake_hold_repository.dart';
 import '../../../../fakes/fake_order_repository.dart';
 import '../../../../fakes/fake_pending_repository.dart';
 import '../../../../fakes/fake_ticket_repository.dart';
+import '../../../../fakes/fake_waiting_room_repository.dart';
+import '../../../../fakes/line_follower.dart';
 import '../../../../fakes/some_orders.dart';
 import '../../../../fakes/some_pending.dart';
 import '../../../../fakes/some_seats.dart';
+import '../../../../fakes/some_spots.dart';
 import '../../../for_everyone.dart';
 import '../../../on_both_phones.dart';
 
@@ -33,9 +39,18 @@ Future<void> main() async {
 
   late FakeOrderRepository orders;
   late FakePendingRepository pending;
+  late FakeWaitingRoomRepository line;
   late List<String> asked;
 
+  /// About a quarter of an hour before the turn.
+  final place = somePlace(
+    turnAt: now.add(const Duration(minutes: 16)),
+    heardAt: now,
+  );
+  final pass = somePass(expiresAt: now.add(const Duration(minutes: 15)));
+
   void start() {
+    line = FakeWaitingRoomRepository();
     orders = FakeOrderRepository(orders: [someOrder()]);
     pending = FakePendingRepository(items: [somePending()]);
     asked = [];
@@ -54,6 +69,7 @@ Future<void> main() async {
         holds: FakeHoldRepository()..truth = someHold(id: 'hold-9'),
         orders: orders,
         tickets: FakeTicketRepository(),
+        followLine: lineFollower(line: line, pending: pending),
         clock: clock,
       ),
       clock: clock,
@@ -96,6 +112,20 @@ Future<void> main() async {
       orders.change('order-1', .refunding);
       return screenOf();
     });
+    testForEveryone(
+      'a place in a line',
+      isMoving: true,
+      () => screenOf(items: [somePendingPlace(place)]),
+    );
+    testForEveryone(
+      'the turn, and other things',
+      isMoving: true,
+      () => screenOf(items: [somePendingPass(pass), somePending(), seats]),
+    );
+    testForEveryone('a turn that was lost', isMoving: true, () {
+      line.answers = [Ok(someLostTurn())];
+      return screenOf(items: [somePendingPass(pass)]);
+    });
     testForEveryone('nothing', () => screenOf(items: const []));
   });
 
@@ -117,6 +147,14 @@ Future<void> main() async {
         detail: seats.eventTitle,
         left: const Duration(minutes: 8, seconds: 41),
         others: 1,
+        news: null,
+        onTap: () {},
+      ),
+      'a line': PendingStrip(
+        icon: .tickets,
+        words: 'Noite do Rock, na fila',
+        detail: 'Sua vez por volta das 10:20',
+        place: place,
         news: null,
         onTap: () {},
       ),
@@ -228,6 +266,85 @@ Future<void> main() async {
     await tester.pump(const Duration(seconds: 1));
     expect(tester.getSemantics(strip), isTheBar(isSaid: false));
     semantics.dispose();
+  });
+
+  group('the line', () {
+    late List<Object?> vibrations;
+
+    setUp(() {
+      vibrations = [];
+      final phone =
+          TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            ..setMockMethodCallHandler(SystemChannels.platform, (call) async {
+              if (call.method == 'HapticFeedback.vibrate') {
+                vibrations.add(call.arguments);
+              }
+              return null;
+            });
+      addTearDown(
+        () => phone.setMockMethodCallHandler(SystemChannels.platform, null),
+      );
+    });
+
+    testWidgets('says the place and the hour, and not how long is left', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      final hour = place.turnAt.hourWords;
+      await show(tester, items: [somePendingPlace(place)]);
+
+      expect(find.text('Noite do Rock, na fila'), findsOneWidget);
+      expect(find.text('Sua vez por volta das $hour'), findsOneWidget);
+      expect(find.text('4.812º'), findsOneWidget);
+      expect(
+        tester.getSemantics(find.byType(PendingStrip)),
+        isSemantics(
+          label:
+              'Noite do Rock, na fila. Sua vez por volta das $hour. '
+              'Você é o número 4.812 da fila',
+          isButton: true,
+        ),
+      );
+      semantics.dispose();
+    });
+
+    testWidgets('that comes to an end is felt in the hand, once', (
+      tester,
+    ) async {
+      line.answers = [Ok(pass)];
+      await show(tester, items: [somePendingPlace(place)]);
+      expect(vibrations, isEmpty);
+
+      await tester.pump(const Duration(seconds: 30));
+      await tester.pump();
+      expect(find.text('Chegou a sua vez'), findsOneWidget);
+      expect(find.text('Noite do Rock'), findsOneWidget);
+      expect(find.text('14:28'), findsOneWidget);
+      expect(vibrations, ['HapticFeedbackType.successNotification']);
+
+      await tester.pump(const Duration(minutes: 1));
+      expect(vibrations, hasLength(1));
+      await tester.tap(find.text('Chegou a sua vez'));
+      expect(asked, ['event-1']);
+    });
+
+    testWidgets('comes after what runs out of time', (tester) async {
+      await show(
+        tester,
+        items: [
+          somePendingPlace(place),
+          somePending(eventId: 'event-2'),
+        ],
+      );
+      expect(find.text('Pague o Pix'), findsOneWidget);
+
+      await tester.tap(find.text('Pague o Pix'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(find.text('Noite do Rock, na fila'), findsOneWidget);
+      expect(find.text('4.812º'), findsOneWidget);
+    });
   });
 
   testWidgets('asks nothing under another screen', (tester) async {

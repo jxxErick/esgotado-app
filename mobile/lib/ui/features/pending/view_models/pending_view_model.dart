@@ -20,7 +20,7 @@ class PendingViewModel({
     _remembering = _pending.watch().listen(_onItems);
   }
 
-  /// The bank may answer at any time. Seats that are kept only run out of it.
+  /// The bank may answer at any time.
   static const _pace = Duration(seconds: 5);
   static const _least = Duration(seconds: 1);
   static const _untilRead = Duration(seconds: 4);
@@ -60,8 +60,20 @@ class PendingViewModel({
     super.dispose();
   }
 
+  void turnTold() => state = state.copyWith(hasTurnCome: false);
+
   void _onItems(List<PendingItem> items) {
-    state = state.copyWith(items: items);
+    final waiting = {
+      for (final item in state.items)
+        if (item.kind == .line) item.id,
+    };
+    final hasTurnCome = items.any(
+      (item) => item.kind == .pass && waiting.contains(item.id),
+    );
+    state = state.copyWith(
+      items: items,
+      hasTurnCome: state.hasTurnCome || (hasTurnCome && !_isPaused),
+    );
     // The first ones are from the last time that the app was open.
     if (_isFirst && !_isPaused) {
       unawaited(_ask());
@@ -74,7 +86,7 @@ class PendingViewModel({
   Future<void> _ask() async {
     final question = ++_question;
     _next?.cancel();
-    final ends = await state.items.map(_check.call).wait;
+    final ends = await state.items.where(_isTimeOf).map(_check.call).wait;
     if (question != _question) return;
     _ends.addAll(ends.nonNulls);
     if (_reading == null) _tellNext();
@@ -84,13 +96,25 @@ class PendingViewModel({
   void _askLater() {
     _next?.cancel();
     if (_isPaused || state.items.isEmpty) return;
-    final wait = state.items
-        .map((item) => item.kind == .hold ? _leftOf(item) : _pace)
-        .min;
+    final wait = state.items.map(_waitOf).min;
     _next = Timer(wait < _least ? _least : wait, () => unawaited(_ask()));
   }
 
-  Duration _leftOf(PendingItem item) => item.expiresAt.difference(now);
+  /// A line is only asked about when the server said to, and at once if that
+  /// was while nobody was looking.
+  bool _isTimeOf(PendingItem item) => switch (item.place) {
+    final place? => !now.isBefore(place.askAgainAt),
+    null => true,
+  };
+
+  Duration _waitOf(PendingItem item) => switch (item) {
+    // It is past the time, and there was no answer: the internet is gone.
+    PendingItem(place: _?) when _isTimeOf(item) => _pace,
+    PendingItem(place: final place?) => place.askAgainAt.difference(now),
+    // They only run out of time.
+    PendingItem(kind: .hold || .pass) => item.expiresAt.difference(now),
+    _ => _pace,
+  };
 
   void _tellNext() {
     _reading?.cancel();

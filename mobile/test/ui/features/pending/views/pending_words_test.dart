@@ -1,9 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:soldout/domain/models/pending_end.dart';
 import 'package:soldout/domain/models/pending_item.dart';
+import 'package:soldout/ui/core/date_words.dart';
 import 'package:soldout/ui/features/pending/views/pending_words.dart';
 
 import '../../../../fakes/some_pending.dart';
+import '../../../../fakes/some_spots.dart';
 
 void main() {
   const left = Duration(minutes: 6);
@@ -19,6 +21,22 @@ void main() {
     expect(somePending().wordsWith(left), 'Pague o Pix');
     expect(somePending().detailWith(left), 'R\$\u{a0}267,30 · Noite do Rock');
     expect(somePending(kind: .card).wordsWith(left), 'Esperando o banco');
+  });
+
+  test('where the person is in a line, and what comes after it', () {
+    final place = somePlace();
+    final line = somePendingPlace(place);
+    expect(line.wordsWith(left), 'Noite do Rock, na fila');
+    expect(
+      line.detailWith(left),
+      'Sua vez por volta das ${place.turnAt.hourWords}',
+    );
+    // The hour may go by before the next answer of the server.
+    expect(line.detailWith(.zero), line.detailWith(left));
+
+    final pass = somePendingPass(somePass());
+    expect(pass.wordsWith(left), 'Chegou a sua vez');
+    expect(pass.detailWith(left), 'Noite do Rock');
   });
 
   test('nobody is asked to pay after the time', () {
@@ -48,6 +66,8 @@ void main() {
         'Os assentos foram soltos',
         'O pagamento chegou depois do prazo',
         'Dinheiro devolvido',
+        'Seu passe da fila venceu',
+        'A fila fechou',
       ],
     );
   });

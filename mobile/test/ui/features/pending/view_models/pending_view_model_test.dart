@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:soldout/domain/models/pending_end.dart';
 import 'package:soldout/domain/models/pending_item.dart';
+import 'package:soldout/domain/models/result.dart';
 import 'package:soldout/domain/models/server_clock.dart';
 import 'package:soldout/domain/use_cases/check_pending_use_case.dart';
 import 'package:soldout/ui/features/pending/view_models/pending_view_model.dart';
@@ -12,9 +13,12 @@ import '../../../../fakes/fake_order_repository.dart';
 import '../../../../fakes/fake_pending_repository.dart';
 import '../../../../fakes/fake_ticket_repository.dart';
 import '../../../../fakes/fake_time.dart';
+import '../../../../fakes/fake_waiting_room_repository.dart';
+import '../../../../fakes/line_follower.dart';
 import '../../../../fakes/some_orders.dart';
 import '../../../../fakes/some_pending.dart';
 import '../../../../fakes/some_seats.dart';
+import '../../../../fakes/some_spots.dart';
 
 void main() {
   const moment = Duration(seconds: 1);
@@ -27,8 +31,10 @@ void main() {
   late FakeHoldRepository holds;
   late FakeOrderRepository orders;
   late FakePendingRepository pending;
+  late FakeWaitingRoomRepository line;
 
   setUp(() {
+    line = FakeWaitingRoomRepository();
     time = FakeTime();
     holds = FakeHoldRepository()..truth = someHold(id: 'hold-9');
     orders = FakeOrderRepository(orders: [someOrder()]);
@@ -46,6 +52,7 @@ void main() {
           holds: holds,
           orders: orders,
           tickets: FakeTicketRepository(),
+          followLine: lineFollower(line: line, pending: pending),
           clock: clock,
         ),
         clock: clock,
@@ -127,6 +134,117 @@ void main() {
 
     expect(viewModel.state.items, isEmpty);
     expect(viewModel.state.over, isNull);
+  });
+
+  group('the line', () {
+    /// Heard 24 seconds before the app opens, to be asked about 6 after.
+    PendingItem placeOf({int position = 4812}) => somePendingPlace(
+      somePlace(
+        position: position,
+        turnAt: now.add(const Duration(minutes: 16)),
+        heardAt: now.subtract(const Duration(seconds: 24)),
+      ),
+    );
+    final pass = somePass(expiresAt: now.add(const Duration(minutes: 15)));
+
+    test('is asked about only when the server said to', () async {
+      final viewModel = await open(items: [placeOf()]);
+      line.answers = [
+        Ok(
+          somePlace(
+            position: 4512,
+            heardAt: now.add(const Duration(seconds: 6)),
+          ),
+        ),
+      ];
+
+      await time.pass(const Duration(seconds: 4));
+      expect(line.questions, 0);
+
+      await time.pass(const Duration(seconds: 2));
+      expect(line.questions, 1);
+      expect(viewModel.state.items.single.place?.position, 4512);
+
+      await time.pass(const Duration(seconds: 28));
+      expect(line.questions, 1);
+      await time.pass(const Duration(seconds: 2));
+      expect(line.questions, 2);
+    });
+
+    test('is asked about at once if the time went by meanwhile', () async {
+      final viewModel = await open(items: [placeOf()]);
+      time.run(viewModel.pause);
+      await time.pass(const Duration(minutes: 5));
+      expect(line.questions, 0);
+
+      time.run(viewModel.resume);
+      await time.pass(moment);
+
+      expect(line.questions, 1);
+    });
+
+    test('with no answer, is asked about again without hurry', () async {
+      await open(items: [placeOf()]);
+
+      await time.pass(const Duration(seconds: 21));
+
+      expect(line.questions, 4);
+    });
+
+    test('that comes to an end is told, once', () async {
+      final viewModel = await open(items: [placeOf()]);
+      line.answers = [Ok(pass)];
+      expect(viewModel.state.hasTurnCome, isFalse);
+
+      await time.pass(const Duration(seconds: 6));
+      expect(viewModel.state.items, [somePendingPass(pass)]);
+      expect(viewModel.state.hasTurnCome, isTrue);
+
+      viewModel.turnTold();
+      await time.pass(const Duration(seconds: 30));
+      expect(viewModel.state.hasTurnCome, isFalse);
+    });
+
+    test('that ends on another screen is told by that one', () async {
+      final viewModel = await open(items: [placeOf()]);
+
+      time.run(() {
+        viewModel.pause();
+        unawaited(pending.keep(somePendingPass(pass)));
+      });
+      await time.pass(moment);
+
+      expect(viewModel.state.items, [somePendingPass(pass)]);
+      expect(viewModel.state.hasTurnCome, isFalse);
+    });
+
+    test('leaves a pass, that is asked about only at its end', () async {
+      final viewModel = await open(items: [somePendingPass(pass)]);
+      expect(viewModel.state.hasTurnCome, isFalse);
+      final questions = line.questions;
+
+      await time.pass(const Duration(minutes: 14, seconds: 58));
+      expect(line.questions, questions);
+      expect(viewModel.state.over, isNull);
+
+      await time.pass(const Duration(seconds: 2));
+      expect(viewModel.state.over?.outcome, PendingOutcome.turnLost);
+      expect(viewModel.state.items, isEmpty);
+    });
+
+    test('does not slow down the news of the bank', () async {
+      await open(
+        items: [
+          somePending(eventId: 'event-2'),
+          placeOf(),
+        ],
+      );
+      final looks = orders.looks;
+
+      await time.pass(const Duration(seconds: 15));
+
+      expect(orders.looks, greaterThanOrEqualTo(looks + 3));
+    });
   });
 
   group('while nobody looks', () {

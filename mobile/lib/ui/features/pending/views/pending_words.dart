@@ -1,5 +1,6 @@
 import 'package:soldout/domain/models/pending_end.dart';
 import 'package:soldout/domain/models/pending_item.dart';
+import 'package:soldout/ui/core/date_words.dart';
 import 'package:soldout/ui/core/money_words.dart';
 
 extension PendingItemWords on PendingItem {
@@ -11,11 +12,14 @@ extension PendingItemWords on PendingItem {
     .pix || .card when left <= Duration.zero => 'O prazo para pagar acabou',
     .pix => 'Pague o Pix',
     .card => 'Esperando o banco',
+    .pass => 'Chegou a sua vez',
+    .line => '$eventTitle, na fila',
   };
 
   /// The name of the event goes at the end, where there is no room for all of
   /// it.
   String detailWith(Duration left) => switch (total) {
+    null when kind == .line => 'Sua vez por volta das ${expiresAt.hourWords}',
     null => eventTitle,
     _? when left <= Duration.zero => 'Conferindo o pagamento…',
     final total? => '${total.words} · $eventTitle',
@@ -32,5 +36,7 @@ extension PendingEndWords on PendingEnd {
     .released => 'Os assentos foram soltos',
     .paidTooLate => 'O pagamento chegou depois do prazo',
     .refunded => 'Dinheiro devolvido',
+    .turnLost => 'Seu passe da fila venceu',
+    .lineClosed => 'A fila fechou',
   };
 }

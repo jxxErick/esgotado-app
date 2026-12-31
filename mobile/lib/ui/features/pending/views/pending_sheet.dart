@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:soldout/domain/models/pending_item.dart';
 import 'package:soldout/ui/core/date_words.dart';
+import 'package:soldout/ui/core/place_words.dart';
 import 'package:soldout/ui/core/widgets/list_row.dart';
 import 'package:soldout/ui/core/widgets/paper_sheet.dart';
 import 'package:soldout/ui/core/widgets/ruled_list.dart';
@@ -34,7 +35,7 @@ class const PendingSheet({
     return ListRow(
       label: item.wordsWith(left),
       support: item.detailWith(left),
-      value: 'até ${item.expiresAt.hourWords}',
+      value: item.place?.ordinal ?? 'até ${item.expiresAt.hourWords}',
       icon: .next,
       onTap: () {
         Navigator.pop(context);
