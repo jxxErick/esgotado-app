@@ -12,6 +12,7 @@ import 'package:soldout/data/models/order_status_api_model.dart';
 import 'package:soldout/data/models/payment_method_api_model.dart';
 import 'package:soldout/data/models/seat_status_api_model.dart';
 import 'package:soldout/data/models/seats_changed_api_model.dart';
+import 'package:soldout/data/models/ticket_status_api_model.dart';
 import 'package:soldout/data/models/ticket_type_api_model.dart';
 import 'package:soldout/data/services/booking_api_service.dart';
 import 'package:soldout/data/services/catalog_api_service.dart';
@@ -695,6 +696,47 @@ void soldoutApiContract(
 
     test('is for who is in', () async {
       expect(_failureOf(await nobody.orders()), isA<SessionEndedFailure>());
+    });
+  });
+
+  group('the tickets', () {
+    test('say all that the wallet and the gate need', () async {
+      final tickets = _valueOf(await booking.tickets());
+
+      expect(tickets, isNotEmpty);
+      for (final ticket in tickets) {
+        expect(ticket.eventId, isNotEmpty);
+        expect(ticket.eventTitle, isNotEmpty);
+        expect(ticket.venueName, isNotEmpty);
+        expect(ticket.city, isNotEmpty);
+        expect(ticket.startsAt.isUtc, isTrue);
+        expect(ticket.sectorName, isNotEmpty);
+        expect(ticket.row, isNotEmpty);
+        expect(ticket.number, greaterThan(0));
+        expect(ticket.ticketType, isNot(TicketTypeApiModel.unknown));
+        expect(ticket.status, TicketStatusApiModel.valid);
+        expect(ticket.checkedInAt, isNull);
+        expect(ticket.code, isNotEmpty);
+      }
+    });
+
+    test('are one for each seat that was bought', () async {
+      final [bought] = _valueOf(await booking.orders());
+      final tickets = _valueOf(await booking.tickets());
+
+      expect({for (final it in tickets) it.eventTitle}, {bought.eventTitle});
+      expect(
+        {for (final it in tickets) (it.row, it.number, it.ticketType)},
+        {for (final it in bought.items) (it.row, it.number, it.ticketType)},
+      );
+      expect({
+        for (final it in tickets) it.ticketId,
+      }, hasLength(tickets.length));
+      expect({for (final it in tickets) it.code}, hasLength(tickets.length));
+    });
+
+    test('are for who is in', () async {
+      expect(_failureOf(await nobody.tickets()), isA<SessionEndedFailure>());
     });
   });
 

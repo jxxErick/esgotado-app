@@ -1,0 +1,24 @@
+{
+  "request": "GET /api/booking/tickets",
+  "signed": true,
+  "status": 200,
+  "contentType": "application/json",
+  "body": [
+    {
+      "ticketId": "00000000-0000-4000-8000-000000000034",
+      "orderId": "00000000-0000-4000-8000-000000000017",
+      "eventId": "00000000-0000-4000-8000-000000000001",
+      "eventTitle": "Forró do Sertão",
+      "venueName": "Casa do Baião",
+      "city": "João Pessoa",
+      "startsAt": "2035-03-18T01:00:00Z",
+      "sectorName": "Plateia",
+      "row": "A",
+      "number": 1,
+      "ticketType": "FULL",
+      "code": "code-2",
+      "status": "VALID",
+      "checkedInAt": null
+    }
+  ]
+}

@@ -88,6 +88,7 @@ const SIGN_OF_LIFE = ":keep-alive\n\n";
 const HOLDS = "/api/booking/holds";
 const ORDERS = "/api/booking/orders";
 const PAYMENTS = "/api/payments/orders";
+const TICKETS = "/api/booking/tickets";
 const recordings = new Map();
 const seen = new Map();
 
@@ -218,7 +219,7 @@ async function recordHolds(token) {
   });
 }
 
-/** From the seats to the Pix, with a coupon on the way. Next to it, an order of long ago, which was paid. */
+/** From the seats to the Pix, with a coupon on the way. Next to it, an order of long ago, which was paid: its ticket. */
 async function recordOrders(token) {
   const { body: all } = await call("GET", ORDERS, { token });
   const paid = all.find((order) => order.eventTitle === BOUGHT && order.status === "CONFIRMED");
@@ -254,6 +255,9 @@ async function recordOrders(token) {
   await record("orders_with_another", ORDERS, 200, { token, after: "order", ...only(orderId, paid.orderId) });
   await awaitPayment(token, orderId, ["AWAITING_PAYMENT"]);
   await record("payment", `${PAYMENTS}/${orderId}`, 200, { token, after: "order" });
+
+  await record("tickets_signed_out", TICKETS, 401);
+  await record("tickets", TICKETS, 200, { token, ...only(paid.orderId) });
 }
 
 /**
