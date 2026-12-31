@@ -326,7 +326,9 @@ GoRoute _accountRoute(ScrollController scroll, AppConfig config) => GoRoute(
       create: (context) => AccountViewModel(
         sessions: context.read(),
         pending: context.read(),
+        tickets: context.read(),
         signOut: context.read(),
+        clock: context.read(),
       ),
       builder: (context, _) => AccountScreen(
         viewModel: context.read(),

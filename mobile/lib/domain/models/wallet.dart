@@ -25,6 +25,13 @@ class const Wallet({
       if (event.isOverAt(now)) event,
   ];
 
+  /// How many may still open a door.
+  int countOfUse(DateTime now) =>
+      aheadOf(now)
+          .expand((event) => event.tickets)
+          .where((ticket) => ticket.status != .used)
+          .length;
+
   EventTickets? of(String eventId) =>
       events.where((event) => event.eventId == eventId).firstOrNull;
 }

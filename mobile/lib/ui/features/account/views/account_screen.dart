@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:soldout/domain/models/sign_in_page.dart';
 import 'package:soldout/ui/core/theme/app_metrics.dart';
 import 'package:soldout/ui/core/theme/app_text.dart';
+import 'package:soldout/ui/core/widgets/adaptive_confirm.dart';
 import 'package:soldout/ui/core/widgets/list_row.dart';
 import 'package:soldout/ui/core/widgets/passing_notice.dart';
 import 'package:soldout/ui/core/widgets/ruled_list.dart';
@@ -78,8 +79,27 @@ class const AccountScreen({
   void _open(SignInPage page) => unawaited(viewModel.signIn.execute(page));
 
   Future<void> _signOut(BuildContext context) async {
+    final tickets = viewModel.ticketsAtStake;
+    if (tickets > 0 && !await _isSure(context, tickets)) return;
     await viewModel.signOut.execute();
     if (!context.mounted) return;
     showPassingNotice(context, 'Você saiu da conta neste aparelho.');
+  }
+
+  /// Without them there is nothing to ask: coming in again gives it all back.
+  /// But at the door of a show there may be no internet to come in with.
+  Future<bool> _isSure(BuildContext context, int tickets) {
+    final theyLeave = tickets == 1
+        ? 'O ingresso guardado sai'
+        : 'Os $tickets ingressos guardados saem';
+    return confirmFirst(
+      context,
+      title: 'Sair deste aparelho?',
+      detail:
+          '$theyLeave daqui também. Para abrir de novo, você vai precisar de '
+          'internet e do seu login.',
+      yes: 'Sair',
+      no: 'Ficar',
+    );
   }
 }

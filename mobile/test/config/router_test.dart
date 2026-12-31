@@ -455,9 +455,15 @@ void main() {
       await tester.ensureVisible(find.text('Sair deste aparelho'));
       await settleForReal(tester);
       await touch(tester, 'Sair deste aparelho');
+      // There are the tickets of the demo too, and they are worth a question.
+      await touch(tester, 'Sair');
 
       expect(find.text('Você saiu da conta neste aparelho.'), findsOneWidget);
       expect(find.text('1 assento guardado'), findsNothing);
+      router.go('/ingressos');
+      await settleForReal(tester);
+      expect(find.text('Entre para ver seus ingressos.'), findsOneWidget);
+      expect(find.text('Riso Solto'), findsNothing);
     });
 
     testWidgets('opens the bank, that is a page of the site', (tester) async {

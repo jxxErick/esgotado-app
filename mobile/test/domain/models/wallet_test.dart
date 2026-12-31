@@ -30,6 +30,33 @@ void main() {
     expect(wallet.behind(morning), [tonight, before]);
   });
 
+  test('counts the tickets that may still open a door', () {
+    final alone = someTickets(
+      startsAt: starts,
+      tickets: [
+        aTicket('C7', usedAt: starts),
+        aTicket('C8'),
+      ],
+    );
+
+    expect(wallet.countOfUse(starts), 4);
+    expect(Wallet(events: [before, alone]).countOfUse(starts), 1);
+    expect(const Wallet().countOfUse(starts), 0);
+  });
+
+  test('opens at the first ticket that nobody used', () {
+    int firstOf(List<bool> used) => someTickets(
+      tickets: [
+        for (final (index, isUsed) in used.indexed)
+          aTicket('C$index', usedAt: isUsed ? starts : null),
+      ],
+    ).firstOfUse;
+
+    expect(firstOf([false, false]), 0);
+    expect(firstOf([true, true, false]), 2);
+    expect(firstOf([true, true]), 0);
+  });
+
   test('finds the tickets of an event', () {
     expect(wallet.of('event-2'), after);
     expect(wallet.of('event-9'), isNull);

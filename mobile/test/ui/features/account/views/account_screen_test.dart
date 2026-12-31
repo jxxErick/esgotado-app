@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:soldout/domain/models/failure.dart';
 import 'package:soldout/domain/models/result.dart';
+import 'package:soldout/domain/models/server_clock.dart';
 import 'package:soldout/domain/models/session.dart';
 import 'package:soldout/domain/models/sign_in_page.dart';
+import 'package:soldout/domain/models/wallet.dart';
 import 'package:soldout/domain/use_cases/sign_out_use_case.dart';
 import 'package:soldout/ui/core/widgets/action_button.dart';
 import 'package:soldout/ui/features/account/view_models/account_view_model.dart';
@@ -18,16 +20,20 @@ import '../../../../fakes/fake_seat_repository.dart';
 import '../../../../fakes/fake_session_repository.dart';
 import '../../../../fakes/fake_ticket_repository.dart';
 import '../../../../fakes/some_pending.dart';
+import '../../../../fakes/some_tickets.dart';
 import '../../../for_everyone.dart';
 
 void main() {
+  final starts = DateTime.utc(2027, 1, 17);
   late FakeSessionRepository sessions;
   late FakePendingRepository pending;
+  late FakeTicketRepository tickets;
   late List<String> asked;
 
   setUp(() {
     sessions = FakeSessionRepository();
     pending = FakePendingRepository();
+    tickets = FakeTicketRepository();
     asked = [];
   });
 
@@ -40,14 +46,16 @@ void main() {
     final viewModel = AccountViewModel(
       sessions: sessions,
       pending: pending,
+      tickets: tickets,
       signOut: SignOutUseCase(
         sessions: sessions,
         seats: FakeSeatRepository(),
         holds: FakeHoldRepository(),
         orders: FakeOrderRepository(),
         pending: pending,
-        tickets: FakeTicketRepository(),
+        tickets: tickets,
       ),
+      clock: ServerClock()..learn(starts, trip: Duration.zero),
     );
     addTearDown(viewModel.dispose);
     after?.call(viewModel);
@@ -167,6 +175,48 @@ void main() {
     expect(find.text('ana@example.com'), findsNothing);
     expect(buttonOf(tester, 'Entrar').onPressed, isNotNull);
     await tester.pumpAndSettle();
+  });
+
+  group('with tickets on the phone', () {
+    Future<void> leave(WidgetTester tester, {int count = 2}) async {
+      tickets.wallet = Wallet(
+        events: [
+          someTickets(
+            startsAt: starts,
+            tickets: [aTicket('C7'), aTicket('C8')].take(count).toList(),
+          ),
+        ],
+      );
+      await pumpScreen(tester, screenOf(whoIsIn: FakeSessionRepository.ana));
+      await touch(tester, 'Sair deste aparelho');
+    }
+
+    testWidgets('asks before erasing them', (tester) async {
+      await leave(tester);
+      expect(find.text('Sair deste aparelho?'), findsOneWidget);
+      expect(
+        find.textContaining('Os 2 ingressos guardados saem daqui também.'),
+        findsOneWidget,
+      );
+
+      await touch(tester, 'Ficar');
+      expect(find.text('ana@example.com'), findsOneWidget);
+      expect(tickets.wallet.events, hasLength(1));
+
+      await touch(tester, 'Sair deste aparelho');
+      await touch(tester, 'Sair');
+      expect(find.text('ana@example.com'), findsNothing);
+      expect(tickets.wallet.events, isEmpty);
+    });
+
+    testWidgets('speaks of a single one in the singular', (tester) async {
+      await leave(tester, count: 1);
+
+      expect(
+        find.textContaining('O ingresso guardado sai daqui também.'),
+        findsOneWidget,
+      );
+    });
   });
 
   testWidgets('an account with no e-mail has no empty line', (tester) async {

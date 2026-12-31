@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:soldout/domain/models/failure.dart';
 import 'package:soldout/domain/models/result.dart';
+import 'package:soldout/domain/models/server_clock.dart';
 import 'package:soldout/domain/models/sign_in_page.dart';
+import 'package:soldout/domain/models/wallet.dart';
 import 'package:soldout/domain/use_cases/sign_out_use_case.dart';
 import 'package:soldout/ui/features/account/view_models/account_state.dart';
 import 'package:soldout/ui/features/account/view_models/account_view_model.dart';
@@ -15,28 +17,36 @@ import '../../../../fakes/fake_seat_repository.dart';
 import '../../../../fakes/fake_session_repository.dart';
 import '../../../../fakes/fake_ticket_repository.dart';
 import '../../../../fakes/some_pending.dart';
+import '../../../../fakes/some_tickets.dart';
 
 void main() {
   const ana = FakeSessionRepository.ana;
+  final starts = DateTime.utc(2027, 1, 17);
   late FakeSessionRepository sessions;
   late FakePendingRepository pending;
+  late FakeTicketRepository tickets;
+  late ServerClock clock;
 
   setUp(() {
     sessions = FakeSessionRepository();
     pending = FakePendingRepository();
+    tickets = FakeTicketRepository();
+    clock = ServerClock()..learn(starts, trip: Duration.zero);
   });
 
   AccountViewModel ofTheAccount() => AccountViewModel(
     sessions: sessions,
     pending: pending,
+    tickets: tickets,
     signOut: SignOutUseCase(
       sessions: sessions,
       seats: FakeSeatRepository(),
       holds: FakeHoldRepository(),
       orders: FakeOrderRepository(),
       pending: pending,
-      tickets: FakeTicketRepository(),
+      tickets: tickets,
     ),
+    clock: clock,
   );
 
   AccountViewModel open() {
@@ -128,6 +138,24 @@ void main() {
     await viewModel.signOut.execute();
 
     expect(viewModel.state, const AccountState());
+  });
+
+  test('counts the tickets that would leave too, while they matter', () async {
+    sessions.session.value = ana;
+    tickets.wallet = Wallet(events: [someTickets(startsAt: starts)]);
+    final viewModel = open();
+    await pumpEventQueue();
+    expect(viewModel.ticketsAtStake, 2);
+
+    // On the next day.
+    clock.learn(starts.add(const Duration(days: 1)), trip: Duration.zero);
+    expect(viewModel.ticketsAtStake, 0);
+
+    clock.learn(starts, trip: Duration.zero);
+    await viewModel.signOut.execute();
+    await pumpEventQueue();
+    expect(viewModel.ticketsAtStake, 0);
+    expect(tickets.wallet.events, isEmpty);
   });
 
   test('a login that ends by itself is told too', () {

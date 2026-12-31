@@ -19,8 +19,8 @@ class const SignOutArea({required final VoidCallback onSignOut, super.key})
       ),
       // The site, in the browser of this same phone, may go out with the app.
       Text(
-        'Sair apaga daqui o seu login. Em outros aparelhos, você continua na '
-        'conta.',
+        'Sair apaga daqui o seu login e os ingressos guardados. Em outros '
+        'aparelhos, você continua na conta.',
         style: AppText.supportOf(context),
       ),
     ],
