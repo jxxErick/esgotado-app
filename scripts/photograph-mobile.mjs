@@ -5,7 +5,8 @@
 // node scripts/photograph-mobile.mjs iphone mobile/build/ios/iphonesimulator/Runner.app photos
 //
 // On Android it finds each thing by its name, as TalkBack does, and touches it. It also buys a ticket, and kills the app
-// twice on the way: the purchase has to go on from where it was.
+// twice on the way: the purchase has to go on from where it was. In the end it opens the app in airplane mode, and the
+// tickets have to be there.
 //
 // Nothing outside the simulator can touch an iPhone, so there the app opens again at each address, and the debug build
 // tells what a screen reader would say. The purchase is with run-mobile-journeys.mjs, from inside the app.
@@ -39,7 +40,7 @@ const SCREENS = [
     name: "ingressos",
     route: "/ingressos",
     touch: ["Voltar", "Voltar", "Ingressos"],
-    says: "Por enquanto, seus ingressos",
+    says: "Entre para ver seus ingressos",
   },
   { name: "conta", route: "/conta", touch: ["Conta"], says: "Isto é uma demonstração" },
   // Who is in is no address to open: only a touch gets here
@@ -64,6 +65,9 @@ const SCREENS = [
   // The bank of the demo pays by itself, half a minute after the app opens
   { name: "pago", touch: ["Pague o Pix"], says: "Ver ingressos" },
   { name: "pedidos", touch: ["Fechar", "Conta", "Meus pedidos"], says: "Confirmado" },
+  { name: "carteira", touch: ["Ingressos"], says: "Guardados neste aparelho" },
+  { name: "eventos-sem-internet", flies: true, dies: true, touch: [], says: "Última lista" },
+  { name: "ingresso-sem-internet", flies: true, touch: ["Ver ingressos", "Riso Solto"], says: "QR code do ingresso" },
 ];
 const SERVICE = new URL("http://127.0.0.1:8181");
 // Who draws each thing on Android, and what opens it
@@ -83,6 +87,7 @@ const android = {
   pids: [],
 
   async start(apk) {
+    this.version = Number(adb("shell", "getprop ro.build.version.sdk"));
     adb("install", "-r", apk);
     // On a slow machine a service of the emulator may stop, and Android would tell it in a window over the app
     adb("shell", "settings put global hide_error_dialogs 1");
@@ -97,9 +102,15 @@ const android = {
     this.pids.push(await until("o app", pidOnAndroid));
   },
 
-  canGoTo: () => true,
+  /** Before Android 11 there is no command for the airplane mode. */
+  canGoTo({ flies }) {
+    return !flies || this.version >= 30;
+  },
 
-  async goTo({ dies, touch, says }) {
+  async goTo({ flies = false, dies, touch, says }) {
+    if (flies) {
+      this.takeOff();
+    }
     if (dies) {
       adb("shell", `am force-stop ${APP}`);
       await this.open();
@@ -113,7 +124,16 @@ const android = {
       }
     }
     await find(THE_APP, (name) => name.includes(says), says);
-    holdTheStatusBar();
+    holdTheStatusBar(flies);
+  },
+
+  /** However this ends, the phone has its network back. */
+  takeOff() {
+    if (!this.isFlying) {
+      this.isFlying = true;
+      process.once("exit", () => adb("shell", "cmd connectivity airplane-mode disable"));
+      adb("shell", "cmd connectivity airplane-mode enable");
+    }
   },
 
   /** The page of the app in the settings: every Android has one, with the icon and the name. */
@@ -288,12 +308,14 @@ function find(place, isIt, what) {
  * With the same time and icons, so that two photos only differ in what the app drew. Again on every screen, for the bar
  * does not hear this while it is starting, and forgets it if it starts over.
  */
-function holdTheStatusBar() {
+function holdTheStatusBar(flies) {
   const commands = [
     "enter",
     "clock -e hhmm 0941",
     "battery -e level 100 -e plugged false",
-    "network -e wifi show -e level 4 -e fully true -e mobile hide",
+    flies
+      ? "network -e airplane show -e wifi hide -e mobile hide"
+      : "network -e airplane hide -e wifi show -e level 4 -e fully true -e mobile hide",
     "notifications -e visible false",
   ].map((command) => `am broadcast -a com.android.systemui.demo -e command ${command}`);
   adb("shell", ["settings put global sysui_demo_allowed 1", ...commands].join("; "));
