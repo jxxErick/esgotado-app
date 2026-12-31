@@ -17,10 +17,12 @@ import 'package:soldout/data/repositories/live_seat_repository.dart';
 import 'package:soldout/data/repositories/order_repository.dart';
 import 'package:soldout/data/repositories/pending_repository.dart';
 import 'package:soldout/data/repositories/remote_order_repository.dart';
+import 'package:soldout/data/repositories/remote_waiting_room_repository.dart';
 import 'package:soldout/data/repositories/seat_repository.dart';
 import 'package:soldout/data/repositories/session_repository.dart';
 import 'package:soldout/data/repositories/settings_repository.dart';
 import 'package:soldout/data/repositories/ticket_repository.dart';
+import 'package:soldout/data/repositories/waiting_room_repository.dart';
 import 'package:soldout/data/services/booking_api_service.dart';
 import 'package:soldout/data/services/catalog_api_service.dart';
 import 'package:soldout/data/services/database/app_database.dart';
@@ -35,6 +37,7 @@ import 'package:soldout/data/services/share_service.dart';
 import 'package:soldout/data/services/vault_service.dart';
 import 'package:soldout/domain/models/server_clock.dart';
 import 'package:soldout/domain/use_cases/check_pending_use_case.dart';
+import 'package:soldout/domain/use_cases/follow_line_use_case.dart';
 import 'package:soldout/domain/use_cases/hold_seats_use_case.dart';
 import 'package:soldout/domain/use_cases/place_order_use_case.dart';
 import 'package:soldout/domain/use_cases/sign_out_use_case.dart';
@@ -43,7 +46,7 @@ import 'package:soldout/domain/use_cases/sign_out_use_case.dart';
 /// here someone knows who answers.
 ///
 /// It takes the time of reading the safe: the first screen already knows who is
-/// in, and what had been chosen.
+/// in, what had been chosen, and how the lines were going.
 Future<List<SingleChildWidget>> buildDependencies({
   required AppConfig config,
   required http.Client network,
@@ -60,7 +63,7 @@ Future<List<SingleChildWidget>> buildDependencies({
     clock: clock,
   );
   final pending = DatabasePendingRepository(database: database);
-  await (sessions.restore(), pending.restore()).wait;
+  final (_, places) = await (sessions.restore(), pending.restore()).wait;
   final signed = ApiHttpClient(
     siteUrl: config.siteUrl,
     inner: buildClient(network: network, clock: clock, tokens: sessions),
@@ -94,6 +97,13 @@ Future<List<SingleChildWidget>> buildDependencies({
     Provider<HoldRepository>(
       create: (_) => IdempotentHoldRepository(booking: booking, clock: clock),
     ),
+    Provider<WaitingRoomRepository>(
+      create: (_) => RemoteWaitingRoomRepository(
+        booking: booking,
+        clock: clock,
+        known: places,
+      ),
+    ),
     Provider<OrderRepository>(
       create: (_) => RemoteOrderRepository(
         booking: booking,
@@ -112,8 +122,19 @@ Future<List<SingleChildWidget>> buildDependencies({
       create: (_) => DatabaseSettingsRepository(database: database),
     ),
     Provider(
-      create: (context) =>
-          HoldSeatsUseCase(holds: context.read(), pending: context.read()),
+      create: (context) => FollowLineUseCase(
+        line: context.read(),
+        events: context.read(),
+        pending: context.read(),
+      ),
+    ),
+    Provider(
+      create: (context) => HoldSeatsUseCase(
+        holds: context.read(),
+        pending: context.read(),
+        line: context.read(),
+        followLine: context.read(),
+      ),
     ),
     Provider(
       create: (context) =>
@@ -125,6 +146,7 @@ Future<List<SingleChildWidget>> buildDependencies({
         holds: context.read(),
         orders: context.read(),
         tickets: context.read(),
+        followLine: context.read(),
         clock: clock,
       ),
     ),
@@ -132,6 +154,7 @@ Future<List<SingleChildWidget>> buildDependencies({
       create: (context) => SignOutUseCase(
         sessions: context.read(),
         seats: context.read(),
+        line: context.read(),
         holds: context.read(),
         orders: context.read(),
         pending: context.read(),
