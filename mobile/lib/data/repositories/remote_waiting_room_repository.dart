@@ -22,16 +22,26 @@ class RemoteWaitingRoomRepository({
     for (final place in known) place.eventId: place,
   });
 
+  /// Another one after each person that leaves: what comes to the one before is
+  /// not to be kept.
+  var _person = Object();
+
   @override
   ValueListenable<Map<String, LineSpot>> get spots => _spots;
 
   @override
-  Future<Result<LineSpot>> join(String eventId) async =>
-      _hear(eventId, await _booking.joinLine(eventId));
+  Future<Result<LineSpot>> join(String eventId) async {
+    final person = _person;
+    final answer = await _booking.joinLine(eventId);
+    if (person != _person) return const Failed(SessionEndedFailure());
+    return _hear(eventId, answer);
+  }
 
   @override
   Future<Result<LineSpot>> find(String eventId) async {
+    final person = _person;
     final answer = await _booking.findInLine(eventId);
+    if (person != _person) return const Failed(SessionEndedFailure());
     final lost = switch (answer) {
       Failed(failure: ServerFailure(status: 404)) => _lostTurnIn(eventId),
       _ => null,
@@ -40,7 +50,10 @@ class RemoteWaitingRoomRepository({
   }
 
   @override
-  void forget() => _spots.value = const {};
+  void forget() {
+    _person = Object();
+    _spots.value = const {};
+  }
 
   Result<LineSpot> _hear(String eventId, Result<WaitingRoomApiModel> answer) {
     switch (answer) {

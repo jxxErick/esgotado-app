@@ -224,6 +224,24 @@ void main() {
     );
   });
 
+  test('an answer to who has left is of nobody', () async {
+    for (final (question, answer) in [
+      (join, () => wait(4812)),
+      (find, letIn),
+      (find, () => refuse(404, 'not-found')),
+    ]) {
+      line = open(known: [somePlace()]);
+      now = DateTime.utc(2027, 1, 10, 13, 25);
+      answers.add(answer);
+
+      final asking = question();
+      line.forget();
+
+      expect(await asking, const SessionEndedFailure());
+      expect(line.spots.value, isEmpty);
+    }
+  });
+
   test('a line that closed has no places', () async {
     line = open(known: [somePlace()]);
     answers.add(() => refuse(422, 'business-rule'));
