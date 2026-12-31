@@ -264,6 +264,7 @@ GoRoute _orderRoute(AppConfig config) => GoRoute(
         orderId: _idIn(state),
         orders: context.read(),
         pending: context.read(),
+        tickets: context.read(),
         sessions: context.read(),
         clock: context.read(),
       );

@@ -124,6 +124,7 @@ Future<List<SingleChildWidget>> buildDependencies({
         pending: context.read(),
         holds: context.read(),
         orders: context.read(),
+        tickets: context.read(),
         clock: clock,
       ),
     ),

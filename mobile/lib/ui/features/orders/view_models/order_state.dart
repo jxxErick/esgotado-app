@@ -23,6 +23,9 @@ class const OrderState({
 
   /// It was approved in front of the person, who sees it happen.
   final bool wasPaidHere = false,
+
+  /// Whether what was paid for is already on the phone. Null until it is known.
+  final bool? hasTickets,
 }) with _$OrderState {
   bool get isAwaitingPayment => order?.status == .awaitingPayment;
 

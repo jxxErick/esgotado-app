@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:soldout/domain/models/order.dart';
-import 'package:soldout/ui/core/theme/app_colors.dart';
 import 'package:soldout/ui/core/theme/app_metrics.dart';
 import 'package:soldout/ui/core/theme/app_motion.dart';
 import 'package:soldout/ui/core/theme/app_text.dart';
@@ -18,6 +17,9 @@ class const PaidPage({
 
   /// The person has just paid. Who opens it later finds the stub on the ground.
   required final bool isNews,
+
+  /// Null while it is not known.
+  required final bool? hasTickets,
   required final VoidCallback onSeeTickets,
   super.key,
 }) extends StatefulWidget {
@@ -62,45 +64,60 @@ class _PaidPageState extends State<PaidPage> with TickerProviderStateMixin {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final Order(ticketEmail: email, :seats) = widget.order;
-    final theyGo = seats.length == 1 ? 'Ele também vai' : 'Eles também vão';
-    return FadeTransition(
-      opacity: _arriving,
-      child: Column(
-        children: [
-          Expanded(
-            child: PaidTicket(
-              order: widget.order,
-              now: widget.now,
-              isNews: widget.isNews,
-              tearing: MediaQuery.disableAnimationsOf(context)
-                  ? kAlwaysCompleteAnimation
-                  : _tearing,
-            ),
+  Widget build(BuildContext context) => FadeTransition(
+    opacity: _arriving,
+    child: Column(
+      children: [
+        Expanded(
+          child: PaidTicket(
+            order: widget.order,
+            now: widget.now,
+            isNews: widget.isNews,
+            tearing: MediaQuery.disableAnimationsOf(context)
+                ? kAlwaysCompleteAnimation
+                : _tearing,
           ),
-          BottomArea(
-            isBare: true,
-            child: Column(
-              crossAxisAlignment: .stretch,
-              spacing: AppSpacing.md,
-              children: [
-                if (email != null)
-                  Text(
-                    '$theyGo por e-mail para $email.',
+        ),
+        BottomArea(
+          isBare: true,
+          child: Column(
+            crossAxisAlignment: .stretch,
+            spacing: AppSpacing.md,
+            children: [
+              if (_whereTheyAre case final words?)
+                // It has its place from the start, for nothing to jump when the
+                // tickets arrive.
+                Visibility(
+                  visible: widget.hasTickets != null,
+                  maintainState: true,
+                  maintainAnimation: true,
+                  maintainSize: true,
+                  child: Text(
+                    words,
                     textAlign: .center,
-                    style: AppText.bodyOf(context)
-                        .copyWith(color: AppColors.inkSoft),
+                    style: AppText.supportOf(context),
                   ),
-                ActionButton(
-                  label: 'Ver ingressos',
-                  onPressed: widget.onSeeTickets,
                 ),
-              ],
-            ),
+              ActionButton(
+                label: 'Ver ingressos',
+                onPressed: widget.onSeeTickets,
+              ),
+            ],
           ),
-        ],
-      ),
-    );
+        ),
+      ],
+    ),
+  );
+
+  String? get _whereTheyAre {
+    final Order(ticketEmail: email, :seats) = widget.order;
+    final isOne = seats.length == 1;
+    return switch (widget.hasTickets ?? true) {
+      true when isOne => 'Guardado no celular: abre sem internet.',
+      true => 'Guardados no celular: abrem sem internet.',
+      false when email == null => null,
+      false when isOne => 'Ele também vai por e-mail para $email.',
+      false => 'Eles também vão por e-mail para $email.',
+    };
   }
 }

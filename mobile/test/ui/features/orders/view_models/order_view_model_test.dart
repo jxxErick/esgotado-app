@@ -11,6 +11,7 @@ import 'package:soldout/ui/features/orders/view_models/order_view_model.dart';
 import '../../../../fakes/fake_order_repository.dart';
 import '../../../../fakes/fake_pending_repository.dart';
 import '../../../../fakes/fake_session_repository.dart';
+import '../../../../fakes/fake_ticket_repository.dart';
 import '../../../../fakes/fake_time.dart';
 import '../../../../fakes/some_orders.dart';
 import '../../../../fakes/some_pending.dart';
@@ -26,6 +27,7 @@ void main() {
   late FakeTime time;
   late FakeOrderRepository orders;
   late FakePendingRepository pending;
+  late FakeTicketRepository tickets;
   late FakeSessionRepository sessions;
   late OrderViewModel viewModel;
 
@@ -39,6 +41,7 @@ void main() {
       orderId: 'order-1',
       orders: orders,
       pending: pending,
+      tickets: tickets,
       sessions: sessions,
       clock: ServerClock()..learn(now, trip: Duration.zero),
     ),
@@ -48,6 +51,7 @@ void main() {
     time = FakeTime();
     orders = FakeOrderRepository(orders: [someOrder()]);
     pending = FakePendingRepository();
+    tickets = FakeTicketRepository();
     sessions = FakeSessionRepository(whoIsIn: FakeSessionRepository.ana);
     viewModel = open();
   });
@@ -121,6 +125,31 @@ void main() {
     final looks = orders.looks;
     await time.pass(const Duration(minutes: 1));
     expect(orders.looks, looks);
+  });
+
+  test('brings the tickets to the phone once it is paid', () async {
+    await load();
+    expect(tickets.questions, 0);
+
+    final slow = Completer<void>();
+    tickets.delay = slow.future;
+    orders.change('order-1', .confirmed);
+    await time.pass(round);
+    expect(tickets.questions, 1);
+    expect(state().order?.status, OrderStatus.confirmed);
+    expect(state().hasTickets, isNull);
+
+    slow.complete();
+    await time.pass(moment);
+    expect(state().hasTickets, isTrue);
+  });
+
+  test('says when they did not come', () async {
+    tickets.failure = const OfflineFailure();
+    orders.change('order-1', .confirmed);
+    await load();
+
+    expect(state().hasTickets, isFalse);
   });
 
   test('one that was paid before is no news', () async {

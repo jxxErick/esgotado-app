@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:soldout/data/repositories/hold_repository.dart';
 import 'package:soldout/data/repositories/order_repository.dart';
 import 'package:soldout/data/repositories/pending_repository.dart';
+import 'package:soldout/data/repositories/ticket_repository.dart';
 import 'package:soldout/domain/models/failure.dart';
 import 'package:soldout/domain/models/hold.dart';
 import 'package:soldout/domain/models/order.dart';
@@ -15,14 +18,20 @@ class const CheckPendingUseCase({
   required final PendingRepository _pending,
   required final HoldRepository _holds,
   required final OrderRepository _orders,
+  required final TicketRepository _tickets,
   required final ServerClock _clock,
 }) {
   /// How it ended, and then it is not pending anymore. Null while it goes on:
   /// with no internet, what the phone knew is still what there is.
-  Future<PendingEnd?> call(PendingItem item) => switch (item.kind) {
-    .hold => _checkSeats(item),
-    .pix || .card => _checkOrder(item),
-  };
+  Future<PendingEnd?> call(PendingItem item) async {
+    final end = await switch (item.kind) {
+      .hold => _checkSeats(item),
+      .pix || .card => _checkOrder(item),
+    };
+    // There may be no internet when the person goes looking for them.
+    if (end?.outcome == .paid) unawaited(_tickets.refresh());
+    return end;
+  }
 
   Future<PendingEnd?> _checkSeats(PendingItem item) async {
     // They may have an order, made on the site or in an answer that got lost.

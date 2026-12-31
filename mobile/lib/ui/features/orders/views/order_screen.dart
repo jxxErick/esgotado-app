@@ -109,6 +109,7 @@ class const OrderScreen({
           order: order,
           now: viewModel.now,
           isNews: viewModel.state.wasPaidHere,
+          hasTickets: viewModel.state.hasTickets,
           onSeeTickets: onSeeTickets,
         ),
         _ => OrderOverPage(

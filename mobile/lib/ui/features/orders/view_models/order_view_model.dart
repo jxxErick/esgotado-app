@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:soldout/data/repositories/order_repository.dart';
 import 'package:soldout/data/repositories/pending_repository.dart';
 import 'package:soldout/data/repositories/session_repository.dart';
+import 'package:soldout/data/repositories/ticket_repository.dart';
 import 'package:soldout/domain/models/failure.dart';
 import 'package:soldout/domain/models/order.dart';
 import 'package:soldout/domain/models/pix_charge.dart';
@@ -17,6 +18,7 @@ class OrderViewModel({
   required final String _orderId,
   required final OrderRepository _orders,
   required final PendingRepository _pending,
+  required final TicketRepository _tickets,
   required final SessionRepository _sessions,
   required final ServerClock _clock,
 }) extends StateNotifier<OrderState> {
@@ -109,7 +111,15 @@ class OrderViewModel({
           state.wasPaidHere ||
           before?.status == .awaitingPayment && order.status == .confirmed,
     );
+    if (order.status == .confirmed) unawaited(_bringTickets());
     await _pending.follow(order);
+  }
+
+  /// The server makes them together with the approval, and the person may be on
+  /// the way to a place with no internet.
+  Future<void> _bringTickets() async {
+    final answer = await _tickets.refresh();
+    state = state.copyWith(hasTickets: answer is Ok);
   }
 
   void _askLater() {

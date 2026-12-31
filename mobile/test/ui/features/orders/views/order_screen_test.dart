@@ -21,6 +21,7 @@ import 'package:soldout/ui/features/orders/views/order_screen.dart';
 import '../../../../fakes/fake_order_repository.dart';
 import '../../../../fakes/fake_pending_repository.dart';
 import '../../../../fakes/fake_session_repository.dart';
+import '../../../../fakes/fake_ticket_repository.dart';
 import '../../../../fakes/some_orders.dart';
 import '../../../../fakes/some_seats.dart';
 import '../../../for_everyone.dart';
@@ -28,6 +29,7 @@ import '../../../for_everyone.dart';
 Future<void> main() async {
   late FakeOrderRepository orders;
   late FakePendingRepository pending;
+  late FakeTicketRepository tickets;
   late FakeSessionRepository sessions;
   late List<String> asked;
   late List<OrderViewModel> open;
@@ -35,6 +37,7 @@ Future<void> main() async {
   void start() {
     orders = FakeOrderRepository(orders: [someOrder()]);
     pending = FakePendingRepository();
+    tickets = FakeTicketRepository();
     sessions = FakeSessionRepository(whoIsIn: FakeSessionRepository.ana);
     asked = [];
     open = [];
@@ -51,6 +54,7 @@ Future<void> main() async {
       orderId: 'order-1',
       orders: orders,
       pending: pending,
+      tickets: tickets,
       sessions: sessions,
       clock: ServerClock()..learn(at ?? now, trip: Duration.zero),
     );
@@ -121,7 +125,8 @@ Future<void> main() async {
       orders.change('order-1', .confirmed);
       return screenOf();
     });
-    testForEveryone('when a lot is paid', () {
+    testForEveryone('when a lot is paid, and is not here yet', () {
+      tickets.failure = const OfflineFailure();
       orders.orders = [
         someOrder(
           status: .confirmed,
@@ -525,7 +530,7 @@ Future<void> main() async {
       expect(calls, isEmpty);
     });
 
-    testWidgets('says what was bought, and where it goes', (tester) async {
+    testWidgets('says what was bought, and that it is here', (tester) async {
       orders.orders = [
         someOrder(status: .confirmed, startsAt: DateTime(2027, 1, 16, 21)),
       ];
@@ -543,7 +548,7 @@ Future<void> main() async {
         findsOneWidget,
       );
       expect(
-        find.text('Eles também vão por e-mail para ana@example.com.'),
+        find.text('Guardados no celular: abrem sem internet.'),
         findsOneWidget,
       );
       expect(find.byType(DeadlineStrip), findsNothing);
@@ -554,12 +559,51 @@ Future<void> main() async {
       expect(asked, ['tickets', 'back']);
     });
 
+    testWidgets('when it is not here, says where else it goes', (tester) async {
+      tickets.failure = const OfflineFailure();
+      orders.orders = [someOrder(status: .confirmed)];
+      await show(tester);
+
+      expect(
+        find.text('Eles também vão por e-mail para ana@example.com.'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Guardado'), findsNothing);
+    });
+
+    testWidgets('nothing jumps when the tickets arrive', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final slow = Completer<void>();
+      tickets.delay = slow.future;
+      orders.orders = [someOrder(status: .confirmed)];
+      await show(tester);
+      final here = find.bySemanticsLabel(RegExp('^Guardados no celular'));
+      double stub() => tester.getRect(find.byType(TearingTicket)).bottom;
+      final before = stub();
+      expect(here, findsNothing);
+
+      slow.complete();
+      await tester.pump();
+      await tester.pump();
+
+      expect(here, findsOneWidget);
+      expect(stub(), before);
+      semantics.dispose();
+    });
+
     testWidgets('speaks of a single ticket in the singular', (tester) async {
       orders.orders = [
         someOrder(status: .confirmed, seats: [bought(aSeat('C7'))]),
       ];
       await show(tester);
+      expect(
+        find.text('Guardado no celular: abre sem internet.'),
+        findsOneWidget,
+      );
 
+      tickets.failure = const OfflineFailure();
+      await tester.pumpWidget(const SizedBox());
+      await show(tester);
       expect(
         find.text('Ele também vai por e-mail para ana@example.com.'),
         findsOneWidget,
@@ -567,6 +611,7 @@ Future<void> main() async {
     });
 
     testWidgets('promises no e-mail when there is none', (tester) async {
+      tickets.failure = const OfflineFailure();
       orders.orders = [
         someOrder(
           status: .confirmed,

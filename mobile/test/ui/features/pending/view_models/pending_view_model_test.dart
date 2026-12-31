@@ -10,6 +10,7 @@ import 'package:soldout/ui/features/pending/view_models/pending_view_model.dart'
 import '../../../../fakes/fake_hold_repository.dart';
 import '../../../../fakes/fake_order_repository.dart';
 import '../../../../fakes/fake_pending_repository.dart';
+import '../../../../fakes/fake_ticket_repository.dart';
 import '../../../../fakes/fake_time.dart';
 import '../../../../fakes/some_orders.dart';
 import '../../../../fakes/some_pending.dart';
@@ -44,6 +45,7 @@ void main() {
           pending: pending,
           holds: holds,
           orders: orders,
+          tickets: FakeTicketRepository(),
           clock: clock,
         ),
         clock: clock,

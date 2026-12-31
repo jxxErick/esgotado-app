@@ -13,6 +13,7 @@ import 'package:soldout/ui/features/pending/views/pending_strip.dart';
 import '../../../../fakes/fake_hold_repository.dart';
 import '../../../../fakes/fake_order_repository.dart';
 import '../../../../fakes/fake_pending_repository.dart';
+import '../../../../fakes/fake_ticket_repository.dart';
 import '../../../../fakes/some_orders.dart';
 import '../../../../fakes/some_pending.dart';
 import '../../../../fakes/some_seats.dart';
@@ -52,6 +53,7 @@ Future<void> main() async {
         pending: pending,
         holds: FakeHoldRepository()..truth = someHold(id: 'hold-9'),
         orders: orders,
+        tickets: FakeTicketRepository(),
         clock: clock,
       ),
       clock: clock,

@@ -10,6 +10,7 @@ import 'package:soldout/domain/use_cases/check_pending_use_case.dart';
 import '../../fakes/fake_hold_repository.dart';
 import '../../fakes/fake_order_repository.dart';
 import '../../fakes/fake_pending_repository.dart';
+import '../../fakes/fake_ticket_repository.dart';
 import '../../fakes/some_orders.dart';
 import '../../fakes/some_pending.dart';
 import '../../fakes/some_seats.dart';
@@ -29,8 +30,10 @@ void main() {
   late FakeHoldRepository holds;
   late FakeOrderRepository orders;
   late FakePendingRepository pending;
+  late FakeTicketRepository tickets;
 
   setUp(() {
+    tickets = FakeTicketRepository();
     holds = FakeHoldRepository();
     orders = FakeOrderRepository(orders: [someOrder(holdId: 'hold-9')]);
     pending = FakePendingRepository(items: [seats, somePending()]);
@@ -41,6 +44,7 @@ void main() {
         pending: pending,
         holds: holds,
         orders: orders,
+        tickets: tickets,
         clock: ServerClock()..learn(at ?? intime, trip: Duration.zero),
       )(item);
 
@@ -65,6 +69,7 @@ void main() {
 
         expect((await check(seats))?.outcome, outcome);
         expect(left(), isNot(contains('hold-1')));
+        expect(tickets.questions, outcome == .paid ? 1 : 0);
       });
     }
 
@@ -137,6 +142,7 @@ void main() {
 
         expect((await check(somePending()))?.outcome, outcome);
         expect(left(), isNot(contains('order-1')));
+        expect(tickets.questions, outcome == .paid ? 1 : 0);
       });
     }
 
