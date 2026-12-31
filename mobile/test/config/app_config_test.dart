@@ -54,6 +54,7 @@ void main() {
     final config = AppConfig.demo();
 
     expect(config.isDemo, isTrue);
+    expect(config.demoInternet?.value, isTrue);
     expect(config.siteUrl.host, endsWith('.invalid'));
   });
 }

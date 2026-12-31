@@ -1,5 +1,13 @@
+import 'package:flutter/foundation.dart';
+
 /// How this copy of the app was built.
-class AppConfig({required String site, final bool isDemo = false}) {
+class AppConfig({
+  required String site,
+
+  /// The demo loses its internet at a touch, for whoever wants to see what is
+  /// left. The real app has the one of the phone, and this is null.
+  final ValueNotifier<bool>? demoInternet,
+}) {
   /// The real app, on the server of `--dart-define=SITE_URL=…`.
   factory fromEnvironment() => AppConfig(
     site: const String.fromEnvironment(
@@ -9,13 +17,18 @@ class AppConfig({required String site, final bool isDemo = false}) {
   );
 
   /// The demo calls no server; `.invalid` is an address that never exists.
-  factory demo() => AppConfig(site: 'https://esgotado.invalid', isDemo: true);
+  factory demo({ValueNotifier<bool>? internet}) => AppConfig(
+    site: 'https://esgotado.invalid',
+    demoInternet: internet ?? ValueNotifier(true),
+  );
 
   /// The one in pubspec.yaml.
   static const version = '0.1.0';
 
   /// The API and the login live under this address.
   final Uri siteUrl = _checked(site);
+
+  bool get isDemo => demoInternet != null;
 }
 
 /// Dart's own connections skip the block that Android and iOS put on plain

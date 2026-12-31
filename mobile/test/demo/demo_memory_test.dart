@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:clock/clock.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:soldout/demo/demo_events.dart';
@@ -132,6 +133,21 @@ void main() {
     open();
     expect((await seatsIn(event))[seat], 'SOLD');
     expect(await ask('GET', 'booking/orders'), hasLength(2));
+  });
+
+  test('who took the internet away finds it gone', () {
+    final internet = ValueNotifier(true);
+    now(() => DemoHttpClient(memory: DemoMemory(file), internet: internet));
+    internet.value = false;
+
+    final next = ValueNotifier(true);
+    now(() => DemoHttpClient(memory: DemoMemory(file), internet: next));
+    expect(next.value, isFalse);
+    next.value = true;
+
+    final last = ValueNotifier(true);
+    now(() => DemoHttpClient(memory: DemoMemory(file), internet: last));
+    expect(last.value, isTrue);
   });
 
   test('nobody else gets the seats, whatever the new draw says', () {

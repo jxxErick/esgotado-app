@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:clock/clock.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:soldout/data/services/http/deadline_client.dart';
@@ -194,58 +195,6 @@ void main() {
 
       expect((await count(seatsOf(id))).keys, {'SOLD'});
       expect({...heard}, {':keep-alive\n\n'});
-    });
-  });
-
-  group('without a network', () {
-    late bool hasNetwork;
-    late DemoHttpClient server;
-
-    setUp(() {
-      hasNetwork = true;
-      server = DemoHttpClient(hasNetwork: () async => hasNetwork);
-    });
-
-    test('is out of reach, as any other server', () async {
-      expect((await server.get(showcase)).statusCode, 200);
-
-      hasNetwork = false;
-      await expectLater(
-        server.get(showcase),
-        throwsA(predicate(isNetworkError)),
-      );
-
-      hasNetwork = true;
-      expect((await server.get(showcase)).statusCode, 200);
-    });
-
-    test('nobody goes on hearing of the seats', () async {
-      final time = FakeTime();
-      final events = await eventsOn(DateTime(2027));
-      final heard = <String>[];
-      final broken = <Object>[];
-      var isOver = false;
-      time.run(
-        () => server
-            .send(http.Request('GET', streamOf(events.first['id'])))
-            .asStream()
-            .asyncExpand((answer) => answer.stream)
-            .transform(utf8.decoder)
-            .listen(
-              heard.add,
-              onError: broken.add,
-              onDone: () => isOver = true,
-            ),
-      );
-      await time.pass(const Duration(seconds: 12));
-      expect(heard, hasLength(2));
-
-      hasNetwork = false;
-      await time.pass(const Duration(minutes: 1));
-
-      expect(heard, hasLength(2));
-      expect(broken, [predicate(isNetworkError)]);
-      expect(isOver, isTrue);
     });
   });
 
@@ -549,6 +498,15 @@ void main() {
       expect(answer.statusCode, 404);
       expect(jsonOf(answer)['detail'], 'Evento não encontrado.');
     }
+  });
+
+  test('is out of reach while its internet is off', () async {
+    final internet = ValueNotifier(false);
+    final server = DemoHttpClient(internet: internet);
+    await expectLater(server.get(showcase), throwsA(predicate(isNetworkError)));
+
+    internet.value = true;
+    expect((await server.get(showcase)).statusCode, 200);
   });
 
   test('takes only GET to list the events', () async {

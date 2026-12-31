@@ -333,7 +333,7 @@ GoRoute _accountRoute(ScrollController scroll, AppConfig config) => GoRoute(
       ),
       builder: (context, _) => AccountScreen(
         viewModel: context.read(),
-        isDemo: config.isDemo,
+        demoInternet: config.demoInternet,
         version: AppConfig.version,
         onSeeOrders: () => unawaited(context.push(_orders)),
         onSeeLicenses: () => context.go('$_account/licencas'),

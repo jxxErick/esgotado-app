@@ -18,8 +18,11 @@ void withoutInternet() =>
       await waitFor(named('Guardados neste aparelho'));
       await photo(tester, 'carteira');
 
+      await touch(tester, find.text('Conta'));
+      await touch(tester, find.text('Cortar a internet'));
+      await waitFor(find.text('Ligar a internet'));
       await closeApp(tester);
-      await demo.startDemo(hasNetwork: () async => false);
+      await demo.main();
       await waitFor(find.text('Sem internet'));
       await waitFor(named('Última lista'));
       await photo(tester, 'eventos-sem-internet');

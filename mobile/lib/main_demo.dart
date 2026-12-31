@@ -9,24 +9,16 @@ import 'package:soldout/demo/demo_login_page_service.dart';
 import 'package:soldout/demo/demo_memory.dart';
 
 /// The app with a make-believe server inside, for whoever has none to call.
-Future<void> main() => startDemo();
-
-/// In airplane mode the server is out of reach, for the demo to do what the app
-/// would.
-Future<void> startDemo({
-  Future<bool> Function() hasNetwork = _hasAddress,
-}) async {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final folder = await getApplicationSupportDirectory();
+  final internet = ValueNotifier(true);
   await startApp(
-    AppConfig.demo(),
+    AppConfig.demo(internet: internet),
     network: DemoHttpClient(
       memory: DemoMemory(File('${folder.path}/demo.json')),
-      hasNetwork: hasNetwork,
+      internet: internet,
     ),
     loginPage: const DemoLoginPageService(),
   );
 }
-
-/// The phone has one in each network that it is in.
-Future<bool> _hasAddress() async => (await NetworkInterface.list()).isNotEmpty;

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:soldout/domain/models/failure.dart';
 import 'package:soldout/domain/models/result.dart';
@@ -39,7 +40,7 @@ void main() {
 
   AccountScreen screenOf({
     Session? whoIsIn,
-    bool isDemo = false,
+    ValueNotifier<bool>? demoInternet,
     void Function(AccountViewModel viewModel)? after,
   }) {
     sessions.session.value = whoIsIn;
@@ -61,7 +62,7 @@ void main() {
     after?.call(viewModel);
     return AccountScreen(
       viewModel: viewModel,
-      isDemo: isDemo,
+      demoInternet: demoInternet,
       version: '0.1.0',
       onSeeOrders: () => asked.add('orders'),
       onSeeLicenses: () => asked.add('licenses'),
@@ -70,7 +71,14 @@ void main() {
 
   group('for everyone:', () {
     testForEveryone('with nobody in', screenOf);
-    testForEveryone('with nobody in the demo', () => screenOf(isDemo: true));
+    testForEveryone(
+      'with nobody in the demo',
+      () => screenOf(demoInternet: ValueNotifier(true)),
+    );
+    testForEveryone(
+      'in the demo with no internet',
+      () => screenOf(demoInternet: ValueNotifier(false)),
+    );
     testForEveryone(
       'with somebody in',
       () => screenOf(whoIsIn: FakeSessionRepository.ana),
@@ -82,7 +90,7 @@ void main() {
     testForEveryone(
       'with a long name, in the demo',
       () => screenOf(
-        isDemo: true,
+        demoInternet: ValueNotifier(true),
         whoIsIn: const Session(
           name: 'Maria Aparecida dos Santos Albuquerque Cavalcanti',
           email: 'maria.aparecida.dos.santos.albuquerque@example.com',
@@ -257,13 +265,29 @@ void main() {
   });
 
   testWidgets('only the demo says that it is one', (tester) async {
-    await pumpScreen(tester, screenOf(isDemo: true));
+    await pumpScreen(tester, screenOf(demoInternet: ValueNotifier(true)));
     expect(find.byType(DemoNote), findsOneWidget);
     expect(find.textContaining('cliente de exemplo'), findsOneWidget);
 
     await pumpScreen(tester, screenOf());
     expect(find.byType(DemoNote), findsNothing);
     expect(find.textContaining('A conta é a mesma do site'), findsOneWidget);
+  });
+
+  testWidgets('the demo loses its internet, and gets it back', (tester) async {
+    final internet = ValueNotifier(true);
+    await pumpScreen(tester, screenOf(demoInternet: internet));
+
+    await touch(tester, 'Cortar a internet');
+    expect(internet.value, isFalse);
+    expect(
+      tester.getSemantics(find.textContaining('Agora ela está sem internet')),
+      isSemantics(isLiveRegion: true),
+    );
+
+    await touch(tester, 'Ligar a internet');
+    expect(internet.value, isTrue);
+    expect(find.textContaining('são de mentira'), findsOneWidget);
   });
 
   testWidgets('tells the version, and leads to the licenses', (tester) async {

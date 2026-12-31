@@ -17,7 +17,9 @@ import 'package:soldout/ui/features/account/views/sign_out_area.dart';
 /// Who is in, or the way in.
 class const AccountScreen({
   required final AccountViewModel viewModel,
-  required final bool isDemo,
+
+  /// The switch for the internet of the demo. The real app has none.
+  required final ValueNotifier<bool>? demoInternet,
   required final String version,
   required final VoidCallback onSeeOrders,
   required final VoidCallback onSeeLicenses,
@@ -38,13 +40,13 @@ class const AccountScreen({
             Text(email, style: AppText.supportOf(context)),
             const SizedBox(height: AppSpacing.xl),
           ],
-          if (isDemo) ...[
-            const DemoNote(),
+          if (demoInternet case final internet?) ...[
+            DemoNote(internet: internet),
             const SizedBox(height: AppSpacing.xl),
           ],
           if (session == null) ...[
             SignInArea(
-              isDemo: isDemo,
+              isDemo: demoInternet != null,
               opened: viewModel.state.opened,
               failure: viewModel.state.failure,
               onOpen: _open,
