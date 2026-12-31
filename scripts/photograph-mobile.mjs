@@ -44,7 +44,7 @@ const SCREENS = [
   },
   { name: "conta", route: "/conta", touch: ["Conta"], says: "Isto é uma demonstração" },
   // Who is in is no address to open: only a touch gets here
-  { name: "conta-dentro", touch: ["Entrar"], says: "Sair deste aparelho" },
+  { name: "conta-dentro", touch: ["Entrar"], says: "Meus pedidos" },
   { name: "licencas", route: "/conta/licencas", touch: ["Licenças"], says: "1 licença" },
   {
     name: "pagamento",
