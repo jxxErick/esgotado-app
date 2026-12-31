@@ -6,11 +6,11 @@ import 'package:soldout/ui/core/money_words.dart';
 import 'package:soldout/ui/core/theme/app_colors.dart';
 import 'package:soldout/ui/core/theme/app_metrics.dart';
 import 'package:soldout/ui/core/theme/app_text.dart';
-import 'package:soldout/ui/core/widgets/focus_ring.dart';
 import 'package:soldout/ui/core/widgets/poster_title.dart';
 import 'package:soldout/ui/core/widgets/status_badge.dart';
 import 'package:soldout/ui/core/widgets/ticket_paper.dart';
 import 'package:soldout/ui/core/widgets/ticket_stub.dart';
+import 'package:soldout/ui/core/widgets/touch_paper.dart';
 import 'package:soldout/ui/features/events/views/event_words.dart';
 
 /// An event of the list. The whole ticket is a single button.
@@ -19,52 +19,21 @@ class const EventTicket({
   required final DateTime now,
   required final VoidCallback onTap,
   super.key,
-}) extends StatefulWidget {
+}) extends StatelessWidget {
   @override
-  State<EventTicket> createState() => _EventTicketState();
-}
-
-class _EventTicketState extends State<EventTicket> {
-  final _touch = WidgetStatesController();
-
-  @override
-  void dispose() {
-    _touch.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final EventTicket(:event, :now, :onTap) = widget;
-    final Event(:startsAt) = event;
-    return Semantics(
-      button: true,
-      label: event.spoken(now: now),
-      onTap: onTap,
-      excludeSemantics: true,
-      child: InkWell(
-        onTap: onTap,
-        statesController: _touch,
-        // The paper itself gets darker.
-        highlightColor: const Color(0x00000000),
-        child: ListenableBuilder(
-          listenable: _touch,
-          builder: (_, _) => FocusRing(
-            isOn: _touch.value.contains(WidgetState.focused),
-            child: TicketPaper(
-              isPressed: _touch.value.contains(WidgetState.pressed),
-              body: _Body(event: event, now: now),
-              stub: TicketStub(
-                day: startsAt.dayNumber,
-                month: startsAt.shortMonth,
-                time: startsAt.hourWords,
-              ),
-            ),
-          ),
-        ),
+  Widget build(BuildContext context) => TouchPaper(
+    label: event.spoken(now: now),
+    onTap: onTap,
+    builder: ({required isPressed}) => TicketPaper(
+      isPressed: isPressed,
+      body: _Body(event: event, now: now),
+      stub: TicketStub(
+        day: event.startsAt.dayNumber,
+        month: event.startsAt.shortMonth,
+        time: event.startsAt.hourWords,
       ),
-    );
-  }
+    ),
+  );
 }
 
 class const _Body({required final Event event, required final DateTime now})
