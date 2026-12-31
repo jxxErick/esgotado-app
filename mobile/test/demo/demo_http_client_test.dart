@@ -361,6 +361,29 @@ void main() {
         expect(payment['pixCopyPaste'], isNull);
       });
 
+      test('become tickets when the money comes', () async {
+        Future<List<Map<String, Object?>>> tickets() async {
+          final answer = await send('GET', 'booking/tickets');
+          return (jsonDecode(utf8.decode(answer.bodyBytes)) as List).cast();
+        }
+
+        // The person had already bought two.
+        await place();
+        expect(await tickets(), hasLength(2));
+        await time.pass(const Duration(seconds: 30));
+
+        final all = await tickets();
+        expect(all, hasLength(3));
+        expect({for (final ticket in all) ticket['ticketId']}, hasLength(3));
+        expect({for (final ticket in all) ticket['code']}, hasLength(3));
+        expect(all.last['eventId'], event);
+        for (final {'code': code} in all) {
+          // As long as the ones of the API, and it says what it is.
+          expect(code, hasLength(221));
+          expect(code, contains('demonstração'));
+        }
+      });
+
       test('go back when the money would come too late', () async {
         await time.pass(const Duration(minutes: 9, seconds: 45));
         final {'orderId': id} = await place();

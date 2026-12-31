@@ -74,7 +74,7 @@ class DemoHttpClient({
       ),
       (
         _,
-        ['api', 'booking', 'holds' || 'orders', ...] ||
+        ['api', 'booking', 'holds' || 'orders' || 'tickets', ...] ||
             ['api', 'payments', ...],
       )
           when !request.headers.containsKey(HttpHeaders.authorizationHeader) =>
@@ -93,6 +93,7 @@ class DemoHttpClient({
       ),
       ('GET', ['api', 'booking', 'orders']) => _orders.all(),
       ('GET', ['api', 'booking', 'orders', final id]) => _orders.find(id),
+      ('GET', ['api', 'booking', 'tickets']) => _orders.tickets(),
       ('GET', ['api', 'payments', 'orders', final id]) => _orders.paymentOf(id),
       ('POST', ['auth', 'realms', 'soldout', ..., 'token']) => _login(
         Uri.splitQueryString(await request.finalize().bytesToString()),

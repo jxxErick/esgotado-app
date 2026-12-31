@@ -130,6 +130,10 @@ class DemoOrders(final DemoHolds _holds) {
     null => DemoAnswer.notFound('Pedido não encontrado.'),
   };
 
+  DemoAnswer tickets() => DemoAnswer.json([
+    for (final order in _orders) ...order.toTicketsJson(clock.now()),
+  ]);
+
   DemoAnswer paymentOf(String orderId) =>
       switch (_withId(orderId)?.toPaymentJson(clock.now())) {
         final payment? => DemoAnswer.json(payment),

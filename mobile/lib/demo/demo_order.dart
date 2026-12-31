@@ -72,6 +72,30 @@ class DemoOrder({
     ],
   };
 
+  /// One for each seat, if they were paid for. Nobody is at the door of the
+  /// demo, so they are never used.
+  List<Map<String, Object?>> toTicketsJson(DateTime today) => [
+    if (status == 'CONFIRMED')
+      for (final (index, MapEntry(key: seat, value: type))
+          in tickets.entries.indexed)
+        {
+          'ticketId': _idWith('fffb', part: index + 1),
+          'orderId': id,
+          'eventId': event.id,
+          'eventTitle': event.title,
+          'venueName': event.venue.name,
+          'city': event.venue.city,
+          'startsAt': event.startsAt(today).toIso8601String(),
+          'sectorName': seat.sector,
+          'row': seat.row,
+          'number': seat.number,
+          'ticketType': type,
+          'code': _codeOf(seat),
+          'status': 'VALID',
+          'checkedInAt': null,
+        },
+  ];
+
   /// What it takes to have it again when the app opens.
   Map<String, Object?> toMemory() => {
     'number': number,
@@ -128,6 +152,14 @@ class DemoOrder({
         '5802BR5918ESGOTADO INGRESSOS6009SAO PAULO62070503***63040000';
   }
 
-  String _idWith(String kind) =>
-      'de30$kind-0000-4000-8000-${'$number'.padLeft(12, '0')}';
+  /// As long as a real one, to be as hard to read. Whoever points a camera at
+  /// it gets words, and a gate would not take them.
+  static String _codeOf(DemoSeat seat) =>
+      'Este ingresso é da demonstração do Esgotado, e não abre nenhuma porta. '
+              '${seat.sector}, fileira ${seat.row}, assento ${seat.number}.'
+          .padRight(221);
+
+  String _idWith(String kind, {int part = 0}) =>
+      'de30$kind-${'$part'.padLeft(4, '0')}-4000-8000-'
+      '${'$number'.padLeft(12, '0')}';
 }
