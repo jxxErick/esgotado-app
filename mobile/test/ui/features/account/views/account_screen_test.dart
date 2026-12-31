@@ -278,16 +278,21 @@ void main() {
     final internet = ValueNotifier(true);
     await pumpScreen(tester, screenOf(demoInternet: internet));
 
+    // The words change far from the finger, so the reader has to say them.
+    void expectWords(String words, {required bool areSaid}) => expect(
+      tester.getSemantics(find.textContaining(words)),
+      isSemantics(isLiveRegion: areSaid),
+      reason: words,
+    );
+    expectWords('são de mentira', areSaid: false);
+
     await touch(tester, 'Cortar a internet');
     expect(internet.value, isFalse);
-    expect(
-      tester.getSemantics(find.textContaining('Agora ela está sem internet')),
-      isSemantics(isLiveRegion: true),
-    );
+    expectWords('Agora ela está sem internet', areSaid: true);
 
     await touch(tester, 'Ligar a internet');
     expect(internet.value, isTrue);
-    expect(find.textContaining('são de mentira'), findsOneWidget);
+    expectWords('são de mentira', areSaid: true);
   });
 
   testWidgets('tells the version, and leads to the licenses', (tester) async {

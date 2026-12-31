@@ -5,13 +5,26 @@ import 'package:soldout/ui/core/widgets/alert_note.dart';
 /// Nobody should think that a ticket of the demo opens a door. And whoever
 /// wants to see the app with no internet can take it away here.
 class const DemoNote({required final ValueNotifier<bool> internet, super.key})
-    extends StatelessWidget {
+    extends StatefulWidget {
+  @override
+  State<DemoNote> createState() => _DemoNoteState();
+}
+
+class _DemoNoteState extends State<DemoNote> {
+  /// The note was there from the start, but its words changed after a touch.
+  var _isNews = false;
+
+  void _turn({required bool isOn}) {
+    setState(() => _isNews = true);
+    widget.internet.value = isOn;
+  }
+
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
-    valueListenable: internet,
+    valueListenable: widget.internet,
     builder: (context, hasInternet, _) => AlertNote(
       kind: .info,
-      isNews: !hasInternet,
+      isNews: _isNews,
       title: 'Isto é uma demonstração',
       detail: hasInternet
           ? 'Os eventos, a fila e o Pix são de mentira, e nada do que você '
@@ -22,7 +35,7 @@ class const DemoNote({required final ValueNotifier<bool> internet, super.key})
         ActionButton(
           label: hasInternet ? 'Cortar a internet' : 'Ligar a internet',
           kind: .secondary,
-          onPressed: () => internet.value = !hasInternet,
+          onPressed: () => _turn(isOn: !hasInternet),
         ),
       ],
     ),
