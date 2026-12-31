@@ -1,29 +1,37 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:soldout/domain/models/failure.dart';
+import 'package:soldout/domain/models/notice.dart';
+import 'package:soldout/domain/models/notice_status.dart';
 import 'package:soldout/domain/models/result.dart';
 import 'package:soldout/domain/models/server_clock.dart';
 import 'package:soldout/domain/models/session.dart';
 import 'package:soldout/domain/models/sign_in_page.dart';
 import 'package:soldout/domain/models/wallet.dart';
 import 'package:soldout/domain/use_cases/sign_out_use_case.dart';
+import 'package:soldout/ui/core/theme/app_metrics.dart';
 import 'package:soldout/ui/core/widgets/action_button.dart';
+import 'package:soldout/ui/core/widgets/switch_row.dart';
 import 'package:soldout/ui/features/account/view_models/account_view_model.dart';
 import 'package:soldout/ui/features/account/views/account_screen.dart';
 import 'package:soldout/ui/features/account/views/demo_note.dart';
 
+import '../../../../fakes/event_reminder.dart';
 import '../../../../fakes/fake_hold_repository.dart';
+import '../../../../fakes/fake_notice_repository.dart';
 import '../../../../fakes/fake_order_repository.dart';
 import '../../../../fakes/fake_pending_repository.dart';
 import '../../../../fakes/fake_seat_repository.dart';
 import '../../../../fakes/fake_session_repository.dart';
+import '../../../../fakes/fake_settings_repository.dart';
 import '../../../../fakes/fake_ticket_repository.dart';
 import '../../../../fakes/fake_waiting_room_repository.dart';
 import '../../../../fakes/some_pending.dart';
 import '../../../../fakes/some_spots.dart';
 import '../../../../fakes/some_tickets.dart';
+import '../../../../fakes/turn_notifier.dart';
 import '../../../for_everyone.dart';
 
 void main() {
@@ -31,12 +39,16 @@ void main() {
   late FakeSessionRepository sessions;
   late FakePendingRepository pending;
   late FakeTicketRepository tickets;
+  late FakeSettingsRepository settings;
+  late FakeNoticeRepository notices;
   late List<String> asked;
 
   setUp(() {
     sessions = FakeSessionRepository();
     pending = FakePendingRepository();
     tickets = FakeTicketRepository();
+    settings = FakeSettingsRepository();
+    notices = FakeNoticeRepository();
     asked = [];
   });
 
@@ -46,6 +58,7 @@ void main() {
     void Function(AccountViewModel viewModel)? after,
   }) {
     sessions.session.value = whoIsIn;
+    final clock = ServerClock()..learn(starts, trip: Duration.zero);
     final viewModel = AccountViewModel(
       sessions: sessions,
       pending: pending,
@@ -58,8 +71,21 @@ void main() {
         orders: FakeOrderRepository(),
         pending: pending,
         tickets: tickets,
+        notices: notices,
       ),
-      clock: ServerClock()..learn(starts, trip: Duration.zero),
+      scheduleTurnNotice: turnNotifier(
+        pending: pending,
+        settings: settings,
+        notices: notices,
+      ),
+      remindOfEvents: eventReminder(
+        tickets: tickets,
+        settings: settings,
+        notices: notices,
+        clock: clock,
+      ),
+      notices: notices,
+      clock: clock,
     );
     addTearDown(viewModel.dispose);
     after?.call(viewModel);
@@ -98,6 +124,16 @@ void main() {
       pending.items = [somePending()];
       return screenOf(whoIsIn: FakeSessionRepository.ana);
     });
+    for (final (name, allows) in const <(String, NoticeAccess)>[
+      ('with the notices blocked', .denied),
+      ('with a notice that may be late', .late),
+    ]) {
+      testForEveryone(name, () {
+        settings.notices[.turn] = true;
+        notices.allows = allows;
+        return screenOf(whoIsIn: FakeSessionRepository.ana);
+      });
+    }
     testForEveryone(
       'with a long name, in the demo',
       () => screenOf(
@@ -251,8 +287,99 @@ void main() {
     final list = tester.getRect(find.text('Licenças'));
     final wayOut = tester.getRect(find.byType(ActionButton));
 
-    expect(wayOut.top - list.bottom, greaterThan(100));
+    expect(wayOut.top - list.bottom, greaterThan(AppSpacing.xxl));
     expect(wayOut.bottom, greaterThan(500));
+  });
+
+  group('the notices', () {
+    Switch switchOf(WidgetTester tester, String label) => tester.widget(
+      find.descendant(
+        of: find.ancestor(
+          of: find.text(label),
+          matching: find.byType(SwitchRow),
+        ),
+        matching: find.byType(Switch),
+      ),
+    );
+    const turn = 'A sua vez na fila';
+    const day = 'O dia do evento';
+
+    testWidgets('are of no use to who is not in', (tester) async {
+      await pumpScreen(tester, screenOf());
+
+      expect(find.byType(SwitchRow), findsNothing);
+    });
+
+    testWidgets('each has a switch', (tester) async {
+      await pumpScreen(tester, screenOf(whoIsIn: FakeSessionRepository.ana));
+
+      expect(switchOf(tester, turn).value, isFalse);
+      expect(switchOf(tester, day).value, isTrue);
+    });
+
+    testWidgets('go on and off with a touch', (tester) async {
+      tickets.wallet = Wallet(
+        events: [someTickets(startsAt: starts.add(const Duration(days: 7)))],
+      );
+      await pending.keep(somePendingPlace(somePlace()));
+      await pumpScreen(tester, screenOf(whoIsIn: FakeSessionRepository.ana));
+      expect(notices.scheduled.keys.map((it) => it.kind), [
+        NoticeKind.eventDay,
+      ]);
+
+      await touch(tester, turn);
+      await touch(tester, day);
+
+      expect(switchOf(tester, turn).value, isTrue);
+      expect(switchOf(tester, day).value, isFalse);
+      expect(notices.scheduled.keys.map((it) => it.kind), [NoticeKind.turn]);
+    });
+
+    testWidgets('that the phone blocks say so, and lead to the settings', (
+      tester,
+    ) async {
+      const blocked = 'Os avisos estão bloqueados neste celular';
+      notices.allows = .denied;
+      await pumpScreen(tester, screenOf(whoIsIn: FakeSessionRepository.ana));
+      // Nobody asked for anything yet, so there is nothing to complain about.
+      expect(find.text(blocked), findsNothing);
+
+      await touch(tester, day);
+      expect(find.text(blocked), findsOneWidget);
+      expect(switchOf(tester, day).value, isFalse);
+
+      await touch(tester, 'Abrir os ajustes');
+      expect(notices.asked, ['to notify', 'for the settings']);
+
+      notices.allows = .onTime;
+      const <AppLifecycleState>[
+        .inactive,
+        .hidden,
+        .inactive,
+        .resumed,
+      ].forEach(tester.binding.handleAppLifecycleStateChanged);
+      await tester.pumpAndSettle();
+      expect(find.text(blocked), findsNothing);
+      expect(switchOf(tester, day).value, isTrue);
+    });
+
+    testWidgets('the one of the turn asks to be on time too', (tester) async {
+      notices
+        ..allows = .late
+        ..allowsAfterAlarms = .onTime;
+      await pumpScreen(tester, screenOf(whoIsIn: FakeSessionRepository.ana));
+
+      await touch(tester, turn);
+      await touch(tester, 'Deixar assim');
+      expect(switchOf(tester, turn).value, isTrue);
+      expect(find.textContaining('pode atrasar 1 hora'), findsOneWidget);
+
+      await touch(tester, turn);
+      await touch(tester, turn);
+      await touch(tester, 'Abrir os ajustes');
+      expect(notices.asked.last, 'to be on time');
+      expect(find.textContaining('pode atrasar 1 hora'), findsNothing);
+    });
   });
 
   testWidgets('leads to the orders, and says if one is not paid', (

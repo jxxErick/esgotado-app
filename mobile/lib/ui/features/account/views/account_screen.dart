@@ -5,12 +5,15 @@ import 'package:soldout/domain/models/sign_in_page.dart';
 import 'package:soldout/ui/core/theme/app_metrics.dart';
 import 'package:soldout/ui/core/theme/app_text.dart';
 import 'package:soldout/ui/core/widgets/adaptive_confirm.dart';
+import 'package:soldout/ui/core/widgets/alarms_sheet.dart';
+import 'package:soldout/ui/core/widgets/attention.dart';
 import 'package:soldout/ui/core/widgets/list_row.dart';
 import 'package:soldout/ui/core/widgets/passing_notice.dart';
 import 'package:soldout/ui/core/widgets/ruled_list.dart';
 import 'package:soldout/ui/core/widgets/tab_page.dart';
 import 'package:soldout/ui/features/account/view_models/account_view_model.dart';
 import 'package:soldout/ui/features/account/views/demo_note.dart';
+import 'package:soldout/ui/features/account/views/notice_switches.dart';
 import 'package:soldout/ui/features/account/views/sign_in_area.dart';
 import 'package:soldout/ui/features/account/views/sign_out_area.dart';
 
@@ -29,50 +32,57 @@ class const AccountScreen({
   super.key,
 }) extends StatelessWidget {
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: viewModel,
-    builder: (context, _) {
-      final session = viewModel.state.session;
-      return TabPage(
-        title: session?.name ?? 'Conta',
-        footer: session == null
-            ? null
-            : SignOutArea(onSignOut: () => unawaited(_signOut(context))),
-        children: [
-          if (session?.email case final email?) ...[
-            Text(email, style: AppText.supportOf(context)),
-            const SizedBox(height: AppSpacing.xl),
-          ],
-          if (demoInternet case final internet?) ...[
-            DemoNote(
-              internet: internet,
-              onHurryLines: viewModel.state.isInLine ? onHurryDemoLines : null,
-            ),
-            const SizedBox(height: AppSpacing.xl),
-          ],
-          if (session == null) ...[
-            SignInArea(
-              isDemo: demoInternet != null,
-              opened: viewModel.state.opened,
-              failure: viewModel.state.failure,
-              onOpen: _open,
-            ),
-            const SizedBox(height: AppSpacing.xl),
-          ] else ...[
-            RuledList(isClosed: true, children: [_orders()]),
-            const SizedBox(height: AppSpacing.xl),
-          ],
-          RuledList(
-            isClosed: true,
-            children: [
-              ListRow(label: 'Versão', value: version, onTap: null),
-              ListRow(label: 'Licenças', icon: .next, onTap: onSeeLicenses),
-            ],
-          ),
-        ],
-      );
-    },
+  Widget build(BuildContext context) => Attention(
+    tellsAtFirst: true,
+    onBack: viewModel.resume,
+    child: ListenableBuilder(
+      listenable: viewModel,
+      builder: (context, _) => _page(context),
+    ),
   );
+
+  Widget _page(BuildContext context) {
+    final session = viewModel.state.session;
+    return TabPage(
+      title: session?.name ?? 'Conta',
+      footer: session == null
+          ? null
+          : SignOutArea(onSignOut: () => unawaited(_signOut(context))),
+      children: [
+        if (session?.email case final email?) ...[
+          Text(email, style: AppText.supportOf(context)),
+          const SizedBox(height: AppSpacing.xl),
+        ],
+        if (demoInternet case final internet?) ...[
+          DemoNote(
+            internet: internet,
+            onHurryLines: viewModel.state.isInLine ? onHurryDemoLines : null,
+          ),
+          const SizedBox(height: AppSpacing.xl),
+        ],
+        if (session == null)
+          SignInArea(
+            isDemo: demoInternet != null,
+            opened: viewModel.state.opened,
+            failure: viewModel.state.failure,
+            onOpen: _open,
+          )
+        else ...[
+          RuledList(isClosed: true, children: [_orders()]),
+          const SizedBox(height: AppSpacing.xl),
+          _notices(context),
+        ],
+        const SizedBox(height: AppSpacing.xl),
+        RuledList(
+          isClosed: true,
+          children: [
+            ListRow(label: 'Versão', value: version, onTap: null),
+            ListRow(label: 'Licenças', icon: .next, onTap: onSeeLicenses),
+          ],
+        ),
+      ],
+    );
+  }
 
   Widget _orders() {
     final unpaid = viewModel.state.unpaid;
@@ -82,6 +92,33 @@ class const AccountScreen({
       icon: .next,
       onTap: onSeeOrders,
     );
+  }
+
+  Widget _notices(BuildContext context) => NoticeSwitches(
+    switches: [
+      (
+        kind: .turn,
+        status: viewModel.state.turnNotice,
+        onChanged: (isOn) => unawaited(_setTurnNotice(context, isOn: isOn)),
+      ),
+      (
+        kind: .eventDay,
+        status: viewModel.state.eventDayNotice,
+        onChanged: (isOn) =>
+            unawaited(viewModel.setEventDayNotice.execute(isOn)),
+      ),
+    ],
+    onOpenSettings: viewModel.openNoticeSettings,
+  );
+
+  /// Android has a second permission for this one, on a page of the settings.
+  Future<void> _setTurnNotice(
+    BuildContext context, {
+    required bool isOn,
+  }) async {
+    await viewModel.setTurnNotice.execute(isOn);
+    if (!context.mounted || viewModel.state.turnNotice != .late) return;
+    if (await explainAlarms(context)) await viewModel.askToBeOnTime.execute();
   }
 
   void _open(SignInPage page) => unawaited(viewModel.signIn.execute(page));

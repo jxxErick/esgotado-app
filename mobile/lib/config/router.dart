@@ -379,6 +379,9 @@ GoRoute _accountRoute(ScrollController scroll, AppConfig config) => GoRoute(
         pending: context.read(),
         tickets: context.read(),
         signOut: context.read(),
+        scheduleTurnNotice: context.read(),
+        remindOfEvents: context.read(),
+        notices: context.read(),
         clock: context.read(),
       ),
       builder: (context, _) => AccountScreen(

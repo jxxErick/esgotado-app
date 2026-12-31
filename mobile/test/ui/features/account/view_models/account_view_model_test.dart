@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:soldout/domain/models/failure.dart';
+import 'package:soldout/domain/models/notice.dart';
+import 'package:soldout/domain/models/notice_status.dart';
 import 'package:soldout/domain/models/result.dart';
 import 'package:soldout/domain/models/server_clock.dart';
 import 'package:soldout/domain/models/sign_in_page.dart';
@@ -10,16 +12,20 @@ import 'package:soldout/domain/use_cases/sign_out_use_case.dart';
 import 'package:soldout/ui/features/account/view_models/account_state.dart';
 import 'package:soldout/ui/features/account/view_models/account_view_model.dart';
 
+import '../../../../fakes/event_reminder.dart';
 import '../../../../fakes/fake_hold_repository.dart';
+import '../../../../fakes/fake_notice_repository.dart';
 import '../../../../fakes/fake_order_repository.dart';
 import '../../../../fakes/fake_pending_repository.dart';
 import '../../../../fakes/fake_seat_repository.dart';
 import '../../../../fakes/fake_session_repository.dart';
+import '../../../../fakes/fake_settings_repository.dart';
 import '../../../../fakes/fake_ticket_repository.dart';
 import '../../../../fakes/fake_waiting_room_repository.dart';
 import '../../../../fakes/some_pending.dart';
 import '../../../../fakes/some_spots.dart';
 import '../../../../fakes/some_tickets.dart';
+import '../../../../fakes/turn_notifier.dart';
 
 void main() {
   const ana = FakeSessionRepository.ana;
@@ -27,12 +33,16 @@ void main() {
   late FakeSessionRepository sessions;
   late FakePendingRepository pending;
   late FakeTicketRepository tickets;
+  late FakeSettingsRepository settings;
+  late FakeNoticeRepository notices;
   late ServerClock clock;
 
   setUp(() {
     sessions = FakeSessionRepository();
     pending = FakePendingRepository();
     tickets = FakeTicketRepository();
+    settings = FakeSettingsRepository();
+    notices = FakeNoticeRepository();
     clock = ServerClock()..learn(starts, trip: Duration.zero);
   });
 
@@ -48,7 +58,20 @@ void main() {
       orders: FakeOrderRepository(),
       pending: pending,
       tickets: tickets,
+      notices: notices,
     ),
+    scheduleTurnNotice: turnNotifier(
+      pending: pending,
+      settings: settings,
+      notices: notices,
+    ),
+    remindOfEvents: eventReminder(
+      tickets: tickets,
+      settings: settings,
+      notices: notices,
+      clock: clock,
+    ),
+    notices: notices,
     clock: clock,
   );
 
@@ -170,6 +193,41 @@ void main() {
     await pumpEventQueue();
     expect(viewModel.ticketsAtStake, 0);
     expect(tickets.wallet.events, isEmpty);
+  });
+
+  test('looks at the notices each time that somebody comes', () async {
+    final viewModel = open();
+    expect(viewModel.state.turnNotice, isNull);
+
+    viewModel.resume();
+    await pumpEventQueue();
+    expect(viewModel.state.turnNotice, NoticeStatus.off);
+    expect(viewModel.state.eventDayNotice, NoticeStatus.on);
+
+    // In a line, and in the settings of the phone.
+    settings.notices[.turn] = true;
+    notices.allows = .denied;
+    viewModel.resume();
+    await pumpEventQueue();
+    expect(viewModel.state.turnNotice, NoticeStatus.blocked);
+    expect(viewModel.state.eventDayNotice, NoticeStatus.unasked);
+  });
+
+  test('turns each notice on and off by itself', () async {
+    final viewModel = open();
+    await viewModel.setTurnNotice.execute(true);
+    await viewModel.setEventDayNotice.execute(false);
+    expect(settings.notices, {
+      NoticeKind.turn: true,
+      NoticeKind.eventDay: false,
+    });
+    expect(viewModel.state.turnNotice, NoticeStatus.on);
+    expect(viewModel.state.eventDayNotice, NoticeStatus.off);
+
+    await viewModel.setTurnNotice.execute(false);
+    await viewModel.setEventDayNotice.execute(true);
+    expect(viewModel.state.turnNotice, NoticeStatus.off);
+    expect(viewModel.state.eventDayNotice, NoticeStatus.on);
   });
 
   test('a login that ends by itself is told too', () {

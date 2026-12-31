@@ -1,5 +1,6 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
 import 'package:soldout/domain/models/failure.dart';
+import 'package:soldout/domain/models/notice_status.dart';
 import 'package:soldout/domain/models/session.dart';
 import 'package:soldout/domain/models/sign_in_page.dart';
 
@@ -21,4 +22,8 @@ class const AccountState({
 
   /// Whether the person waits for the turn of some event.
   final bool isInLine = false,
+
+  /// How each notice stands. Null until it is known.
+  final NoticeStatus? turnNotice,
+  final NoticeStatus? eventDayNotice,
 }) with _$AccountState;
