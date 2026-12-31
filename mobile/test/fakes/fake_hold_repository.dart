@@ -3,6 +3,7 @@ import 'package:soldout/data/repositories/hold_repository.dart';
 import 'package:soldout/domain/models/coupon.dart';
 import 'package:soldout/domain/models/failure.dart';
 import 'package:soldout/domain/models/hold.dart';
+import 'package:soldout/domain/models/line_spot.dart';
 import 'package:soldout/domain/models/money.dart';
 import 'package:soldout/domain/models/named_seat.dart';
 import 'package:soldout/domain/models/priced_hold.dart';
@@ -20,6 +21,9 @@ class FakeHoldRepository({Hold? open}) implements HoldRepository {
 
   /// The seats of each request.
   final asked = <List<String>>[];
+
+  /// The pass that went with each request.
+  final passes = <QueuePass?>[];
   final released = <String>[];
   int refreshes = 0;
 
@@ -53,8 +57,13 @@ class FakeHoldRepository({Hold? open}) implements HoldRepository {
   Set<String> awaitedIn(String eventId) => awaited;
 
   @override
-  Future<Result<Hold>> hold(String eventId, List<String> seatIds) async {
+  Future<Result<Hold>> hold(
+    String eventId,
+    List<String> seatIds, {
+    QueuePass? pass,
+  }) async {
     asked.add(seatIds);
+    passes.add(pass);
     awaited = {...seatIds};
     await delay;
     if (failures.isNotEmpty) {

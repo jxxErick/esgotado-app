@@ -19,6 +19,8 @@ import 'package:soldout/domain/models/server_clock.dart';
 import 'package:soldout/domain/models/ticket_price.dart';
 import 'package:soldout/domain/models/ticket_type.dart';
 
+import '../../fakes/some_spots.dart';
+
 void main() {
   final now = DateTime.utc(2027, 1, 10, 13, 24);
   final inTenMinutes = now.add(const Duration(minutes: 10));
@@ -103,6 +105,18 @@ void main() {
     number: 7,
     price: Money(18000),
   );
+
+  test('the pass of the line goes along, where there is one', () async {
+    answers
+      ..add(give)
+      ..add(give);
+
+    await holds.hold('e1', ['c7'], pass: somePass(code: 'abc'));
+    await holds.hold('e2', ['c7']);
+
+    expect(asked.first.headers['X-Queue-Pass'], 'abc');
+    expect(asked.last.headers, isNot(contains('X-Queue-Pass')));
+  });
 
   Hold open({String id = 'h1'}) => Hold(
     id: id,

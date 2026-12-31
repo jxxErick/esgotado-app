@@ -7,6 +7,7 @@ import 'package:soldout/data/services/booking_api_service.dart';
 import 'package:soldout/domain/models/coupon.dart';
 import 'package:soldout/domain/models/failure.dart';
 import 'package:soldout/domain/models/hold.dart';
+import 'package:soldout/domain/models/line_spot.dart';
 import 'package:soldout/domain/models/money.dart';
 import 'package:soldout/domain/models/named_seat.dart';
 import 'package:soldout/domain/models/priced_hold.dart';
@@ -32,18 +33,27 @@ class IdempotentHoldRepository({
       _requests[eventId]?.seatIds ?? const {};
 
   @override
-  Future<Result<Hold>> hold(String eventId, List<String> seatIds) async {
+  Future<Result<Hold>> hold(
+    String eventId,
+    List<String> seatIds, {
+    QueuePass? pass,
+  }) async {
     final last = _requests[eventId];
     final isRepeated = last != null && last.isFor(seatIds);
     final request = isRepeated ? last : _Request(seatIds: {...seatIds});
     _requests[eventId] = request;
-    switch (await _booking.hold(eventId, seatIds, key: request.key)) {
+    switch (await _booking.hold(
+      eventId,
+      seatIds,
+      key: request.key,
+      pass: pass?.code,
+    )) {
       case Ok(:final value):
         _forgetRequest(eventId, request);
         final hold = _keep(_holdOf(value));
         // The answer that got lost was a yes, and its time is already up.
         return isRepeated && !hold.isOpen
-            ? await this.hold(eventId, seatIds)
+            ? await this.hold(eventId, seatIds, pass: pass)
             : Ok(hold);
       case Failed(:final failure):
         if (failure is NoAnswerFailure) {

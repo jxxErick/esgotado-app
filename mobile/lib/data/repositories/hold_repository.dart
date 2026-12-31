@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:soldout/domain/models/hold.dart';
+import 'package:soldout/domain/models/line_spot.dart';
 import 'package:soldout/domain/models/priced_hold.dart';
 import 'package:soldout/domain/models/result.dart';
 
@@ -14,8 +15,13 @@ abstract interface class HoldRepository {
   Set<String> awaitedIn(String eventId);
 
   /// All of the seats, or none. Asking again for the same ones, when no answer
-  /// came, never makes a second hold.
-  Future<Result<Hold>> hold(String eventId, List<String> seatIds);
+  /// came, never makes a second hold. An event with a line wants the [pass] of
+  /// it.
+  Future<Result<Hold>> hold(
+    String eventId,
+    List<String> seatIds, {
+    QueuePass? pass,
+  });
 
   /// One that this phone did not know of: it was made on the site, or before
   /// the app was closed.
