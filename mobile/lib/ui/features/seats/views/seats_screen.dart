@@ -34,6 +34,9 @@ class const SeatsScreen({
 
   /// With somebody in.
   required final VoidCallback onJoinLine,
+
+  /// For who is in the line already.
+  required final VoidCallback onSeePlace,
   super.key,
 }) extends StatefulWidget {
   @override
@@ -114,6 +117,7 @@ class _SeatsScreenState extends State<SeatsScreen> {
           view: view,
           drawing: drawing,
           camera: camera,
+          now: () => _viewModel.now,
           onOpenSector: _viewModel.openSector,
           onTouch: _touch,
         ),
@@ -130,6 +134,7 @@ class _SeatsScreenState extends State<SeatsScreen> {
               onPay: widget.onPay,
               onRelease: (hold) => unawaited(_release(hold)),
               onJoinLine: () => unawaited(_joinLine()),
+              onSeePlace: widget.onSeePlace,
             ),
     );
   }
@@ -153,6 +158,7 @@ class _SeatsScreenState extends State<SeatsScreen> {
     if (notice == null) return;
     _viewModel.noticeShown();
     if (notice is SeatsLost) unawaited(HapticFeedback.warningNotification());
+    if (notice is TurnCame) unawaited(HapticFeedback.successNotification());
     if (notice case HoldFound(:final hold)) return unawaited(_offer(hold));
     if (notice.wordsIn(_sector) case final words?) {
       showPassingNotice(context, words);

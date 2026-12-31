@@ -23,6 +23,12 @@ Future<void> main() async {
           const Duration(seconds: 42),
           label: 'O Pix vence em',
         ),
+        'the end': DeadlineStrip(
+          label: 'Seu passe vale por mais',
+          labelAtEnd: 'Seu passe da fila venceu',
+          until: now,
+          now: () => now,
+        ),
         'larger letters': MediaQuery.withClampedTextScaling(
           minScaleFactor: 2,
           child: strip(const Duration(minutes: 8, seconds: 41)),
@@ -32,6 +38,34 @@ Future<void> main() async {
       height: 96,
     ),
   );
+
+  testWidgets('says that it is over, when there is something to say', (
+    tester,
+  ) async {
+    final semantics = tester.ensureSemantics();
+    final end = clock.now().add(const Duration(seconds: 10));
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: DeadlineStrip(
+          label: 'Seu passe vale por mais',
+          labelAtEnd: 'Seu passe da fila venceu',
+          until: end,
+          now: () => clock.now(),
+        ),
+      ),
+    );
+    expect(find.text('Seu passe vale por mais'), findsOne);
+
+    await tester.pump(const Duration(seconds: 10));
+
+    expect(find.text('00:00'), findsNothing);
+    expect(
+      tester.getSemantics(find.byType(DeadlineStrip)),
+      isSemantics(label: 'Seu passe da fila venceu', isLiveRegion: true),
+    );
+    semantics.dispose();
+  });
 
   testWidgets('tells the time in words, that change little', (tester) async {
     final semantics = tester.ensureSemantics();

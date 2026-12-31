@@ -46,6 +46,7 @@ void main() {
       'É um assento por pedido. Tire o escolhido para trocar.',
     ),
     (const TurnComesFirst(), 'Você escolhe os assentos na sua vez.'),
+    (const TurnCame(), 'Chegou a sua vez. Escolha seus assentos.'),
     (
       const ReleaseComesFirst(),
       'Para escolher outros, solte os assentos guardados.',

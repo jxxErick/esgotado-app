@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:soldout/domain/models/event_situation.dart';
 import 'package:soldout/domain/models/failure.dart';
 import 'package:soldout/domain/models/hold.dart';
 import 'package:soldout/domain/models/live_seats.dart';
@@ -23,10 +24,13 @@ import '../../../../fakes/fake_seat_repository.dart';
 import '../../../../fakes/fake_session_repository.dart';
 import '../../../../fakes/fake_settings_repository.dart';
 import '../../../../fakes/fake_time.dart';
+import '../../../../fakes/fake_waiting_room_repository.dart';
+import '../../../../fakes/line_follower.dart';
 import '../../../../fakes/some_events.dart';
 import '../../../../fakes/some_orders.dart';
 import '../../../../fakes/some_pending.dart';
 import '../../../../fakes/some_seats.dart';
+import '../../../../fakes/some_spots.dart';
 
 const _taken = ServerFailure(
   status: 409,
@@ -48,6 +52,7 @@ void main() {
   late FakeSeatRepository seats;
   late FakeHoldRepository holds;
   late FakePendingRepository pending;
+  late FakeWaitingRoomRepository line;
   late FakeSessionRepository sessions;
   late FakeSettingsRepository settings;
   late SeatsViewModel viewModel;
@@ -59,12 +64,20 @@ void main() {
   final now = DateTime.utc(2027, 1, 10, 13, 24);
 
   SeatsViewModel open({String? sectorId = 'stalls'}) {
+    final followLine = lineFollower(line: line, pending: pending);
     final viewModel = SeatsViewModel(
       eventId: 'event-1',
       events: events,
       seats: seats,
       holds: holds,
-      holdSeats: HoldSeatsUseCase(holds: holds, pending: pending),
+      holdSeats: HoldSeatsUseCase(
+        holds: holds,
+        pending: pending,
+        line: line,
+        followLine: followLine,
+      ),
+      line: line,
+      followLine: followLine,
       pending: pending,
       sessions: sessions,
       settings: settings,
@@ -84,6 +97,7 @@ void main() {
     seats = FakeSeatRepository();
     holds = FakeHoldRepository();
     pending = FakePendingRepository();
+    line = FakeWaitingRoomRepository();
     sessions = FakeSessionRepository(whoIsIn: FakeSessionRepository.ana);
     settings = FakeSettingsRepository();
     told = [];
@@ -855,6 +869,122 @@ void main() {
         viewModel.joinLine.result,
         isA<Ok<bool>>().having((it) => it.value, 'is in', isTrue),
       );
+    });
+  });
+
+  group('with a line,', () {
+    /// Five minutes to the turn, and a pass that is good for ten after it.
+    final place = somePlace(turnAt: now.add(const Duration(minutes: 5)));
+    final pass = somePass(expiresAt: now.add(const Duration(minutes: 15)));
+    late FakeTime time;
+
+    setUp(() {
+      viewModel.dispose();
+      events.event = someDetails(hasWaitingRoom: true);
+    });
+
+    /// On a clock that only walks when told to.
+    Future<void> openOnTime() async {
+      time = FakeTime();
+      viewModel = time.run(() {
+        final viewModel = open();
+        unawaited(viewModel.load.execute());
+        return viewModel;
+      });
+      await time.pass(const Duration(seconds: 1));
+      time.run(() => seats.say(live()));
+      await time.pass(const Duration(seconds: 1));
+    }
+
+    test('looks for a pass from the site, or from another phone', () async {
+      line.answers = [Ok(pass)];
+      viewModel = open();
+      await start();
+
+      expect(line.asked, ['event-1']);
+      expect(viewModel.situation, EventSituation.open);
+      expect(told, isEmpty);
+
+      touch(['C7']);
+      await viewModel.reserve.execute();
+      expect(holds.passes, [pass]);
+      expect(viewModel.state.hold, isNotNull);
+    });
+
+    test('asks for nothing of somebody that it does not know', () async {
+      sessions.session.value = null;
+      viewModel = open();
+      await start();
+
+      expect(line.questions, 0);
+      expect(viewModel.situation, EventSituation.hasLine);
+    });
+
+    test('does not ask for a pass that it has', () async {
+      line = FakeWaitingRoomRepository(known: [pass]);
+      viewModel = open();
+      await start();
+
+      expect(line.questions, 0);
+      expect(viewModel.situation, EventSituation.open);
+    });
+
+    test('the seats open when the turn comes', () async {
+      line
+        ..spots.value = {'event-1': place}
+        ..answers = [Ok(place), Ok(pass)];
+      await openOnTime();
+      expect(viewModel.situation, EventSituation.hasLine);
+
+      await time.pass(const Duration(minutes: 4, seconds: 57));
+      expect(told, isEmpty);
+      await time.pass(const Duration(seconds: 1));
+
+      expect(told.single, isA<TurnCame>());
+      expect(viewModel.situation, EventSituation.open);
+    });
+
+    test('a turn that is late is asked about without hurry', () async {
+      line
+        ..spots.value = {'event-1': place}
+        ..answers = [Ok(place)];
+      await openOnTime();
+      final questions = line.questions;
+
+      await time.pass(const Duration(minutes: 5, seconds: 8));
+
+      // The same answer is not news, and the next question waits for another.
+      expect(line.questions, questions + 1);
+    });
+
+    test('the seats close again at the end of the pass', () async {
+      line = FakeWaitingRoomRepository(known: [pass]);
+      await openOnTime();
+      touch(['C7']);
+
+      await time.pass(const Duration(minutes: 14, seconds: 57));
+      expect(viewModel.situation, EventSituation.open);
+      await time.pass(const Duration(seconds: 1));
+
+      expect(viewModel.situation, EventSituation.hasLine);
+      expect(viewModel.state.hasLostTurnAt(viewModel.now), isTrue);
+      expect(chosen(), ['C7']);
+      expect(line.questions, 0);
+    });
+
+    test('with nobody looking, no turn is waited for', () async {
+      line
+        ..spots.value = {'event-1': place}
+        ..answers = [Ok(place), Ok(pass)];
+      await openOnTime();
+      time.run(viewModel.pause);
+      await time.pass(const Duration(minutes: 6));
+      expect(told, isEmpty);
+
+      time.run(viewModel.resume);
+      await time.pass(const Duration(seconds: 2));
+
+      expect(told.single, isA<TurnCame>());
     });
   });
 

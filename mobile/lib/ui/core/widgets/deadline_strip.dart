@@ -16,6 +16,10 @@ class const DeadlineStrip({
 
   /// The hour of the server.
   required final DateTime Function() now,
+
+  /// "Seu passe venceu", in the place of it all. Where there is none, the strip
+  /// goes away by then.
+  final String? labelAtEnd,
   super.key,
 }) extends StatelessWidget {
   static const _height = 44.0;
@@ -26,47 +30,51 @@ class const DeadlineStrip({
   Widget build(BuildContext context) => Countdown(
     until: until,
     now: now,
-    builder: (context, left) => SaidOnce(
-      news: left.warning,
-      child: Semantics(
-        label: '$label ${left.aboutWords}',
-        excludeSemantics: true,
-        child: ColoredBox(
-          color: AppColors.ink,
-          child: PageMargins(
-            builder: (context, margins) => ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: _height),
-              child: IntrinsicHeight(
-                child: Row(
-                  crossAxisAlignment: .stretch,
-                  children: [
-                    Expanded(child: _words(context, margins)),
-                    _clock(context, margins, left),
-                  ],
+    builder: (context, left) {
+      final end = left == Duration.zero ? labelAtEnd : null;
+      return SaidOnce(
+        news: end ?? left.warning,
+        child: Semantics(
+          label: end ?? '$label ${left.aboutWords}',
+          excludeSemantics: true,
+          child: ColoredBox(
+            color: AppColors.ink,
+            child: PageMargins(
+              builder: (context, margins) => ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: _height),
+                child: IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: .stretch,
+                    children: [
+                      Expanded(child: _words(context, margins, end ?? label)),
+                      if (end == null) _clock(context, margins, left),
+                    ],
+                  ),
                 ),
               ),
             ),
           ),
         ),
-      ),
-    ),
+      );
+    },
   );
 
-  Widget _words(BuildContext context, EdgeInsets margins) => Padding(
-    padding: .only(
-      left: margins.left,
-      top: AppSpacing.sm,
-      bottom: AppSpacing.sm,
-    ),
-    child: Align(
-      alignment: .centerLeft,
-      child: Text(
-        label,
-        style: AppText.supportOf(context).strong
-            .copyWith(color: AppColors.card),
-      ),
-    ),
-  );
+  Widget _words(BuildContext context, EdgeInsets margins, String words) =>
+      Padding(
+        padding: .only(
+          left: margins.left,
+          top: AppSpacing.sm,
+          bottom: AppSpacing.sm,
+        ),
+        child: Align(
+          alignment: .centerLeft,
+          child: Text(
+            words,
+            style: AppText.supportOf(context).strong
+                .copyWith(color: AppColors.card),
+          ),
+        ),
+      );
 
   /// The last minute does not need to be read: it is of another color.
   Widget _clock(BuildContext context, EdgeInsets margins, Duration left) =>

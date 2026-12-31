@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:soldout/domain/models/event_details.dart';
 import 'package:soldout/domain/models/failure.dart';
 import 'package:soldout/domain/models/hold.dart';
+import 'package:soldout/domain/models/line_spot.dart';
 import 'package:soldout/domain/models/live_seats.dart';
 import 'package:soldout/domain/models/money.dart';
 import 'package:soldout/domain/models/named_seat.dart';
@@ -18,6 +19,7 @@ import 'package:soldout/domain/use_cases/hold_seats_use_case.dart';
 import 'package:soldout/ui/core/date_words.dart';
 import 'package:soldout/ui/core/money_words.dart';
 import 'package:soldout/ui/core/widgets/action_button.dart';
+import 'package:soldout/ui/core/widgets/deadline_strip.dart';
 import 'package:soldout/ui/core/widgets/long_wait_note.dart';
 import 'package:soldout/ui/features/seats/view_models/seats_view_model.dart';
 import 'package:soldout/ui/features/seats/views/blank_seats.dart';
@@ -31,9 +33,12 @@ import '../../../../fakes/fake_pending_repository.dart';
 import '../../../../fakes/fake_seat_repository.dart';
 import '../../../../fakes/fake_session_repository.dart';
 import '../../../../fakes/fake_settings_repository.dart';
+import '../../../../fakes/fake_waiting_room_repository.dart';
+import '../../../../fakes/line_follower.dart';
 import '../../../../fakes/some_events.dart';
 import '../../../../fakes/some_pending.dart';
 import '../../../../fakes/some_seats.dart';
+import '../../../../fakes/some_spots.dart';
 import '../../../for_everyone.dart';
 
 const _hasAnother = ServerFailure(
@@ -56,6 +61,7 @@ void main() {
   late FakeSeatRepository seats;
   late FakeHoldRepository holds;
   late FakePendingRepository pending;
+  late FakeWaitingRoomRepository line;
   late FakeSessionRepository sessions;
   late FakeSettingsRepository settings;
   late List<Object> asked;
@@ -68,6 +74,7 @@ void main() {
     seats = FakeSeatRepository();
     holds = FakeHoldRepository();
     pending = FakePendingRepository();
+    line = FakeWaitingRoomRepository();
     sessions = FakeSessionRepository(whoIsIn: FakeSessionRepository.ana);
     settings = FakeSettingsRepository();
     asked = [];
@@ -110,12 +117,20 @@ void main() {
   }) {
     if (event != null) events.event = event;
     seats.choices['event-1'] = chosen;
+    final followLine = lineFollower(line: line, pending: pending);
     final viewModel = SeatsViewModel(
       eventId: 'event-1',
       events: events,
       seats: seats,
       holds: holds,
-      holdSeats: HoldSeatsUseCase(holds: holds, pending: pending),
+      holdSeats: HoldSeatsUseCase(
+        holds: holds,
+        pending: pending,
+        line: line,
+        followLine: followLine,
+      ),
+      line: line,
+      followLine: followLine,
       pending: pending,
       sessions: sessions,
       settings: settings,
@@ -132,10 +147,16 @@ void main() {
       onSeeEvents: () => asked.add('events'),
       onPay: (hold) => asked.add('pay ${hold.id}'),
       onJoinLine: () => asked.add('line'),
+      onSeePlace: () => asked.add('place'),
     );
   }
 
   final two = [aSeat('C7'), aSeat('C8')];
+
+  /// In the line, with ten minutes to go, and with the pass at last.
+  final place = somePlace(turnAt: now.add(const Duration(minutes: 10)));
+  final pass = somePass(expiresAt: now.add(const Duration(minutes: 11)));
+  final lost = someLostTurn(endedAt: now.subtract(const Duration(minutes: 1)));
 
   group('for everyone:', () {
     testForEveryone('with nothing chosen', () => screenOf(map: mapOf()));
@@ -166,6 +187,16 @@ void main() {
       'with a line',
       () => screenOf(map: mapOf(), event: someDetails(hasWaitingRoom: true)),
     );
+    for (final (name, spot) in <(String, LineSpot)>[
+      ('with a place in the line', place),
+      ('with a pass', pass),
+      ('with a pass that ended', lost),
+    ]) {
+      testForEveryone(name, isMoving: spot is QueuePass, () {
+        line = FakeWaitingRoomRepository(known: [spot])..answers = [Ok(spot)];
+        return screenOf(map: mapOf(), event: someDetails(hasWaitingRoom: true));
+      });
+    }
     testForEveryone(
       'with no seat left',
       () => screenOf(map: someSeats(box: 0, stalls: 0)),
@@ -648,6 +679,80 @@ void main() {
         findsOneWidget,
       );
       expect(asked, isEmpty);
+    });
+
+    void keep(LineSpot spot) =>
+        line = FakeWaitingRoomRepository(known: [spot])..answers = [Ok(spot)];
+
+    testWidgets('whoever is in it goes back to their place', (tester) async {
+      keep(place);
+      await open(tester, event: event);
+      final hour = place.turnAt.hourWords;
+      expect(find.text('Sua vez por volta das $hour'), findsOneWidget);
+      expect(find.byType(DeadlineStrip), findsNothing);
+
+      await touch(tester, 'Ver meu lugar');
+
+      expect(asked, ['place']);
+    });
+
+    testWidgets('the pass opens the seats, and says how long it is good for', (
+      tester,
+    ) async {
+      keep(pass);
+      await pumpScreen(
+        tester,
+        screenOf(map: mapOf(), event: event),
+        isMoving: true,
+      );
+      expect(find.text('Seu passe vale por mais'), findsOneWidget);
+      expect(find.text('10:58'), findsOneWidget);
+
+      await tester.tap(find.text('Ver em lista'));
+      await tester.pump();
+      await tester.tap(find.text('8').first);
+      await tester.pump();
+      await tester.tap(find.text('Reservar 1 assento'));
+      await tester.pump();
+      await tester.pump();
+
+      // A screen never has two clocks, and now it is the seats that end.
+      expect(holds.passes, [pass]);
+      expect(find.text('Continuar o pagamento'), findsOneWidget);
+      expect(find.byType(DeadlineStrip), findsNothing);
+    });
+
+    testWidgets('a pass that ends leads back to the line', (tester) async {
+      keep(lost);
+      await open(tester, event: event, chosen: two);
+      expect(find.text('Seu passe venceu'), findsOneWidget);
+
+      await touch(tester, 'Entrar na fila de novo');
+
+      expect(asked, ['line']);
+    });
+
+    testWidgets('the turn that comes on the map is felt in the hand', (
+      tester,
+    ) async {
+      line = FakeWaitingRoomRepository(known: [place])
+        ..answers = [Ok(place), Ok(pass)];
+      await pumpScreen(
+        tester,
+        screenOf(map: mapOf(), event: event),
+        isMoving: true,
+      );
+      expect(vibrations, isEmpty);
+
+      await tester.pump(const Duration(minutes: 10));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(
+        find.text('Chegou a sua vez. Escolha seus assentos.'),
+        findsOneWidget,
+      );
+      expect(vibrations, ['HapticFeedbackType.successNotification']);
     });
   });
 

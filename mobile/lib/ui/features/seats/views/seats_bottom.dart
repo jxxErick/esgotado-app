@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 import 'package:soldout/domain/models/event_situation.dart';
 import 'package:soldout/domain/models/hold.dart';
+import 'package:soldout/domain/models/line_spot.dart';
 import 'package:soldout/domain/models/seat_view.dart';
+import 'package:soldout/ui/core/date_words.dart';
 import 'package:soldout/ui/core/money_words.dart';
 import 'package:soldout/ui/core/seat_words.dart';
 import 'package:soldout/ui/core/theme/app_metrics.dart';
@@ -30,6 +32,7 @@ class const SeatsBottom({
   required final ValueChanged<Hold> onPay,
   required final ValueChanged<Hold> onRelease,
   required final VoidCallback onJoinLine,
+  required final VoidCallback onSeePlace,
   super.key,
 }) extends StatelessWidget {
   /// The seats that are kept, until the person asks to change them for others.
@@ -104,7 +107,14 @@ class const SeatsBottom({
         'Até ${state.event?.maxSeatsPerOrder} por pedido',
       ),
       .open => (state.chosen.wordsIn(sector), state.total?.words),
-      .hasLine => (null, 'Você escolhe os assentos na sua vez.'),
+      .hasLine => (
+        switch (state.spot) {
+          PlaceInLine(:final turnAt) =>
+            'Sua vez por volta das ${turnAt.hourWords}',
+          _ => null,
+        },
+        'Você escolhe os assentos na sua vez.',
+      ),
       .soldOut => (null, 'Se alguém desistir, o lugar volta a aparecer aqui.'),
       .over => (null, 'Este evento já começou.'),
     };
@@ -145,8 +155,14 @@ class const SeatsBottom({
     return [
       switch (situation) {
         .open => _reserve(working),
+        .hasLine when viewModel.state.spot is PlaceInLine => ActionButton(
+          label: 'Ver meu lugar',
+          onPressed: onSeePlace,
+        ),
         .hasLine => ActionButton(
-          label: 'Entrar na fila',
+          label: viewModel.state.hasLostTurnAt(viewModel.now)
+              ? 'Entrar na fila de novo'
+              : 'Entrar na fila',
           working: working,
           onPressed: onJoinLine,
         ),

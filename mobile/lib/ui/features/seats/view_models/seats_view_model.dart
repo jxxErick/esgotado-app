@@ -7,9 +7,11 @@ import 'package:soldout/data/repositories/pending_repository.dart';
 import 'package:soldout/data/repositories/seat_repository.dart';
 import 'package:soldout/data/repositories/session_repository.dart';
 import 'package:soldout/data/repositories/settings_repository.dart';
+import 'package:soldout/data/repositories/waiting_room_repository.dart';
 import 'package:soldout/domain/models/event_details.dart';
 import 'package:soldout/domain/models/event_situation.dart';
 import 'package:soldout/domain/models/hold.dart';
+import 'package:soldout/domain/models/line_spot.dart';
 import 'package:soldout/domain/models/live_seats.dart';
 import 'package:soldout/domain/models/named_seat.dart';
 import 'package:soldout/domain/models/pending_item.dart';
@@ -19,6 +21,7 @@ import 'package:soldout/domain/models/seat_map.dart';
 import 'package:soldout/domain/models/seat_notice.dart';
 import 'package:soldout/domain/models/seat_view.dart';
 import 'package:soldout/domain/models/server_clock.dart';
+import 'package:soldout/domain/use_cases/follow_line_use_case.dart';
 import 'package:soldout/domain/use_cases/hold_seats_use_case.dart';
 import 'package:soldout/ui/core/command.dart';
 import 'package:soldout/ui/core/state_notifier.dart';
@@ -30,6 +33,8 @@ class SeatsViewModel({
   required final SeatRepository _seats,
   required final HoldRepository _holds,
   required final HoldSeatsUseCase _holdSeats,
+  required final WaitingRoomRepository _line,
+  required final FollowLineUseCase _followLine,
   required final PendingRepository _pending,
   required final SessionRepository _sessions,
   required final SettingsRepository _settings,
@@ -45,9 +50,11 @@ class SeatsViewModel({
           sectorId: sectorId,
           chosen: _seats.choiceIn(_eventId),
           hold: _holds.open.value[_eventId],
+          spot: _line.spots.value[_eventId],
         ),
       ) {
     _holds.open.addListener(_onHolds);
+    _line.spots.addListener(_onSpots);
   }
 
   late final load = Command0<EventDetails>(_load);
@@ -66,9 +73,12 @@ class SeatsViewModel({
   /// Lets go of the seats that are kept, and asks for the chosen ones.
   late final swap = Command0<Hold?>(_swap);
 
+  static const _least = Duration(seconds: 1);
+
   StreamSubscription<LiveSeats>? _watching;
   StreamSubscription<List<PendingItem>>? _remembering;
   Timer? _deadline;
+  Timer? _turn;
   var _isPaused = false;
 
   /// The holds whose end the person already knows of.
@@ -100,6 +110,7 @@ class SeatsViewModel({
     _stopWatching();
     unawaited(_remembering?.cancel());
     _holds.open.removeListener(_onHolds);
+    _line.spots.removeListener(_onSpots);
     for (final command in [load, joinLine, reserve, release, swap]) {
       command.dispose();
     }
@@ -156,6 +167,7 @@ class SeatsViewModel({
       case Ok(:final value):
         state = state.copyWith(event: value, failure: null);
         _openSomeSector();
+        unawaited(_lookForPass());
       // What the last screen had of the event is still good.
       case Failed() when state.event != null:
         break;
@@ -171,17 +183,25 @@ class SeatsViewModel({
     state = state.copyWith(usualView: view);
   }
 
+  /// The person may be in the line from the site, or from another phone.
+  Future<void> _lookForPass() async {
+    if (_sessions.session.value == null) return;
+    if (situation == .hasLine) await _followLine.find(_eventId);
+  }
+
   void _watch() {
     if (_isPaused) return;
     _stopWatching();
     _watching = _seats.watch(_eventId).listen(_onSeats);
     _countDown();
+    _awaitTurn();
   }
 
   void _stopWatching() {
     unawaited(_watching?.cancel());
     _watching = null;
     _deadline?.cancel();
+    _turn?.cancel();
   }
 
   void _onSeats(LiveSeats news) {
@@ -294,13 +314,46 @@ class SeatsViewModel({
 
   void _onPending(List<PendingItem> items) => state = state.copyWith(
     isOrdered: items.any(
-      (item) => item.eventId == _eventId && item.kind != .hold,
+      (item) =>
+          item.eventId == _eventId && (item.kind == .pix || item.kind == .card),
     ),
   );
 
   void _onHolds() {
     state = state.copyWith(hold: _holds.open.value[_eventId]);
     _countDown();
+  }
+
+  void _onSpots() {
+    final before = state.spot;
+    final now = _line.spots.value[_eventId];
+    if (now == before) return;
+    state = state.copyWith(spot: now);
+    if (before is PlaceInLine && now is QueuePass) _tell(const TurnCame());
+    _awaitTurn();
+  }
+
+  /// The turn may come, or go by, while the person looks at the seats.
+  void _awaitTurn() {
+    _turn?.cancel();
+    if (_isPaused) return;
+    final (at, act) = switch (state.spot) {
+      PlaceInLine(:final turnAt) => (
+        turnAt,
+        () => unawaited(_followLine.find(_eventId)),
+      ),
+      QueuePass(:final expiresAt) => (
+        expiresAt,
+        () => state = state.copyWith(
+          spot: LostTurn(eventId: _eventId, endedAt: expiresAt),
+        ),
+      ),
+      LostTurn() || null => (null, null),
+    };
+    if (at == null || act == null) return;
+    final left = at.difference(now);
+    // Never at once: an answer that says the same would make a loop.
+    _turn = Timer(left < _least ? _least : left, act);
   }
 
   /// The server takes a while to end a hold, and may be out of reach by then.

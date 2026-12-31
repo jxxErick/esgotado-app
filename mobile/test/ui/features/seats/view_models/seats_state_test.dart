@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:soldout/domain/models/event_details.dart';
 import 'package:soldout/domain/models/hold.dart';
+import 'package:soldout/domain/models/line_spot.dart';
 import 'package:soldout/domain/models/live_seats.dart';
 import 'package:soldout/domain/models/money.dart';
 import 'package:soldout/domain/models/named_seat.dart';
@@ -13,6 +14,7 @@ import 'package:soldout/ui/features/seats/view_models/seats_state.dart';
 
 import '../../../../fakes/some_events.dart';
 import '../../../../fakes/some_seats.dart';
+import '../../../../fakes/some_spots.dart';
 
 void main() {
   final before = DateTime.utc(2027, 1, 10);
@@ -133,6 +135,21 @@ void main() {
       final event = someDetails(hasWaitingRoom: true);
 
       expect(reason(stateOf(event: event), free), isA<TurnComesFirst>());
+    });
+
+    test('choosing without a pass that is still good', () {
+      final end = before.add(const Duration(minutes: 15));
+      final state = stateOf(event: someDetails(hasWaitingRoom: true));
+      SeatNotice? reasonWith(LineSpot spot, {DateTime? now}) =>
+          reason(state.copyWith(spot: spot), free, now: now);
+
+      expect(reasonWith(somePlace()), isA<TurnComesFirst>());
+      expect(reasonWith(somePass(expiresAt: end)), isNull);
+      expect(
+        reasonWith(somePass(expiresAt: end), now: end),
+        isA<TurnComesFirst>(),
+      );
+      expect(reasonWith(someLostTurn()), isA<TurnComesFirst>());
     });
 
     test('choosing after the show has started', () {

@@ -1,6 +1,8 @@
 import 'package:flutter/widgets.dart';
+import 'package:soldout/domain/models/line_spot.dart';
 import 'package:soldout/domain/models/seat.dart';
 import 'package:soldout/domain/models/seat_view.dart';
+import 'package:soldout/ui/core/widgets/deadline_strip.dart';
 import 'package:soldout/ui/core/widgets/page_margins.dart';
 import 'package:soldout/ui/features/seats/view_models/seats_state.dart';
 import 'package:soldout/ui/features/seats/views/blank_seats.dart';
@@ -20,6 +22,9 @@ class const SeatsPage({
   /// Null while the seats do not come.
   required final SectorDrawing? drawing,
   required final SeatCamera camera,
+
+  /// The hour of the server.
+  required final DateTime Function() now,
   required final ValueChanged<String> onOpenSector,
   required final ValueChanged<Seat> onTouch,
   super.key,
@@ -28,6 +33,13 @@ class const SeatsPage({
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: .stretch,
     children: [
+      if (_passEnd case final end?)
+        DeadlineStrip(
+          label: 'Seu passe vale por mais',
+          labelAtEnd: 'Seu passe venceu',
+          until: end,
+          now: now,
+        ),
       if (state.event case final event?)
         PageMargins(
           builder: (_, margins) => SectorChips(
@@ -60,4 +72,12 @@ class const SeatsPage({
       ),
     ],
   );
+
+  /// With seats that are kept, what runs out is the time to pay for them.
+  DateTime? get _passEnd => switch (state.spot) {
+    _ when state.hold != null => null,
+    QueuePass(:final expiresAt) => expiresAt,
+    LostTurn(:final endedAt) => endedAt,
+    PlaceInLine() || null => null,
+  };
 }

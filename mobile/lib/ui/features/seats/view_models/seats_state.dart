@@ -3,6 +3,7 @@ import 'package:soldout/domain/models/event_details.dart';
 import 'package:soldout/domain/models/event_situation.dart';
 import 'package:soldout/domain/models/failure.dart';
 import 'package:soldout/domain/models/hold.dart';
+import 'package:soldout/domain/models/line_spot.dart';
 import 'package:soldout/domain/models/live_seats.dart';
 import 'package:soldout/domain/models/money.dart';
 import 'package:soldout/domain/models/named_seat.dart';
@@ -32,6 +33,10 @@ class const SeatsState({
 
   /// What the server keeps for the person in this event.
   final Hold? hold,
+
+  /// Where the person is in the line of the event, when there is one. Null for
+  /// who is not in it.
+  final LineSpot? spot,
 
   /// It is an order already, waiting for the payment. With none it ends by
   /// itself: there is no other way of letting go of it.
@@ -68,8 +73,13 @@ class const SeatsState({
   /// What the chosen seats cost, before the fee. Null when a price is missing.
   Money? get total => Money.sumOf([for (final seat in chosen) seat.price]);
 
-  EventSituation? situationAt(DateTime now) =>
-      event?.situationAt(now, seats: seats.map);
+  EventSituation? situationAt(DateTime now) => event?.situationAt(
+    now,
+    seats: seats.map,
+    hasPass: spot is QueuePass && !hasLostTurnAt(now),
+  );
+
+  bool hasLostTurnAt(DateTime now) => spot?.isLostAt(now) ?? false;
 
   /// The list is the way for who listens to the screen, until they ask for the
   /// map.
@@ -99,7 +109,7 @@ class const SeatsState({
       },
       .held || .sold => SeatTaken(seat),
       .free when situationAt(now) == .over => const SalesOver(),
-      .free when event?.hasWaitingRoom ?? false => const TurnComesFirst(),
+      .free when situationAt(now) == .hasLine => const TurnComesFirst(),
       .free when hold != null && isOrdered => const PaymentComesFirst(),
       .free when hold != null => const ReleaseComesFirst(),
       .free when chosen.length >= max => LimitReached(max),

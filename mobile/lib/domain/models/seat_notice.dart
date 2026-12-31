@@ -23,6 +23,9 @@ final class const LimitReached(final int max) extends SeatNotice;
 /// The seats of this event are only for who waited in the line.
 final class const TurnComesFirst() extends SeatNotice;
 
+/// The wait is over while the person was looking at the seats.
+final class const TurnCame() extends SeatNotice;
+
 /// There is one hold at a time: to choose others, let go of the ones kept.
 final class const ReleaseComesFirst() extends SeatNotice;
 
