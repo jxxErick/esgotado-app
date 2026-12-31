@@ -16,6 +16,7 @@ import '../../../../fakes/fake_order_repository.dart';
 import '../../../../fakes/fake_pending_repository.dart';
 import '../../../../fakes/fake_seat_repository.dart';
 import '../../../../fakes/fake_session_repository.dart';
+import '../../../../fakes/fake_ticket_repository.dart';
 import '../../../../fakes/some_pending.dart';
 import '../../../for_everyone.dart';
 
@@ -45,6 +46,7 @@ void main() {
         holds: FakeHoldRepository(),
         orders: FakeOrderRepository(),
         pending: pending,
+        tickets: FakeTicketRepository(),
       ),
     );
     addTearDown(viewModel.dispose);

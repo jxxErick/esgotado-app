@@ -6,6 +6,7 @@ import 'package:provider/single_child_widget.dart';
 import 'package:soldout/config/app_config.dart';
 import 'package:soldout/config/network.dart';
 import 'package:soldout/data/repositories/cached_event_repository.dart';
+import 'package:soldout/data/repositories/cached_ticket_repository.dart';
 import 'package:soldout/data/repositories/database_pending_repository.dart';
 import 'package:soldout/data/repositories/database_settings_repository.dart';
 import 'package:soldout/data/repositories/event_repository.dart';
@@ -19,6 +20,7 @@ import 'package:soldout/data/repositories/remote_order_repository.dart';
 import 'package:soldout/data/repositories/seat_repository.dart';
 import 'package:soldout/data/repositories/session_repository.dart';
 import 'package:soldout/data/repositories/settings_repository.dart';
+import 'package:soldout/data/repositories/ticket_repository.dart';
 import 'package:soldout/data/services/booking_api_service.dart';
 import 'package:soldout/data/services/catalog_api_service.dart';
 import 'package:soldout/data/services/database/app_database.dart';
@@ -97,6 +99,13 @@ Future<List<SingleChildWidget>> buildDependencies({
         payments: PaymentApiService(signed: signed),
       ),
     ),
+    Provider<TicketRepository>(
+      create: (_) => CachedTicketRepository(
+        booking: booking,
+        database: database,
+        clock: clock,
+      ),
+    ),
     Provider<PendingRepository>.value(value: pending),
     Provider<SettingsRepository>(
       create: (_) => DatabaseSettingsRepository(database: database),
@@ -124,6 +133,7 @@ Future<List<SingleChildWidget>> buildDependencies({
         holds: context.read(),
         orders: context.read(),
         pending: context.read(),
+        tickets: context.read(),
       ),
     ),
     Provider(create: (_) => const LinkService()),

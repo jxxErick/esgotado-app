@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:soldout/domain/models/wallet.dart';
 import 'package:soldout/domain/use_cases/sign_out_use_case.dart';
 
 import '../../fakes/fake_hold_repository.dart';
@@ -6,9 +7,11 @@ import '../../fakes/fake_order_repository.dart';
 import '../../fakes/fake_pending_repository.dart';
 import '../../fakes/fake_seat_repository.dart';
 import '../../fakes/fake_session_repository.dart';
+import '../../fakes/fake_ticket_repository.dart';
 import '../../fakes/some_orders.dart';
 import '../../fakes/some_pending.dart';
 import '../../fakes/some_seats.dart';
+import '../../fakes/some_tickets.dart';
 
 void main() {
   test('nothing of the person stays on the phone', () async {
@@ -18,6 +21,9 @@ void main() {
     final orders = FakeOrderRepository(orders: [someOrder()]);
     await orders.mine();
     final pending = FakePendingRepository(items: [somePending()]);
+    final tickets = FakeTicketRepository(
+      wallet: Wallet(events: [someTickets()], updatedAt: DateTime.utc(2027)),
+    );
 
     await SignOutUseCase(
       sessions: sessions,
@@ -25,6 +31,7 @@ void main() {
       holds: holds,
       orders: orders,
       pending: pending,
+      tickets: tickets,
     )();
 
     expect(sessions.session.value, isNull);
@@ -32,6 +39,7 @@ void main() {
     expect(holds.open.value, isEmpty);
     expect(orders.seen('order-1'), isNull);
     expect(pending.items, isEmpty);
+    expect(tickets.wallet, const Wallet());
     // The seats are still kept for them: it is only this phone that forgets.
     expect(holds.released, isEmpty);
   });

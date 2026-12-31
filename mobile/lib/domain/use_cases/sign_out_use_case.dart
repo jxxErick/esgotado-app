@@ -3,6 +3,7 @@ import 'package:soldout/data/repositories/order_repository.dart';
 import 'package:soldout/data/repositories/pending_repository.dart';
 import 'package:soldout/data/repositories/seat_repository.dart';
 import 'package:soldout/data/repositories/session_repository.dart';
+import 'package:soldout/data/repositories/ticket_repository.dart';
 
 /// Leaves nothing of the person on this phone. What the server keeps for them
 /// is still there when they come back.
@@ -12,12 +13,16 @@ class const SignOutUseCase({
   required final HoldRepository _holds,
   required final OrderRepository _orders,
   required final PendingRepository _pending,
+  required final TicketRepository _tickets,
 }) {
   Future<void> call() async {
     _seats.forgetChoices();
     _holds.forget();
     _orders.forget();
+    // The login goes last. If the app dies halfway, the person is still in, and
+    // sees that they have to leave again.
     await _pending.forget();
+    await _tickets.forget();
     await _sessions.signOut();
   }
 }
