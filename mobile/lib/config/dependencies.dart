@@ -29,6 +29,7 @@ import 'package:soldout/data/services/link_service.dart';
 import 'package:soldout/data/services/login_api_service.dart';
 import 'package:soldout/data/services/login_page_service.dart';
 import 'package:soldout/data/services/payment_api_service.dart';
+import 'package:soldout/data/services/screen_service.dart';
 import 'package:soldout/data/services/seat_stream_service.dart';
 import 'package:soldout/data/services/share_service.dart';
 import 'package:soldout/data/services/vault_service.dart';
@@ -137,6 +138,7 @@ Future<List<SingleChildWidget>> buildDependencies({
       ),
     ),
     Provider(create: (_) => const LinkService()),
+    Provider(create: (_) => const ScreenService()),
     Provider(create: (_) => ShareService()),
   ];
 }
