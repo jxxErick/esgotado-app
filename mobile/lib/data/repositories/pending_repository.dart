@@ -4,9 +4,10 @@ import 'package:soldout/domain/models/pending_item.dart';
 
 /// What the person left halfway, kept on the phone.
 abstract interface class PendingRepository {
-  /// What is running now, and again at each change. What ends first comes
-  /// first.
+  /// What is running now, in order, and again at each change.
   Stream<List<PendingItem>> watch();
+
+  Future<PendingItem?> find(String id);
 
   Future<void> keep(PendingItem item);
 
@@ -16,7 +17,8 @@ abstract interface class PendingRepository {
   Future<void> keepDraft(OrderDraft draft);
 
   /// The order takes the place of the hold that it came from, for as long as it
-  /// waits to be paid.
+  /// waits to be paid. Once it is, nobody has to be called to the seats
+  /// anymore.
   Future<void> follow(Order order);
 
   /// It is over, whatever became of it, and so are the choices.

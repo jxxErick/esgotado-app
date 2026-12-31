@@ -23,4 +23,11 @@ enum PendingOutcome() {
   /// The money came after the time was up, and is on its way back.
   paidTooLate,
   refunded,
+
+  /// The turn in the line came and went, with nobody here to use the pass.
+  turnLost,
+
+  /// There is no line anymore: the sales are over, or the seats are for
+  /// everybody.
+  lineClosed,
 }

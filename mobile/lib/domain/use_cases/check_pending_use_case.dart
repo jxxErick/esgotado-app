@@ -6,11 +6,13 @@ import 'package:soldout/data/repositories/pending_repository.dart';
 import 'package:soldout/data/repositories/ticket_repository.dart';
 import 'package:soldout/domain/models/failure.dart';
 import 'package:soldout/domain/models/hold.dart';
+import 'package:soldout/domain/models/line_spot.dart';
 import 'package:soldout/domain/models/order.dart';
 import 'package:soldout/domain/models/pending_end.dart';
 import 'package:soldout/domain/models/pending_item.dart';
 import 'package:soldout/domain/models/result.dart';
 import 'package:soldout/domain/models/server_clock.dart';
+import 'package:soldout/domain/use_cases/follow_line_use_case.dart';
 
 /// Asks the server what became of something that was left halfway: a lot may
 /// have happened to it on the site, at the bank or while the app was closed.
@@ -19,6 +21,7 @@ class const CheckPendingUseCase({
   required final HoldRepository _holds,
   required final OrderRepository _orders,
   required final TicketRepository _tickets,
+  required final FollowLineUseCase _followLine,
   required final ServerClock _clock,
 }) {
   /// How it ended, and then it is not pending anymore. Null while it goes on:
@@ -27,6 +30,7 @@ class const CheckPendingUseCase({
     final end = await switch (item.kind) {
       .hold => _checkSeats(item),
       .pix || .card => _checkOrder(item),
+      .pass || .line => _checkLine(item),
     };
     // There may be no internet when the person goes looking for them.
     if (end?.outcome == .paid) unawaited(_tickets.refresh());
@@ -67,6 +71,20 @@ class const CheckPendingUseCase({
         break;
     }
     return null;
+  }
+
+  /// Whoever is still in the line, or has the pass, goes on as the server says.
+  Future<PendingEnd?> _checkLine(PendingItem item) async {
+    final outcome = switch (await _followLine.find(item.eventId)) {
+      Ok(value: LostTurn()) => PendingOutcome.turnLost,
+      Failed(failure: ServerFailure(status: 422)) => PendingOutcome.lineClosed,
+      // The phone knows it by itself, with no internet too.
+      Failed() when item.isPastDueAt(_clock.now()) => PendingOutcome.turnLost,
+      Ok() || Failed() => null,
+    };
+    if (outcome == null) return null;
+    await _pending.drop(item.id);
+    return PendingEnd(item: item, outcome: outcome);
   }
 
   Future<PendingEnd?> _follow(Order order) async {

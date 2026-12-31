@@ -14,10 +14,14 @@ class FakePendingRepository({var List<PendingItem> items = const []})
 
   @override
   Stream<List<PendingItem>> watch() => Stream.multi((listener) {
-    listener.add(items);
+    listener.add(items.inOrder);
     final changes = _changes.stream.listen(listener.add);
     listener.onCancel = changes.cancel;
   });
+
+  @override
+  Future<PendingItem?> find(String id) async =>
+      items.firstWhereOrNull((item) => item.id == id);
 
   @override
   Future<void> keep(PendingItem item) async =>
@@ -35,7 +39,7 @@ class FakePendingRepository({var List<PendingItem> items = const []})
     _drafts.remove(order.holdId);
     _change([
       for (final item in _without(order.holdId))
-        if (item.id != order.id) item,
+        if (item.id != order.id && !_isUsedUp(item, order)) item,
       if (order.status == .awaitingPayment) PendingItem.ofOrder(order),
     ]);
   }
@@ -55,8 +59,14 @@ class FakePendingRepository({var List<PendingItem> items = const []})
   Iterable<PendingItem> _without(String id) =>
       items.where((item) => item.id != id);
 
+  /// Whoever has the tickets does not have to be called to the seats.
+  static bool _isUsedUp(PendingItem item, Order order) =>
+      order.status == .confirmed &&
+      item.kind == .pass &&
+      item.eventId == order.eventId;
+
   void _change(List<PendingItem> now) {
-    items = now.sortedBy((item) => item.expiresAt);
-    _changes.add(items);
+    items = now;
+    _changes.add(items.inOrder);
   }
 }

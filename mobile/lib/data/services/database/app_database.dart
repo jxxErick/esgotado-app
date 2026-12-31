@@ -31,7 +31,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   /// Step by step, for whoever skipped some updates. A table that is only made
   /// now is already the one of today, and has nothing to add.
@@ -40,8 +40,9 @@ class AppDatabase extends _$AppDatabase {
     onUpgrade: (tables, from, _) async {
       if (from < 2) {
         await tables.createTable(pendingItems);
-      } else if (from < 3) {
-        await tables.addColumn(pendingItems, pendingItems.draft);
+      } else {
+        if (from < 3) await tables.addColumn(pendingItems, pendingItems.draft);
+        if (from < 5) await tables.addColumn(pendingItems, pendingItems.place);
       }
       if (from < 4) await tables.createTable(cachedTickets);
     },

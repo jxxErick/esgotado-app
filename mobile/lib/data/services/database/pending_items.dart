@@ -16,6 +16,9 @@ class PendingItems extends Table {
   /// What was chosen for a hold that is not an order yet, in JSON.
   TextColumn get draft => text().nullable()();
 
+  /// How the line went when it was last heard of, in JSON.
+  TextColumn get place => text().nullable()();
+
   @override
   Set<Column<Object>> get primaryKey => {id};
 }

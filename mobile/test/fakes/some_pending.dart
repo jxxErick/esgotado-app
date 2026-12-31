@@ -1,3 +1,4 @@
+import 'package:soldout/domain/models/line_spot.dart';
 import 'package:soldout/domain/models/money.dart';
 import 'package:soldout/domain/models/pending_item.dart';
 
@@ -19,3 +20,15 @@ PendingItem somePending({
   expiresAt: expiresAt ?? DateTime.utc(2027, 1, 10, 13, 34),
   total: kind == .hold ? null : total,
 );
+
+/// The line of the drawings, not over yet.
+PendingItem somePendingPlace(
+  PlaceInLine place, {
+  String eventTitle = 'Noite do Rock',
+}) => .ofPlace(place, eventTitle: eventTitle);
+
+/// The turn has come.
+PendingItem somePendingPass(
+  QueuePass pass, {
+  String eventTitle = 'Noite do Rock',
+}) => .ofPass(pass, eventTitle: eventTitle);

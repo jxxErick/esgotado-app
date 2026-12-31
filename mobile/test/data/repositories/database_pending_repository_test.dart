@@ -2,11 +2,13 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:soldout/data/repositories/database_pending_repository.dart';
 import 'package:soldout/data/services/database/app_database.dart';
+import 'package:soldout/domain/models/line_spot.dart';
 import 'package:soldout/domain/models/order_draft.dart';
 import 'package:soldout/domain/models/pending_item.dart';
 
 import '../../fakes/some_orders.dart';
 import '../../fakes/some_pending.dart';
+import '../../fakes/some_spots.dart';
 
 void main() {
   late AppDatabase database;
@@ -72,6 +74,75 @@ void main() {
     await pending.follow(someOrder(status: .confirmed));
 
     expect(await pending.watch().first, isEmpty);
+  });
+
+  test('one of them is found by its id', () async {
+    await pending.keep(kept);
+
+    expect(await pending.find('hold-1'), kept);
+    expect(await pending.find('hold-2'), isNull);
+  });
+
+  group('a line', () {
+    final place = somePendingPlace(somePlace());
+    final pass = somePendingPass(somePass());
+
+    /// Another start of the app, with the same phone.
+    Future<List<PlaceInLine>> startAgain() =>
+        DatabasePendingRepository(database: database).restore();
+
+    test('is as it was when the app starts again', () async {
+      await pending.keep(kept);
+      await pending.keep(place);
+
+      expect(await startAgain(), [somePlace()]);
+      expect(await pending.watch().first, [kept, place]);
+    });
+
+    test('has one thing at a time: the place, and then the pass', () async {
+      await pending.keep(place);
+      await pending.keep(pass);
+
+      expect(await pending.watch().first, [pass]);
+      expect(await startAgain(), isEmpty);
+    });
+
+    test('does not leave the pass on the disk, only its hour', () async {
+      await pending.keep(pass);
+
+      final row = await database.select(database.pendingItems).getSingle();
+      expect('${row.toJson()}', isNot(contains(somePass().code)));
+    });
+
+    test('is over for whoever has the tickets, and only there', () async {
+      final elsewhere = somePendingPass(
+        somePass(eventId: 'event-2', expiresAt: DateTime.utc(2027, 1, 10, 14)),
+      );
+      await pending.keep(pass);
+      await pending.keep(elsewhere);
+
+      await pending.follow(someOrder(status: .refused));
+      expect(await pending.watch().first, [pass, elsewhere]);
+
+      await pending.follow(someOrder(status: .confirmed));
+      expect(await pending.watch().first, [elsewhere]);
+    });
+
+    test('that this version cannot read has no place in it', () async {
+      await pending.keep(place);
+      await pending.keep(somePending());
+      for (final text in ['{"position": "last"}', 'not even this']) {
+        await database.customStatement('UPDATE pending_items SET place = ?', [
+          text,
+        ]);
+
+        expect(await startAgain(), isEmpty);
+        expect(await pending.watch().first, [
+          somePending(),
+          place.copyWith(place: null),
+        ]);
+      }
+    });
   });
 
   test('what is over leaves, and only that', () async {
@@ -186,7 +257,8 @@ void main() {
   test('a phone that does not cooperate does not stop the buying', () async {
     await database.customStatement('DROP TABLE pending_items');
 
-    await pending.restore();
+    expect(await pending.restore(), isEmpty);
+    expect(await pending.find('hold-1'), isNull);
     await pending.keep(kept);
     await pending.keepDraft(
       const OrderDraft(holdId: 'hold-1', types: {}, method: .pix),

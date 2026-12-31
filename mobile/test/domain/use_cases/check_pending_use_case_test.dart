@@ -4,6 +4,7 @@ import 'package:soldout/domain/models/hold.dart';
 import 'package:soldout/domain/models/order.dart';
 import 'package:soldout/domain/models/pending_end.dart';
 import 'package:soldout/domain/models/pending_item.dart';
+import 'package:soldout/domain/models/result.dart';
 import 'package:soldout/domain/models/server_clock.dart';
 import 'package:soldout/domain/use_cases/check_pending_use_case.dart';
 
@@ -11,9 +12,12 @@ import '../../fakes/fake_hold_repository.dart';
 import '../../fakes/fake_order_repository.dart';
 import '../../fakes/fake_pending_repository.dart';
 import '../../fakes/fake_ticket_repository.dart';
+import '../../fakes/fake_waiting_room_repository.dart';
+import '../../fakes/line_follower.dart';
 import '../../fakes/some_orders.dart';
 import '../../fakes/some_pending.dart';
 import '../../fakes/some_seats.dart';
+import '../../fakes/some_spots.dart';
 
 void main() {
   /// Some minutes before the end of all that is pending here.
@@ -31,8 +35,10 @@ void main() {
   late FakeOrderRepository orders;
   late FakePendingRepository pending;
   late FakeTicketRepository tickets;
+  late FakeWaitingRoomRepository line;
 
   setUp(() {
+    line = FakeWaitingRoomRepository();
     tickets = FakeTicketRepository();
     holds = FakeHoldRepository();
     orders = FakeOrderRepository(orders: [someOrder(holdId: 'hold-9')]);
@@ -45,6 +51,7 @@ void main() {
         holds: holds,
         orders: orders,
         tickets: tickets,
+        followLine: lineFollower(line: line, pending: pending),
         clock: ServerClock()..learn(at ?? intime, trip: Duration.zero),
       )(item);
 
@@ -158,6 +165,74 @@ void main() {
 
       expect(await check(somePending()), isNull);
       expect(left(), isNot(contains('order-1')));
+    });
+  });
+
+  group('the line', () {
+    final place = somePendingPlace(somePlace());
+    final pass = somePendingPass(somePass(expiresAt: late));
+
+    test('goes on as the server says', () async {
+      pending.items = [place];
+      final next = somePlace(position: 4512);
+      line.answers = [Ok(next)];
+
+      expect(await check(place), isNull);
+      expect(pending.items, [somePendingPlace(next)]);
+    });
+
+    test('becomes the turn of the person', () async {
+      pending.items = [place];
+      line.answers = [Ok(somePass())];
+
+      expect(await check(place), isNull);
+      expect(pending.items, [somePendingPass(somePass())]);
+    });
+
+    for (final item in [place, pass]) {
+      test('of whoever lost the turn is over: ${item.kind.name}', () async {
+        pending.items = [item];
+        line.answers = [Ok(someLostTurn())];
+
+        expect(await check(item), PendingEnd(item: item, outcome: .turnLost));
+        expect(pending.items, isEmpty);
+      });
+
+      test('with nothing more to sell is closed: ${item.kind.name}', () async {
+        pending.items = [item];
+        line.answers = [const Failed(salesOver)];
+
+        expect(await check(item), PendingEnd(item: item, outcome: .lineClosed));
+        expect(pending.items, isEmpty);
+      });
+    }
+
+    test('that the server does not know of leaves without a word', () async {
+      pending.items = [place];
+      line.answers = [const Failed(notInLine)];
+
+      expect(await check(place), isNull);
+      expect(pending.items, isEmpty);
+    });
+
+    test('is still there with no internet, however long it takes', () async {
+      pending.items = [place];
+
+      expect(await check(place, at: late), isNull);
+      expect(pending.items, [place]);
+    });
+
+    test('with no internet, a pass is good until its hour', () async {
+      pending.items = [pass];
+
+      expect(await check(pass), isNull);
+      expect(pending.items, [pass]);
+
+      expect(
+        await check(pass, at: late),
+        PendingEnd(item: pass, outcome: .turnLost),
+      );
+      expect(pending.items, isEmpty);
     });
   });
 }

@@ -8,9 +8,11 @@ import '../../fakes/fake_pending_repository.dart';
 import '../../fakes/fake_seat_repository.dart';
 import '../../fakes/fake_session_repository.dart';
 import '../../fakes/fake_ticket_repository.dart';
+import '../../fakes/fake_waiting_room_repository.dart';
 import '../../fakes/some_orders.dart';
 import '../../fakes/some_pending.dart';
 import '../../fakes/some_seats.dart';
+import '../../fakes/some_spots.dart';
 import '../../fakes/some_tickets.dart';
 
 void main() {
@@ -18,6 +20,7 @@ void main() {
     final sessions = FakeSessionRepository(whoIsIn: FakeSessionRepository.ana);
     final holds = FakeHoldRepository(open: someHold());
     final seats = FakeSeatRepository()..keepChoice('event-2', [aSeat('C7')]);
+    final line = FakeWaitingRoomRepository(known: [somePass()]);
     final orders = FakeOrderRepository(orders: [someOrder()]);
     await orders.mine();
     final pending = FakePendingRepository(items: [somePending()]);
@@ -28,6 +31,7 @@ void main() {
     await SignOutUseCase(
       sessions: sessions,
       seats: seats,
+      line: line,
       holds: holds,
       orders: orders,
       pending: pending,
@@ -36,6 +40,7 @@ void main() {
 
     expect(sessions.session.value, isNull);
     expect(seats.choiceIn('event-2'), isEmpty);
+    expect(line.spots.value, isEmpty);
     expect(holds.open.value, isEmpty);
     expect(orders.seen('order-1'), isNull);
     expect(pending.items, isEmpty);
