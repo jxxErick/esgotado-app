@@ -4,6 +4,7 @@ import 'dart:isolate';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:soldout/data/services/database/cached_events.dart';
+import 'package:soldout/data/services/database/cached_tickets.dart';
 import 'package:soldout/data/services/database/pending_items.dart';
 import 'package:soldout/data/services/database/settings.dart';
 import 'package:sqlite3/sqlite3.dart';
@@ -12,7 +13,7 @@ part 'app_database.g.dart';
 
 /// What the phone keeps for when there is no internet. On the disk it is all
 /// scrambled: without the key, nobody reads it.
-@DriftDatabase(tables: [CachedEvents, PendingItems, Settings])
+@DriftDatabase(tables: [CachedEvents, CachedTickets, PendingItems, Settings])
 class AppDatabase extends _$AppDatabase {
   new(super.e);
 
@@ -30,7 +31,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   /// Step by step, for whoever skipped some updates. A table that is only made
   /// now is already the one of today, and has nothing to add.
@@ -42,6 +43,7 @@ class AppDatabase extends _$AppDatabase {
       } else if (from < 3) {
         await tables.addColumn(pendingItems, pendingItems.draft);
       }
+      if (from < 4) await tables.createTable(cachedTickets);
     },
   );
 }
@@ -69,6 +71,9 @@ void _unlock(Database database, String key) {
   if (database.select('PRAGMA cipher').isEmpty) {
     throw StateError('This SQLite does not know how to encrypt');
   }
-  // As it is, with no derivation: these are already 32 random bytes.
-  database.execute("PRAGMA key = 'raw:$key'");
+  database
+    // As it is, with no derivation: these are already 32 random bytes.
+    ..execute("PRAGMA key = 'raw:$key'")
+    // What is erased goes away from the file, and not only from the tables.
+    ..execute('PRAGMA secure_delete = ON');
 }

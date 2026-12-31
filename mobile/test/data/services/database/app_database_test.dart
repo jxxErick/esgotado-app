@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:soldout/data/services/database/app_database.dart';
 import 'package:sqlite3/sqlite3.dart';
 
+import '../../../fakes/some_tickets.dart';
+
 void main() {
   final key = 'c7' * 32;
 
@@ -53,6 +55,58 @@ void main() {
         () => thief.select('SELECT * FROM settings'),
         throwsA(isA<SqliteException>()),
       );
+    });
+
+    group('a ticket', () {
+      Future<void> keep() async {
+        final database = await AppDatabase.open(file, key: key);
+        await database
+            .into(database.cachedTickets)
+            .insert(
+              CachedTicketsCompanion.insert(
+                id: 'ticket-1',
+                position: 0,
+                eventId: 'event-1',
+                eventTitle: 'Noite do Rock',
+                venueName: 'Arena Recife',
+                city: 'Recife',
+                startsAt: DateTime.utc(2027, 1, 17),
+                sector: 'Cadeira Inferior',
+                row: 'C',
+                number: 7,
+                type: 'full',
+                status: 'valid',
+                code: codeOf('C7'),
+              ),
+            );
+        await database.close();
+      }
+
+      /// All that there is in the file, even in the pages that no table uses.
+      String withNoSecrets() {
+        sqlite3.open(file.path)
+          ..execute("PRAGMA key = 'raw:$key'")
+          ..execute("PRAGMA rekey = ''")
+          ..close();
+        return latin1.decode(file.readAsBytesSync());
+      }
+
+      test('is not in the file for whoever has no key', () async {
+        await keep();
+
+        final bytes = latin1.decode(file.readAsBytesSync());
+        expect(bytes, isNot(contains(codeOf('C7'))));
+        expect(withNoSecrets(), contains(codeOf('C7')));
+      });
+
+      test('that was erased is nowhere, not even with the key', () async {
+        await keep();
+        final database = await AppDatabase.open(file, key: key);
+        await database.delete(database.cachedTickets).go();
+        await database.close();
+
+        expect(withNoSecrets(), isNot(contains(codeOf('C7'))));
+      });
     });
 
     test('with another key, it starts empty', () async {
@@ -108,7 +162,7 @@ void main() {
       addTearDown(database.close);
 
       const leftAlone = {'cached_events', 'settings'};
-      const emptied = {'pending_items'};
+      const emptied = {'cached_tickets', 'pending_items'};
       expect(
         {for (final table in database.allTables) table.actualTableName},
         {...leftAlone, ...emptied},

@@ -38,6 +38,9 @@ final class const ServerFailure({
   bool isA(String name) => type == '$_prefix$name';
 }
 
+/// The answer came, and the phone did not keep it. It may be out of room.
+final class const NotKeptFailure() extends Failure;
+
 /// The login is over for good: sign in, and come back to the same place.
 final class const SessionEndedFailure() extends Failure;
 

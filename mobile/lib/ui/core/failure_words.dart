@@ -15,6 +15,10 @@ extension FailureWords on Failure {
       title: title,
       detail: detail,
     ),
+    NotKeptFailure() => (
+      title: 'Não deu para guardar',
+      detail: 'O celular não deixou gravar. Libere espaço e tente de novo.',
+    ),
     // Nobody signed out: it was the login that ended.
     SessionEndedFailure() => (
       title: 'Seu login terminou',
