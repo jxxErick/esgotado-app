@@ -45,6 +45,10 @@ class DemoLines {
     if (!event.waitingRoomEnabled) return null;
     final turn = _turns[event.id];
     return switch (turn) {
+      _ when pass == null => _noPass(
+        'Este evento tem fila virtual: entre na sala de espera e, quando '
+        'chegar sua vez, escolha os assentos.',
+      ),
       _ when turn == null || !turn.hasCome || turn.pass != pass => _noPass(
         'Esse passe da fila não vale aqui. Entre na sala de espera deste '
         'evento.',

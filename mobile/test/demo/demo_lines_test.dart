@@ -81,6 +81,8 @@ void main() {
       // the second that the server takes to see that the time has come.
       'estimatedWaitSeconds': 981,
       'retryAfterSeconds': 30,
+      'pass': null,
+      'passExpiresAt': null,
       'status': 200,
     });
 
@@ -130,7 +132,9 @@ void main() {
     expect(turn['state'], 'ADMITTED');
     expect(turn['passExpiresAt'], '2027-01-10T13:31:20.000Z');
 
-    expect((await hold())['type'], 'urn:soldout:problem:queue-pass');
+    final refusal = await hold();
+    expect(refusal['type'], 'urn:soldout:problem:queue-pass');
+    expect(refusal['detail'], startsWith('Este evento tem fila virtual'));
     expect((await hold(pass: 'mine'))['status'], 403);
     final held = await hold(pass: '${turn['pass']}');
     expect(held['status'], 'ACTIVE');

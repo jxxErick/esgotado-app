@@ -61,11 +61,15 @@ class const DemoTurn({
     'paceInMilliseconds': pace.inMilliseconds,
   };
 
-  /// In the words of the API, and with its sums.
+  /// In the words of the API, and with its sums. It also names what there is
+  /// not.
   Map<String, Object?> toJson() {
     if (hasCome) {
       return {
         'state': 'ADMITTED',
+        'position': null,
+        'estimatedWaitSeconds': null,
+        'retryAfterSeconds': null,
         'pass': pass,
         'passExpiresAt': passExpiresAt.toIso8601String(),
       };
@@ -80,6 +84,8 @@ class const DemoTurn({
       'retryAfterSeconds': _wholeSeconds(
         retry > _longestRetry ? _longestRetry : retry,
       ),
+      'pass': null,
+      'passExpiresAt': null,
     };
   }
 
