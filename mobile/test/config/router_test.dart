@@ -37,6 +37,7 @@ import 'package:soldout/ui/features/seats/views/seat_number.dart';
 import 'package:soldout/ui/features/seats/views/seats_screen.dart';
 import 'package:soldout/ui/features/tickets/views/event_tickets_screen.dart';
 import 'package:soldout/ui/features/tickets/views/tickets_screen.dart';
+import 'package:soldout/ui/features/waiting_room/views/waiting_room_screen.dart';
 
 import '../fakes/fake_phone.dart';
 import 'real_time.dart';
@@ -274,15 +275,124 @@ void main() {
 
       expect(visited.single.queryParameters['q'], startsWith('Arena Recife, '));
     });
+  });
 
-    testWidgets('has its line only on the site yet, and says so', (
+  group('the line', () {
+    /// Comes in from the event, with the login on the way.
+    Future<GoRouter> join(
+      WidgetTester tester, {
+      AppConfig? config,
+      http.Client? network,
+    }) async {
+      final router = await open(
+        tester,
+        address: rock,
+        config: config,
+        network: network,
+      );
+      await tester.tap(find.text('Entrar na fila'));
+      await waitFor(tester, find.text('4.812º'));
+      await settleForReal(tester);
+      return router;
+    }
+
+    testWidgets('opens over the event, that leads back to it', (tester) async {
+      await join(tester);
+      expect(find.byType(WaitingRoomScreen), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Voltar'));
+      await settleForReal(tester);
+      expect(find.byType(WaitingRoomScreen), findsNothing);
+      expect(find.byType(EventScreen), findsOneWidget);
+      expect(find.text('Entrar na fila'), findsNothing);
+
+      await touch(tester, 'Ver meu lugar');
+      expect(find.text('4.812º'), findsOneWidget);
+    }, variant: systems);
+
+    testWidgets('is one touch away from any tab', (tester) async {
+      final router = await join(tester);
+      router.go('/ingressos');
+      await settleForReal(tester);
+
+      await touch(tester, 'Noite do Rock, na fila');
+
+      expect(find.byType(WaitingRoomScreen), findsOneWidget);
+      await tester.tap(find.byTooltip('Voltar'));
+      await settleForReal(tester);
+      expect(find.byType(EventScreen), findsOneWidget);
+    }, variant: systems);
+
+    testWidgets('gives no place to whoever only follows a link', (
       tester,
     ) async {
-      await open(tester, address: rock);
+      final router = await open(tester, address: '/conta');
+      await touch(tester, 'Entrar');
 
-      await touch(tester, 'Entrar na fila');
+      router.go('$rock/fila');
+      await settleForReal(tester);
 
-      expect(find.textContaining('Por enquanto a fila'), findsOneWidget);
+      expect(find.text('Você não está na fila deste evento'), findsOneWidget);
+      await tester.tap(find.byTooltip('Voltar'));
+      await settleForReal(tester);
+      expect(find.byType(EventScreen), findsOneWidget);
+    });
+
+    testWidgets('ends at the seats, with the event behind them', (
+      tester,
+    ) async {
+      final network = _ShortLine();
+      await join(tester, network: network);
+      network.hasTurnCome = true;
+
+      // As the server said, it is asked again in a second.
+      await tester.pump(const Duration(seconds: 1));
+      await waitFor(tester, find.byType(SeatsScreen));
+      await settleForReal(tester);
+      expect(find.byType(WaitingRoomScreen), findsNothing);
+      expect(find.text('Seu passe vale por mais'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Voltar'));
+      await settleForReal(tester);
+      expect(find.byType(EventScreen), findsOneWidget);
+      await touch(tester, 'Escolher assentos');
+      expect(find.byType(SeatsScreen), findsOneWidget);
+    }, variant: systems);
+
+    testWidgets('calls whoever is somewhere else', (tester) async {
+      final network = _ShortLine();
+      final router = await join(tester, network: network);
+      router.go('/conta');
+      await settleForReal(tester);
+      network.hasTurnCome = true;
+
+      await tester.pump(const Duration(seconds: 1));
+      await waitFor(tester, find.text('Chegou a sua vez'));
+      await touch(tester, 'Chegou a sua vez');
+
+      expect(find.byType(SeatsScreen), findsOneWidget);
+      await tester.tap(find.byTooltip('Voltar'));
+      await settleForReal(tester);
+      expect(find.byType(EventScreen), findsOneWidget);
+    });
+
+    testWidgets('goes faster in the demo, and says so at once', (tester) async {
+      final server = DemoHttpClient();
+      final router = await join(
+        tester,
+        network: server,
+        config: AppConfig.demo(hurryLines: server.hurryLines),
+      );
+      router.go('/conta');
+      await settleForReal(tester);
+      String turn() => tester
+          .widget<Text>(find.textContaining('Sua vez por volta das'))
+          .data!;
+      final before = turn();
+
+      await touch(tester, 'Acelerar a fila');
+
+      expect(turn(), isNot(before));
     });
   });
 
@@ -700,6 +810,41 @@ void main() {
     await back();
     expect(isOut, isTrue);
   });
+}
+
+/// The demo, where the turn comes when the test says so.
+class _ShortLine extends DemoHttpClient {
+  bool hasTurnCome = false;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    final path = request.url.pathSegments;
+    if (!path.contains('waiting-room')) return await super.send(request);
+    final now = DateTime.now().toUtc();
+    return http.StreamedResponse(
+      Stream.value(
+        utf8.encode(
+          jsonEncode({
+            'eventId': path[3],
+            if (hasTurnCome) ...{
+              'state': 'ADMITTED',
+              'pass': 'pass-1',
+              'passExpiresAt': now
+                  .add(const Duration(minutes: 15))
+                  .toIso8601String(),
+            } else ...{
+              'state': 'WAITING',
+              'position': 4812,
+              'estimatedWaitSeconds': 600,
+              'retryAfterSeconds': 1,
+            },
+          }),
+        ),
+      ),
+      HttpStatus.ok,
+      headers: {HttpHeaders.contentTypeHeader: 'application/json'},
+    );
+  }
 }
 
 /// The demo, for somebody who has just arrived.

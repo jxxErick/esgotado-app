@@ -16,7 +16,9 @@ import '../../../../fakes/fake_pending_repository.dart';
 import '../../../../fakes/fake_seat_repository.dart';
 import '../../../../fakes/fake_session_repository.dart';
 import '../../../../fakes/fake_ticket_repository.dart';
+import '../../../../fakes/fake_waiting_room_repository.dart';
 import '../../../../fakes/some_pending.dart';
+import '../../../../fakes/some_spots.dart';
 import '../../../../fakes/some_tickets.dart';
 
 void main() {
@@ -41,6 +43,7 @@ void main() {
     signOut: SignOutUseCase(
       sessions: sessions,
       seats: FakeSeatRepository(),
+      line: FakeWaitingRoomRepository(),
       holds: FakeHoldRepository(),
       orders: FakeOrderRepository(),
       pending: pending,
@@ -79,6 +82,17 @@ void main() {
 
     await pending.forget();
     expect(viewModel.state.unpaid, 0);
+  });
+
+  test('knows if there is a turn to wait for', () async {
+    final viewModel = open();
+
+    await pending.keep(somePendingPlace(somePlace()));
+    await pumpEventQueue();
+    expect(viewModel.state.isInLine, isTrue);
+
+    await pending.keep(somePendingPass(somePass()));
+    expect(viewModel.state.isInLine, isFalse);
   });
 
   test('tells which door the person took, until coming back', () async {

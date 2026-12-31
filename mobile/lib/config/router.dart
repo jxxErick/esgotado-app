@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:provider/single_child_widget.dart';
 import 'package:soldout/config/app_config.dart';
+import 'package:soldout/data/repositories/pending_repository.dart';
 import 'package:soldout/data/services/link_service.dart';
 import 'package:soldout/data/services/screen_service.dart';
 import 'package:soldout/data/services/share_service.dart';
@@ -12,6 +13,7 @@ import 'package:soldout/domain/models/event_details.dart';
 import 'package:soldout/domain/models/pending_item.dart';
 import 'package:soldout/domain/models/pix_charge.dart';
 import 'package:soldout/domain/models/server_clock.dart';
+import 'package:soldout/domain/use_cases/follow_line_use_case.dart';
 import 'package:soldout/ui/core/theme/app_motion.dart';
 import 'package:soldout/ui/core/widgets/adaptive_tabs.dart';
 import 'package:soldout/ui/core/widgets/passing_notice.dart';
@@ -37,12 +39,17 @@ import 'package:soldout/ui/features/tickets/view_models/tickets_view_model.dart'
 import 'package:soldout/ui/features/tickets/views/event_tickets_screen.dart';
 import 'package:soldout/ui/features/tickets/views/tickets_at_hand.dart';
 import 'package:soldout/ui/features/tickets/views/tickets_screen.dart';
+import 'package:soldout/ui/features/waiting_room/view_models/waiting_room_view_model.dart';
+import 'package:soldout/ui/features/waiting_room/views/waiting_room_screen.dart';
 
 const _events = '/eventos';
 const _tickets = '/ingressos';
 const _account = '/conta';
 const _checkout = '/checkout';
 const _orders = '/pedidos';
+
+/// Tells whoever asked for a place in the line from who comes back to theirs.
+const _joining = 'entrar';
 
 const _tabs = <AppTab>[
   (icon: .events, label: 'Eventos'),
@@ -165,6 +172,7 @@ GoRoute _eventRoute(AppConfig config, GlobalKey<NavigatorState> wholeScreen) =>
             seats: context.read(),
             sessions: context.read(),
             pending: context.read(),
+            followLine: context.read(),
             clock: context.read(),
           );
           unawaited(viewModel.load.execute());
@@ -183,11 +191,11 @@ GoRoute _eventRoute(AppConfig config, GlobalKey<NavigatorState> wholeScreen) =>
               queryParameters: sectorId == null ? null : {'setor': sectorId},
             ).toString(),
           ),
-          onJoinLine: () => _sayNotYet(context),
+          onJoinLine: () => context.go(_lineOf(_idIn(state), isJoining: true)),
           onContinue: (item) => _goOnWith(context, item),
         ),
       ),
-      routes: [_seatsRoute(wholeScreen)],
+      routes: [_seatsRoute(wholeScreen), _lineRoute(wholeScreen)],
     );
 
 GoRoute _seatsRoute(GlobalKey<NavigatorState> wholeScreen) => GoRoute(
@@ -202,6 +210,8 @@ GoRoute _seatsRoute(GlobalKey<NavigatorState> wholeScreen) => GoRoute(
         seats: context.read(),
         holds: context.read(),
         holdSeats: context.read(),
+        line: context.read(),
+        followLine: context.read(),
         pending: context.read(),
         sessions: context.read(),
         settings: context.read(),
@@ -216,7 +226,36 @@ GoRoute _seatsRoute(GlobalKey<NavigatorState> wholeScreen) => GoRoute(
       onBack: context.pop,
       onSeeEvents: () => context.go(_events),
       onPay: (hold) => unawaited(context.push('$_checkout/${hold.id}')),
-      onJoinLine: () => _sayNotYet(context),
+      onJoinLine: () => context.go(_lineOf(_idIn(state), isJoining: true)),
+      onSeePlace: () => context.go(_lineOf(_idIn(state))),
+    ),
+  ),
+);
+
+GoRoute _lineRoute(GlobalKey<NavigatorState> wholeScreen) => GoRoute(
+  path: 'fila',
+  parentNavigatorKey: wholeScreen,
+  builder: (_, state) => ChangeNotifierProvider(
+    key: ValueKey(_idIn(state)),
+    create: (context) {
+      final viewModel = WaitingRoomViewModel(
+        eventId: _idIn(state),
+        isJoining: state.uri.queryParameters.containsKey(_joining),
+        line: context.read(),
+        followLine: context.read(),
+        events: context.read(),
+        pending: context.read(),
+        sessions: context.read(),
+        clock: context.read(),
+      );
+      unawaited(viewModel.load.execute());
+      return viewModel;
+    },
+    builder: (context, _) => WaitingRoomScreen(
+      viewModel: context.read(),
+      onBack: context.pop,
+      // The line is behind the person, and is not there to go back to.
+      onTurn: () => context.go(_seatsOf(_idIn(state))),
     ),
   ),
 );
@@ -334,6 +373,10 @@ GoRoute _accountRoute(ScrollController scroll, AppConfig config) => GoRoute(
       builder: (context, _) => AccountScreen(
         viewModel: context.read(),
         demoInternet: config.demoInternet,
+        onHurryDemoLines: switch (config.hurryDemoLines) {
+          final hurry? => () => unawaited(_hurryLines(context, hurry)),
+          null => null,
+        },
         version: AppConfig.version,
         onSeeOrders: () => unawaited(context.push(_orders)),
         onSeeLicenses: () => context.go('$_account/licencas'),
@@ -381,17 +424,32 @@ String? _onlyWithId(BuildContext _, GoRouterState state) =>
 
 String _seatsOf(String eventId) => '$_events/$eventId/assentos';
 
-/// Back to what was left halfway.
-void _goOnWith(BuildContext context, PendingItem item) => unawaited(
-  context.push(switch (item.kind) {
-    .hold => '$_checkout/${item.id}',
-    .pix || .card => '$_orders/${item.id}',
-  }),
-);
+String _lineOf(String eventId, {bool isJoining = false}) =>
+    '$_events/$eventId/fila${isJoining ? '?$_joining=sim' : ''}';
+
+/// Back to what was left halfway. Before there are seats, the event comes
+/// behind it: there is still a lot to decide.
+void _goOnWith(BuildContext context, PendingItem item) => switch (item.kind) {
+  .hold => unawaited(context.push('$_checkout/${item.id}')),
+  .pix || .card => unawaited(context.push('$_orders/${item.id}')),
+  .pass => context.go(_seatsOf(item.eventId)),
+  .line => context.go(_lineOf(item.eventId)),
+};
 
 /// A link may open a screen with nothing behind it.
 void _goBack(BuildContext context, {String otherwise = _events}) =>
     context.canPop() ? context.pop() : context.go(otherwise);
+
+/// Whoever is in a line hears of its new pace at once, and not when it would be
+/// time to ask again.
+Future<void> _hurryLines(BuildContext context, VoidCallback hurry) async {
+  final pending = context.read<PendingRepository>();
+  final followLine = context.read<FollowLineUseCase>();
+  hurry();
+  for (final item in await pending.watch().first) {
+    if (item.kind == .line) await followLine.find(item.eventId);
+  }
+}
 
 void _toTheTop(BuildContext context, ScrollController scroll) {
   if (!scroll.hasClients) return;
@@ -430,9 +488,3 @@ Future<void> _openBank(
   if (hasOpened || !context.mounted) return;
   showPassingNotice(context, 'Não deu para abrir o site neste aparelho.');
 }
-
-/// The line comes in milestone A6 of docs/mobile/05-todo.md.
-void _sayNotYet(BuildContext context) => showPassingNotice(
-  context,
-  'Por enquanto a fila é pelo site. No app, ela chega em breve.',
-);

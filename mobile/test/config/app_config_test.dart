@@ -42,6 +42,8 @@ void main() {
 
     expect(config.siteUrl, Uri.parse('http://localhost:8040'));
     expect(config.isDemo, isFalse);
+    expect(config.demoInternet, isNull);
+    expect(config.hurryDemoLines, isNull);
   });
 
   test('says the version that goes to the stores', () {
@@ -55,6 +57,7 @@ void main() {
 
     expect(config.isDemo, isTrue);
     expect(config.demoInternet?.value, isTrue);
+    expect(config.hurryDemoLines, isNull);
     expect(config.siteUrl.host, endsWith('.invalid'));
   });
 }

@@ -14,15 +14,18 @@ class DemoHolds {
 
   final _holds = <DemoHold>[];
 
-  /// The same [key] gives the same hold, whatever became of it.
+  /// The same [key] gives the same hold, whatever became of it. Null when it
+  /// was never sent before.
+  DemoAnswer? again(String key) => switch (_first((hold) => hold.key == key)) {
+    final before? => _made(before),
+    null => null,
+  };
+
   DemoAnswer hold(
     DemoSeats seats,
     List<String> seatIds, {
     required String key,
   }) {
-    if (_first((hold) => hold.key == key) case final before?) {
-      return _made(before);
-    }
     if (seatIds.length > DemoEvent.maxSeatsPerOrder) {
       return DemoAnswer.broken(
         'Neste evento dá para segurar até ${DemoEvent.maxSeatsPerOrder} '

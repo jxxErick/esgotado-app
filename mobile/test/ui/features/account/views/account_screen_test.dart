@@ -20,7 +20,9 @@ import '../../../../fakes/fake_pending_repository.dart';
 import '../../../../fakes/fake_seat_repository.dart';
 import '../../../../fakes/fake_session_repository.dart';
 import '../../../../fakes/fake_ticket_repository.dart';
+import '../../../../fakes/fake_waiting_room_repository.dart';
 import '../../../../fakes/some_pending.dart';
+import '../../../../fakes/some_spots.dart';
 import '../../../../fakes/some_tickets.dart';
 import '../../../for_everyone.dart';
 
@@ -51,6 +53,7 @@ void main() {
       signOut: SignOutUseCase(
         sessions: sessions,
         seats: FakeSeatRepository(),
+        line: FakeWaitingRoomRepository(),
         holds: FakeHoldRepository(),
         orders: FakeOrderRepository(),
         pending: pending,
@@ -63,6 +66,7 @@ void main() {
     return AccountScreen(
       viewModel: viewModel,
       demoInternet: demoInternet,
+      onHurryDemoLines: demoInternet == null ? null : () => asked.add('hurry'),
       version: '0.1.0',
       onSeeOrders: () => asked.add('orders'),
       onSeeLicenses: () => asked.add('licenses'),
@@ -79,6 +83,13 @@ void main() {
       'in the demo with no internet',
       () => screenOf(demoInternet: ValueNotifier(false)),
     );
+    testForEveryone('in a line of the demo', () {
+      pending.items = [somePendingPlace(somePlace())];
+      return screenOf(
+        whoIsIn: FakeSessionRepository.ana,
+        demoInternet: ValueNotifier(true),
+      );
+    });
     testForEveryone(
       'with somebody in',
       () => screenOf(whoIsIn: FakeSessionRepository.ana),
@@ -293,6 +304,30 @@ void main() {
     await touch(tester, 'Ligar a internet');
     expect(internet.value, isTrue);
     expectWords('são de mentira', areSaid: true);
+  });
+
+  testWidgets('a line of the demo may go faster, while there is one', (
+    tester,
+  ) async {
+    final internet = ValueNotifier(true);
+    await pumpScreen(
+      tester,
+      screenOf(demoInternet: internet, whoIsIn: FakeSessionRepository.ana),
+    );
+    expect(find.text('Acelerar a fila'), findsNothing);
+
+    await pending.keep(somePendingPlace(somePlace()));
+    await tester.pumpAndSettle();
+    await touch(tester, 'Acelerar a fila');
+    expect(asked, ['hurry']);
+
+    // It would change nothing that the person can see.
+    await touch(tester, 'Cortar a internet');
+    expect(find.text('Acelerar a fila'), findsNothing);
+    internet.value = true;
+    await pending.keep(somePendingPass(somePass()));
+    await tester.pumpAndSettle();
+    expect(find.text('Acelerar a fila'), findsNothing);
   });
 
   testWidgets('tells the version, and leads to the licenses', (tester) async {

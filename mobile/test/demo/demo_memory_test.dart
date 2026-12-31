@@ -15,8 +15,10 @@ void main() {
   final start = DateTime.utc(2027, 1, 10, 13);
   final [event, other, ...] = [
     for (final event in demoEvents)
-      if (!event.isSoldOut && event.bought.isEmpty) event.id,
+      if (!event.isSoldOut && !event.waitingRoomEnabled && event.bought.isEmpty)
+        event.id,
   ];
+  final withLine = demoEvents.firstWhere((it) => it.waitingRoomEnabled).id;
 
   late File file;
   late DemoHttpClient server;
@@ -135,6 +137,27 @@ void main() {
     expect(await ask('GET', 'booking/orders'), hasLength(2));
   });
 
+  test('a line goes on without the person', () async {
+    final path = 'booking/waiting-room/$withLine';
+    await ask('POST', '$path/join');
+
+    open();
+    expect(await ask('GET', path), containsPair('position', 4812));
+
+    elapsed = const Duration(minutes: 10);
+    open();
+    expect(await ask('GET', path), containsPair('position', 1812));
+
+    now(server.hurryLines);
+    open();
+    elapsed += const Duration(seconds: 30);
+    final turn = await ask('GET', path);
+    expect(turn, containsPair('state', 'ADMITTED'));
+
+    open();
+    expect(await ask('GET', path), turn);
+  });
+
   test('who took the internet away finds it gone', () {
     final internet = ValueNotifier(true);
     now(() => DemoHttpClient(memory: DemoMemory(file), internet: internet));
@@ -177,6 +200,7 @@ void main() {
     ('that was cut short', '{"holds": [{"num'),
     ('of something else', '[1, 2, 3]'),
     ('of an event that is gone', _ofAnotherVersion),
+    ('of a line that makes no sense', _ofNoLine),
   ]) {
     test('a memory $what does not stop the app', () async {
       file.writeAsStringSync(text);
@@ -193,6 +217,10 @@ Map<String, String> _statusesIn(Map<String, Object?> map) => {
     for (final seat in (sector['seats']! as List).cast<Map<String, Object?>>())
       '${seat['seatId']}': '${seat['status']}',
 };
+
+const _ofNoLine =
+    '{"lines": {"e": {"at": "?", "paceInMilliseconds": 60000}, '
+    '"f": {"at": "2027-01-10T13:10:00.000Z", "paceInMilliseconds": 0}}}';
 
 const _ofAnotherVersion =
     '{"orders": [], "holds": [{"number": 1, "key": "k", "eventId": "gone", '

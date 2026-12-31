@@ -13,12 +13,13 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final folder = await getApplicationSupportDirectory();
   final internet = ValueNotifier(true);
+  final server = DemoHttpClient(
+    memory: DemoMemory(File('${folder.path}/demo.json')),
+    internet: internet,
+  );
   await startApp(
-    AppConfig.demo(internet: internet),
-    network: DemoHttpClient(
-      memory: DemoMemory(File('${folder.path}/demo.json')),
-      internet: internet,
-    ),
+    AppConfig.demo(internet: internet, hurryLines: server.hurryLines),
+    network: server,
     loginPage: const DemoLoginPageService(),
   );
 }

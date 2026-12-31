@@ -4,8 +4,13 @@ import 'package:soldout/ui/core/widgets/alert_note.dart';
 
 /// Nobody should think that a ticket of the demo opens a door. And whoever
 /// wants to see the app with no internet can take it away here.
-class const DemoNote({required final ValueNotifier<bool> internet, super.key})
-    extends StatefulWidget {
+class const DemoNote({
+  required final ValueNotifier<bool> internet,
+
+  /// Null when there is no line to wait for.
+  required final VoidCallback? onHurryLines,
+  super.key,
+}) extends StatefulWidget {
   @override
   State<DemoNote> createState() => _DemoNoteState();
 }
@@ -32,6 +37,12 @@ class _DemoNoteState extends State<DemoNote> {
           : 'Agora ela está sem internet: a lista de eventos é a última que '
                 'veio, e os ingressos guardados abrem do mesmo jeito.',
       actions: [
+        if (widget.onHurryLines case final onHurryLines? when hasInternet)
+          ActionButton(
+            label: 'Acelerar a fila',
+            kind: .secondary,
+            onPressed: onHurryLines,
+          ),
         ActionButton(
           label: hasInternet ? 'Cortar a internet' : 'Ligar a internet',
           kind: .secondary,

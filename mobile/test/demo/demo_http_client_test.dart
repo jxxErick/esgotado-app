@@ -206,7 +206,9 @@ void main() {
     setUp(() async {
       time = FakeTime();
       server = DemoHttpClient();
-      event = '${(await eventsOn(DateTime(2027))).first['id']}';
+      // Whoever wants one of the others has to stand in line for it.
+      final [_, sarau, ...] = await eventsOn(DateTime(2027));
+      event = '${sarau['id']}';
     });
 
     /// The answer to a request that leaves now, on the clock of the test.

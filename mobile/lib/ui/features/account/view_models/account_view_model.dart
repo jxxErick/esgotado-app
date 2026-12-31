@@ -68,6 +68,7 @@ class AccountViewModel({
 
   void _onPending(List<PendingItem> items) => state = state.copyWith(
     unpaid: items.where((item) => item.kind == .pix).length,
+    isInLine: items.any((item) => item.kind == .line),
   );
 
   /// The person may also come in by another screen, and the login may end by

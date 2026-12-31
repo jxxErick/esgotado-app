@@ -9,6 +9,7 @@ import 'package:soldout/demo/demo_answer.dart';
 import 'package:soldout/demo/demo_event.dart';
 import 'package:soldout/demo/demo_events.dart';
 import 'package:soldout/demo/demo_holds.dart';
+import 'package:soldout/demo/demo_lines.dart';
 import 'package:soldout/demo/demo_login.dart';
 import 'package:soldout/demo/demo_memory.dart';
 import 'package:soldout/demo/demo_orders.dart';
@@ -29,6 +30,9 @@ class DemoHttpClient({
   this {
     final memory = _memory?.read();
     if (memory case {'hasInternet': false}) _internet?.value = false;
+    if (memory case {'lines': final Map<String, Object?> lines}) {
+      _lines.recall(lines);
+    }
     _internet?.addListener(_remember);
     if (memory case {
       'holds': final List<Object?> holds,
@@ -59,8 +63,15 @@ class DemoHttpClient({
     for (final event in demoEvents) event.id: event,
   };
   final _seats = <String, DemoSeats>{};
+  final _lines = DemoLines();
   final _holds = DemoHolds();
   late final _orders = DemoOrders(_holds);
+
+  /// For whoever does not want to wait to see how a line ends.
+  void hurryLines() {
+    _lines.hurry();
+    _remember();
+  }
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
@@ -85,14 +96,28 @@ class DemoHttpClient({
       ),
       (
         _,
-        ['api', 'booking', 'holds' || 'orders' || 'tickets', ...] ||
+        [
+              'api',
+              'booking',
+              'waiting-room' || 'holds' || 'orders' || 'tickets',
+              ...,
+            ] ||
             ['api', 'payments', ...],
       )
           when !request.headers.containsKey(HttpHeaders.authorizationHeader) =>
         _nobody,
+      ('POST', ['api', 'booking', 'waiting-room', final id, 'join']) => _of(
+        id,
+        _lines.join,
+      ),
+      ('GET', ['api', 'booking', 'waiting-room', final id]) => _of(
+        id,
+        _lines.find,
+      ),
       ('POST', ['api', 'booking', 'holds']) => _hold(
         jsonDecode(await request.finalize().bytesToString()),
         key: request.headers['Idempotency-Key'],
+        pass: request.headers['X-Queue-Pass'],
       ),
       ('GET', ['api', 'booking', 'holds', final id]) => _holds.find(
         id,
@@ -126,6 +151,7 @@ class DemoHttpClient({
   }
 
   void _remember() => _memory?.write({
+    'lines': _lines.toMemory(),
     'holds': _holds.toMemory(),
     'orders': _orders.toMemory(),
     'hasInternet': _internet?.value ?? true,
@@ -202,12 +228,20 @@ class DemoHttpClient({
     _holds.endLate();
   }
 
-  DemoAnswer _hold(Object? body, {required String? key}) => switch (body) {
+  DemoAnswer _hold(
+    Object? body, {
+    required String? key,
+    required String? pass,
+  }) => switch (body) {
     {'eventId': final String eventId, 'seatIds': final List<Object?> seatIds}
         when key != null =>
       _of(
         eventId,
-        (event) => _holds.hold(_seatsOf(event), seatIds.cast(), key: key),
+        // The key comes first: what was held once does not take another pass.
+        (event) =>
+            _holds.again(key) ??
+            _lines.stop(event, pass: pass) ??
+            _holds.hold(_seatsOf(event), seatIds.cast(), key: key),
       ),
     _ => DemoAnswer.refused(),
   };

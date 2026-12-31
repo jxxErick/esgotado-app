@@ -20,6 +20,9 @@ class const AccountScreen({
 
   /// The switch for the internet of the demo. The real app has none.
   required final ValueNotifier<bool>? demoInternet,
+
+  /// Nor a line that goes faster when asked to.
+  required final VoidCallback? onHurryDemoLines,
   required final String version,
   required final VoidCallback onSeeOrders,
   required final VoidCallback onSeeLicenses,
@@ -41,7 +44,10 @@ class const AccountScreen({
             const SizedBox(height: AppSpacing.xl),
           ],
           if (demoInternet case final internet?) ...[
-            DemoNote(internet: internet),
+            DemoNote(
+              internet: internet,
+              onHurryLines: viewModel.state.isInLine ? onHurryDemoLines : null,
+            ),
             const SizedBox(height: AppSpacing.xl),
           ],
           if (session == null) ...[

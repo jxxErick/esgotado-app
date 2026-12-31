@@ -7,6 +7,9 @@ class AppConfig({
   /// The demo loses its internet at a touch, for whoever wants to see what is
   /// left. The real app has the one of the phone, and this is null.
   final ValueNotifier<bool>? demoInternet,
+
+  /// Makes the lines of the demo end soon. A real one goes at its own pace.
+  final VoidCallback? hurryDemoLines,
 }) {
   /// The real app, on the server of `--dart-define=SITE_URL=…`.
   factory fromEnvironment() => AppConfig(
@@ -17,10 +20,12 @@ class AppConfig({
   );
 
   /// The demo calls no server; `.invalid` is an address that never exists.
-  factory demo({ValueNotifier<bool>? internet}) => AppConfig(
-    site: 'https://esgotado.invalid',
-    demoInternet: internet ?? ValueNotifier(true),
-  );
+  factory demo({ValueNotifier<bool>? internet, VoidCallback? hurryLines}) =>
+      AppConfig(
+        site: 'https://esgotado.invalid',
+        demoInternet: internet ?? ValueNotifier(true),
+        hurryDemoLines: hurryLines,
+      );
 
   /// The one in pubspec.yaml.
   static const version = '0.1.0';

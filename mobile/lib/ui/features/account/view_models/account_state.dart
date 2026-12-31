@@ -18,4 +18,7 @@ class const AccountState({
 
   /// How many orders wait for a Pix, as far as this phone knows.
   final int unpaid = 0,
+
+  /// Whether the person waits for the turn of some event.
+  final bool isInLine = false,
 }) with _$AccountState;
