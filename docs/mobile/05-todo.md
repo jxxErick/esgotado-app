@@ -1,6 +1,6 @@
 # Esgotado no celular — Plano de tarefas
 
-> **Versão:** 0.1 · **Data:** 24/12/2026 · **Status:** marcos A0 (24/12/2026), A1 (25/12/2026), A2 (26/12/2026), A3 (27/12/2026) e A4 (29/12/2026) prontos; do A3 falta medir o mapa num celular de verdade
+> **Versão:** 0.1 · **Data:** 24/12/2026 · **Status:** marcos A0 (24/12/2026), A1 (25/12/2026), A2 (26/12/2026), A3 (27/12/2026), A4 (29/12/2026) e A5 (30/12/2026) prontos; do A3 falta medir o mapa num celular de verdade
 > **Base:** [01-requirements.md](01-requirements.md) · [02-screens.md](02-screens.md) · [03-architecture.md](03-architecture.md) · [04-code-standards.md](04-code-standards.md)
 >
 > Legenda: `[ ]` a fazer · `[~]` em andamento · `[x]` feito · **(RFMxx)** = requisito atendido
@@ -71,7 +71,7 @@ Só ali apareceram quatro defeitos, já corrigidos: o mapa visto de longe engasg
 - [x] **TA4.6** Jornada 3: o app morreu no meio da compra. No Android o processo morre de verdade; no iPhone, o app monta tudo outra vez só com o que gravou
 - [x] **TA4.7** Abrir o login no iPhone simulado e voltar para o app, com uma página de mentira no lugar do Keycloak ([03 §17](03-architecture.md#17-riscos-e-limites)) **(RFM24)**. Foi sem o `patrol`, pelo motivo que está no [04 §6](04-code-standards.md#6-testes)
 
-Até o A5 ficar pronto, "Ver ingressos" leva à aba que diz que eles estão no site. Em evento com fila ainda não se compra pelo app: a vez chega no A6.
+Em evento com fila ainda não se compra pelo app: a vez chega no A6.
 
 Conferido no emulador com a stack local: pagar com Pix, pela página do banco simulado, e com cartão; meia num dos assentos e o cupom, até o ingresso; um cupom errado; e o app morto no pagamento e de novo com o Pix na tela, que volta com tudo o que já estava escolhido. A demonstração passa pela mesma compra a cada push, no Android 7, no 16 e no iPhone.
 
@@ -82,10 +82,18 @@ Do pagamento ao canhoto, a compra foi feita também só com os gestos do TalkBac
 ## Marco A5 — Ingressos
 *Pronto quando:* ponho o celular em modo avião e o ingresso abre, com o QR lido pela portaria do site.
 
-- [ ] **TA5.1** Carteira que lê sempre do banco, por evento, com a hora da última atualização; sair apaga os ingressos, e pergunta antes **(RFM15, RFM16, RFM25 parte)**
-- [ ] **TA5.2** Ingresso aberto: QR desenhado pelo app, brilho, tela acesa, passar de um para o outro **(RFM17)**
-- [ ] **TA5.3** Conferir o QR da tela com a portaria do site, nos dois sentidos: o novo é VÁLIDO, o usado é JÁ USADO
-- [ ] **TA5.4** Jornada 2: sem internet **(RNFM03)**
+- [x] **TA5.1** Carteira que lê sempre do banco, por evento, com a hora da última atualização; sair apaga os ingressos, e pergunta antes **(RFM15, RFM16, RFM25 parte)**
+- [x] **TA5.2** Ingresso aberto: QR desenhado pelo app, brilho, tela acesa, passar de um para o outro **(RFM17)**
+- [x] **TA5.3** Conferir o QR da tela com a portaria do site, nos dois sentidos: o novo é VÁLIDO, o usado é JÁ USADO
+- [x] **TA5.4** Jornada 2: sem internet **(RNFM03)**. Na demonstração, um botão da aba Conta corta a internet, e serve também a quem só quer ver
+
+Conferido no emulador com a stack local, num show da mesma noite: dois ingressos comprados no app e pagos com Pix, um deles meia. A portaria do site leu a tela e respondeu VÁLIDO; na segunda vez, JÁ USADO, e a carteira passou a dizer "1 de 2 já entrou". O outro foi lido com o celular em modo avião, sem alcançar o servidor, e com o app morto e aberto de novo: VÁLIDO, com o aviso para conferir a meia. Ainda sem internet, sair perguntou e apagou os dois, que voltaram ao entrar de novo. Com os dois já usados, não perguntou.
+
+A câmera da portaria era de mentira: a imagem da tela, torta e um pouco desfocada, no lugar do vídeo. Medido com ela, o QR é lido quando ocupa pouco mais de um quarto da largura da imagem, menos do que o quadrado que a portaria desenha para enquadrar. Falta com uma câmera de verdade.
+
+Num celular baixo, como o iPhone SE, as letras do assento tomavam o lugar do QR, que ficava com dois terços da largura do papel, ou menos. Agora são elas que diminuem.
+
+Carteira, ingresso aberto, a pergunta antes de sair e o pedido pago foram ouvidos no TalkBack. O botão que corta a internet também, e ele ficava calado ao ligar de novo: corrigido, por enquanto só com teste.
 
 ## Marco A6 — Fila e avisos
 *Pronto quando:* entro na fila, apago a tela, o celular avisa na hora e o toque abre o mapa com o passe.
