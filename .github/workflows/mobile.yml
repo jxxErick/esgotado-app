@@ -116,7 +116,8 @@ jobs:
     name: iPhone (build + photos)
     # GitHub has been running out of the ones with an Apple processor: actions/runner-images#15291
     runs-on: macos-26-intel
-    timeout-minutes: 60
+    # some of these Macs take twice as long as the others
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@v7
       # with no cache: here it takes three times as long to keep Flutter as to download it
@@ -133,6 +134,8 @@ jobs:
         run: node scripts/photograph-mobile.mjs iphone mobile/build/ios/iphonesimulator/Runner.app photos/iphone
       # on Android the photos already buy a ticket; here only the app itself can touch its screen
       - name: Run the journeys from inside the app
+        # out of time, it is the step that ends, and not the job: the photos still go up
+        timeout-minutes: 45
         working-directory: .
         run: node scripts/run-mobile-journeys.mjs photos/iphone-jornadas
       - uses: actions/upload-artifact@v7

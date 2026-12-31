@@ -19,16 +19,24 @@ Future<void> closeApp(WidgetTester tester) async {
 /// By the name that a screen reader says.
 Finder named(String name) => find.bySemanticsLabel(RegExp('^$name'));
 
-/// With time to spare: the Mac of the CI takes minutes for what a phone does in
-/// a second.
 Future<void> waitFor(Finder piece) async {
-  final watch = Stopwatch()..start();
-  while (piece.evaluate().isEmpty) {
-    if (watch.elapsed > _patience) fail('It did not come: $piece');
-    await _aMoment();
-  }
+  await waitUntil(
+    // Not what it had found before: the app may have died since.
+    piece.toString(describeSelf: true),
+    () async => piece.evaluate().isNotEmpty,
+  );
   // It may be on a page that is still moving.
   await _aMoment();
+}
+
+/// With time to spare: the Mac of the CI takes minutes for what a phone does in
+/// a second.
+Future<void> waitUntil(String what, Future<bool> Function() isThere) async {
+  final watch = Stopwatch()..start();
+  while (!await isThere()) {
+    if (watch.elapsed > _patience) fail('It did not come: $what');
+    await _aMoment();
+  }
 }
 
 Future<void> touch(WidgetTester tester, Finder piece) async {

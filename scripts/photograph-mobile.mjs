@@ -5,8 +5,9 @@
 // node scripts/photograph-mobile.mjs iphone mobile/build/ios/iphonesimulator/Runner.app photos
 //
 // On Android it finds each thing by its name, as TalkBack does, and touches it. It also buys a ticket, and kills the app
-// twice on the way: the purchase has to go on from where it was. In the end it takes the internet of the demo away and
-// kills the app once more, and the tickets have to be there.
+// twice on the way: the purchase has to go on from where it was. Then it gets in a line, says yes to what the system
+// asks, and puts the phone away: the notice has to come with the app closed, and to open the seats. In the end it takes
+// the internet of the demo away and kills the app once more, and the tickets have to be there.
 //
 // Nothing outside the simulator can touch an iPhone, so there the app opens again at each address, and the debug build
 // tells what a screen reader would say. The purchase is with run-mobile-journeys.mjs, from inside the app.
@@ -24,6 +25,9 @@ const APP = "br.dev.erick.soldout.demo";
 const ROCK = "/eventos/de300000-0000-4000-8000-000000000001";
 const LOWER_STALLS = "de300000-0000-4000-8002-000000000001";
 const HALF = "R$\u{a0}27,50";
+const TURN = "Chegou a sua vez: Noite do Rock";
+/** What a small phone only shows further down the page. */
+const below = (name) => ({ name, isBelow: true });
 const SCREENS = [
   { name: "eventos", route: "/eventos", touch: [], says: "Noite do Rock" },
   { name: "evento", route: ROCK, touch: ["Noite do Rock"], says: "livres" },
@@ -45,7 +49,7 @@ const SCREENS = [
   { name: "conta", route: "/conta", touch: ["Conta"], says: "Isto é uma demonstração" },
   // Who is in is no address to open: only a touch gets here
   { name: "conta-dentro", touch: ["Entrar"], says: "Meus pedidos" },
-  { name: "licencas", route: "/conta/licencas", touch: ["Licenças"], says: "1 licença" },
+  { name: "licencas", route: "/conta/licencas", touch: [below("Licenças")], says: "1 licença" },
   {
     name: "pagamento",
     // The app remembers that the list was better than the map. In the demo, the others always buy the same seats, and
@@ -66,17 +70,35 @@ const SCREENS = [
   { name: "pago", touch: ["Pague o Pix"], says: "Ver ingressos" },
   { name: "pedidos", touch: ["Fechar", "Conta", "Meus pedidos"], says: "Confirmado" },
   { name: "carteira", touch: ["Ingressos"], says: "Guardados neste aparelho" },
+  { name: "fila", touch: ["Eventos", "Noite do Rock", "Entrar na fila"], says: "pessoas na sua frente" },
+  { name: "fila-aviso", touch: [below("Avise quando for a minha vez")], asks: true, says: "Aviso ligado" },
+  { name: "barra-fila", touch: ["Voltar", "Voltar"], says: "Noite do Rock, na fila" },
   // The first touch goes back to the orders, and the second to the first screen of the tab
-  { name: "conta-sem-internet", touch: ["Conta", "Conta", "Cortar a internet"], says: "Ligar a internet" },
+  { name: "aviso", touch: ["Conta", "Conta", below("Acelerar a fila")], rings: true, says: TURN },
+  {
+    name: "assentos-com-passe",
+    // The others of the demo leave these two for a long while
+    touch: [TURN, "Cadeira Superior", "Fileira B", "Fileira B, assento 3", "Fileira B, assento 4"],
+    says: "Reservar 2 assentos",
+    counts: true,
+  },
+  {
+    name: "pago-da-fila",
+    touch: ["Reservar 2 assentos", "Continuar o pagamento", "Fechar pedido"],
+    says: "Ver ingressos",
+  },
+  { name: "carteira-da-fila", touch: ["Ver ingressos"], says: "Arena Recife, Recife, 2 ingressos" },
+  { name: "conta-sem-internet", touch: ["Conta", below("Cortar a internet")], says: "Ligar a internet" },
   { name: "eventos-sem-internet", dies: true, touch: [], says: "Última lista" },
-  { name: "ingresso-sem-internet", touch: ["Ver ingressos", "Riso Solto"], says: "QR code do ingresso" },
+  { name: "ingresso-sem-internet", touch: ["Ver ingressos", below("Riso Solto")], says: "QR code do ingresso" },
 ];
 const SERVICE = new URL("http://127.0.0.1:8181");
 // Who draws each thing on Android, and what opens it
-const THE_APP = { from: APP, open: `-n ${APP}/br.dev.erick.soldout.MainActivity` };
+const THE_APP = { from: APP, open: `am start -n ${APP}/br.dev.erick.soldout.MainActivity` };
+const THE_NOTICES = { from: "com.android.systemui", open: "cmd statusbar expand-notifications" };
 const ITS_SETTINGS = {
   from: "com.android.settings",
-  open: `-a android.settings.APPLICATION_DETAILS_SETTINGS -d package:${APP}`,
+  open: `am start -a android.settings.APPLICATION_DETAILS_SETTINGS -d package:${APP}`,
 };
 const COMPLAINT = /exception caught|unhandled exception|another exception|fatal exception|fatal signal|fatal error/i;
 
@@ -91,7 +113,9 @@ const android = {
   async start(apk) {
     // On a slow machine a service of the emulator may stop, and Android would tell it in a window over the app
     adb("shell", "settings put global hide_error_dialogs 1");
-    adb("install", "-r", apk);
+    // What another time left behind, like a place in a line, would change what comes up
+    adb("shell", `pm uninstall ${APP} || true`);
+    adb("install", apk);
     // Right after turning on, the status bar is still to come, and it changes how much room the app has
     await until("a barra de status", () => `${adb("shell", "dumpsys window windows")}`.includes(" StatusBar}"));
     adb("logcat", "-c");
@@ -105,21 +129,75 @@ const android = {
 
   canGoTo: () => true,
 
-  async goTo({ dies, touch, says }) {
+  async goTo({ dies, touch, asks, rings, says }) {
     if (dies) {
       adb("shell", `am force-stop ${APP}`);
       await this.open();
     }
     for (const wanted of touch) {
-      const thing = await find(THE_APP, (name) => isCalled(name, wanted), wanted);
-      touchOnAndroid(thing);
-      // The page that is leaving may have a thing with the same name as the next one
-      for (let tries = 0; tries < 5 && readAndroid() === thing.page; tries++) {
-        await sleep(500);
-      }
+      await this.touch(wanted);
     }
-    await find(THE_APP, (name) => name.includes(says), says);
+    if (asks) {
+      await this.sayYes();
+    }
+    if (rings) {
+      await this.putAway(says);
+    }
+    await find(rings ? THE_NOTICES : THE_APP, (name) => name.includes(says), says);
     holdTheStatusBar();
+  },
+
+  async touch(wanted) {
+    const { name, isBelow } = wanted.name ? wanted : { name: wanted };
+    if (name === TURN) {
+      return this.touchNotice(name);
+    }
+    const thing = await find(THE_APP, (said) => isCalled(said, name), name, isBelow);
+    touchOnAndroid(thing);
+    // The page that is leaving may have a thing with the same name as the next one
+    for (let tries = 0; tries < 5 && readAndroid() === thing.page; tries++) {
+      await sleep(500);
+    }
+  },
+
+  /** It opens the app that was closed. Not from the lock screen: an old Android wants two touches there, and in a second. */
+  async touchNotice(name) {
+    openOnAndroid(THE_NOTICES);
+    touchOnAndroid(await find(THE_NOTICES, (said) => isCalled(said, name), name));
+    this.pids.push(await until("o app", pidOnAndroid));
+  },
+
+  /** To all that the system asks before it lets an app notify at the right time. What it asks depends on its age. */
+  async sayYes() {
+    const version = Number(adb("shell", "getprop ro.build.version.sdk"));
+    if (version >= 33) {
+      const isYes = ({ id }) => id.endsWith(":id/permission_allow_button");
+      const yes = await until("a permissão dos avisos", () => thingsOnAndroid().find(isYes));
+      await keepPhoto("aviso-permissao", 3_000);
+      touchOnAndroid(yes);
+    }
+    if (version >= 34) {
+      const settings = await find(THE_APP, (name) => name === "Abrir os ajustes", "Abrir os ajustes");
+      await keepPhoto("aviso-alarmes", 3_000);
+      touchOnAndroid(settings);
+      const theSwitch = (isOn) => () =>
+        thingsOnAndroid().find((it) => it.from === ITS_SETTINGS.from && it.isOn === isOn);
+      touchOnAndroid(await until("a permissão dos alarmes", theSwitch(false)));
+      await until("a permissão dos alarmes ligada", theSwitch(true));
+      adb("shell", "input keyevent BACK");
+    }
+  },
+
+  /** The screen is off and the app is closed when the notice comes. A forced stop would take the notice away too. */
+  async putAway(notice) {
+    adb("shell", "input keyevent HOME");
+    await until("o app fechado", () => {
+      adb("shell", `am kill ${APP}`);
+      return pidOnAndroid() === "";
+    });
+    adb("shell", "input keyevent SLEEP");
+    await until("o aviso", () => `${adb("shell", "dumpsys notification --noredact")}`.includes(notice));
+    adb("shell", "input keyevent WAKEUP");
   },
 
   /** The page of the app in the settings: every Android has one, with the icon and the name. */
@@ -275,10 +353,14 @@ async function until(what, look) {
 }
 
 /** Waits for a thing by its name. The last one, if there are many: the tabs come after what is on the page. */
-function find(place, isIt, what) {
+function find(place, isIt, what, isBelow = false) {
   let opened = 0;
   return until(what, () => {
     const things = thingsOnAndroid();
+    const found = things.findLast(({ names }) => names.some(isIt));
+    if (found) {
+      return found;
+    }
     const called = (wanted) => things.find(({ id }) => id === `android:id/${wanted}`);
     // "System UI isn't responding" or "Bluetooth keeps stopping", from when the emulator was still turning on
     const answer = called("aerr_wait") ?? called("aerr_close");
@@ -287,8 +369,10 @@ function find(place, isIt, what) {
     } else if (!things.some(({ from }) => from === place.from) && Date.now() - opened > 20_000) {
       openOnAndroid(place); // Something else is in front: the home screen and the lock may come later than the app
       opened = Date.now();
+    } else if (isBelow) {
+      scrollOnAndroid(things);
     }
-    return things.findLast(({ names }) => names.some(isIt));
+    return undefined;
   });
 }
 
@@ -314,7 +398,17 @@ function isCalled(name, wanted) {
 }
 
 function openOnAndroid({ open }) {
-  adb("shell", `wm dismiss-keyguard; am start ${open}`);
+  adb("shell", `wm dismiss-keyguard; ${open}`);
+}
+
+/** Half a page. The last one that moves, for the page is over the ones that it covers. */
+function scrollOnAndroid(things) {
+  const page = things.findLast(({ moves }) => moves);
+  if (page) {
+    const [x, y] = page.middle;
+    const quarter = Math.round(page.height / 4);
+    adb("shell", `input swipe ${x} ${y + quarter} ${x} ${y - quarter} 500`);
+  }
 }
 
 function touchOnAndroid({ middle }) {
@@ -339,6 +433,10 @@ function thingsOnAndroid() {
       // Before Android 9 the name goes as the text
       names: [node["content-desc"], node.text].filter(Boolean),
       middle: [Math.round((left + right) / 2), Math.round((top + bottom) / 2)],
+      height: bottom - top,
+      moves: node.scrollable === "true",
+      // Neither, when it is no switch
+      isOn: node.checkable === "true" ? node.checked === "true" : undefined,
     };
   });
 }
