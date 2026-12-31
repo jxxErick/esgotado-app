@@ -3,9 +3,12 @@ import 'package:flutter/widgets.dart';
 /// Tells when nobody is looking anymore, and when somebody is again: the app
 /// may be in the background, and the screen may be under another one.
 class const Attention({
-  required final VoidCallback onGone,
   required final VoidCallback onBack,
   required final Widget child,
+  final VoidCallback? onGone,
+
+  /// Whether it is also told of the first time that somebody looks.
+  final bool tellsAtFirst = false,
   super.key,
 }) extends StatefulWidget {
   @override
@@ -16,11 +19,12 @@ class _AttentionState extends State<Attention> {
   late final AppLifecycleListener _app;
   var _isAppSeen = true;
   var _isUncovered = true;
-  var _wasSeen = true;
+  late bool _wasSeen;
 
   @override
   void initState() {
     super.initState();
+    _wasSeen = !widget.tellsAtFirst;
     _app = AppLifecycleListener(
       onHide: () {
         _isAppSeen = false;
@@ -52,7 +56,7 @@ class _AttentionState extends State<Attention> {
     final isSeen = _isAppSeen && _isUncovered;
     if (!mounted || isSeen == _wasSeen) return;
     _wasSeen = isSeen;
-    isSeen ? widget.onBack() : widget.onGone();
+    isSeen ? widget.onBack() : widget.onGone?.call();
   }
 
   @override

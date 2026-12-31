@@ -64,6 +64,25 @@ void main() {
     expect(tester.getRect(find.text('o fim')).bottom, lessThan(640 - 48));
   });
 
+  testWidgets('even a short one can be pulled, when there is news to ask for', (
+    tester,
+  ) async {
+    var asked = 0;
+    await pumpScreen(
+      tester,
+      TabPage(
+        title: 'Ingressos',
+        onRefresh: () async => asked++,
+        children: const [],
+      ),
+    );
+
+    await tester.fling(find.text('INGRESSOS'), const Offset(0, 300), 1000);
+    await tester.pumpAndSettle();
+
+    expect(asked, 1);
+  });
+
   group('the footer', () {
     Future<void> pump(WidgetTester tester, {required double height}) {
       tester.view.padding = const FakeViewPadding(bottom: 48);

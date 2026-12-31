@@ -7,7 +7,8 @@ void main() {
 
   setUp(() => told = []);
 
-  Widget screen() => Attention(
+  Widget screen({bool tellsAtFirst = false}) => Attention(
+    tellsAtFirst: tellsAtFirst,
     onGone: () => told.add('gone'),
     onBack: () => told.add('back'),
     child: const SizedBox.expand(),
@@ -32,6 +33,14 @@ void main() {
     await be(tester, .inactive);
     await be(tester, .resumed);
     expect(told, ['gone', 'back']);
+  });
+
+  testWidgets('may tell of the first look too', (tester) async {
+    await tester.pumpWidget(screen(tellsAtFirst: true));
+    expect(told, ['back']);
+
+    await tester.pumpWidget(screen(tellsAtFirst: true));
+    expect(told, ['back'], reason: 'It is still the same look');
   });
 
   testWidgets('goes away under another screen', (tester) async {

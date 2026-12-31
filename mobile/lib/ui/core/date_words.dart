@@ -51,6 +51,14 @@ extension DateWords on DateTime {
   String whenWords({required DateTime now}) =>
       '${dayWords(now: now)}, às $hourWords';
 
+  /// "Hoje" on the day itself, and [dayWords] on the others.
+  String nearDayWords({required DateTime now}) =>
+      isOnDayOf(now) ? 'Hoje' : dayWords(now: now);
+
+  /// "Hoje, 21:00" on the day itself, and [whenWords] on the others.
+  String nearWhenWords({required DateTime now}) =>
+      isOnDayOf(now) ? 'Hoje, $hourWords' : whenWords(now: now);
+
   /// "Sáb 16 jan", for where there is little room.
   String shortDayWords({required DateTime now}) => [
     _weekday.substring(0, 3),
@@ -72,6 +80,13 @@ extension DateWords on DateTime {
       _ when _isFarFrom(now) => '$_dayOfTheMonth de ${toLocal().year}',
       _ => _dayOfTheMonth,
     };
+  }
+
+  /// The days are the ones of the phone.
+  bool isOnDayOf(DateTime now) {
+    final DateTime(:year, :month, :day) = now.toLocal();
+    final own = toLocal();
+    return own.year == year && own.month == month && own.day == day;
   }
 
   String get _weekday => _weekdays[toLocal().weekday - 1];

@@ -41,6 +41,18 @@ void main() {
     expect(DateTime(2035, 3, 17).shortDayWords(now: now), 'Sáb 17 mar 2035');
   });
 
+  test('of the day that is today, says so', () {
+    final show = DateTime(2026, 12, 25, 21);
+    final after = DateTime(2026, 12, 26);
+
+    expect(show.nearDayWords(now: now), 'Hoje');
+    expect(show.nearWhenWords(now: now), 'Hoje, 21:00');
+    expect(show.nearDayWords(now: after), 'Sexta, 25 de dezembro');
+    expect(after.nearDayWords(now: now), 'Sábado, 26 de dezembro');
+    expect(after.nearWhenWords(now: now), 'Sábado, 26 de dezembro, às 00:00');
+    expect(show.toUtc().nearDayWords(now: now.toUtc()), 'Hoje');
+  });
+
   test('says when something was, from the day that is today', () {
     expect(now.momentWords(now: now), 'hoje às 18:02');
     expect(DateTime(2026, 12, 25).momentWords(now: now), 'hoje às 00:00');
