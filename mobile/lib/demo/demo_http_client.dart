@@ -20,6 +20,10 @@ import 'package:soldout/demo/demo_seats.dart';
 class DemoHttpClient({
   /// Without it, everything starts over when the app does.
   final DemoMemory? _memory,
+
+  /// Nobody reaches a real server without a network, so nobody reaches this
+  /// one. Left out, there always is a network.
+  final Future<bool> Function()? _hasNetwork,
 }) extends http.BaseClient {
   this {
     if (_memory?.read() case {
@@ -47,6 +51,8 @@ class DemoHttpClient({
   /// Slow enough to be read, and fast enough to be noticed.
   static const _pace = Duration(seconds: 5);
 
+  static const _outOfReach = SocketException('Network is unreachable');
+
   final Map<String, DemoEvent> _events = {
     for (final event in demoEvents) event.id: event,
   };
@@ -56,6 +62,7 @@ class DemoHttpClient({
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
+    if (!await _isInReach()) throw _outOfReach;
     final http.BaseRequest(:method, :url) = request;
     _catchUp();
     final answer = switch ((method, url.pathSegments)) {
@@ -114,6 +121,8 @@ class DemoHttpClient({
     );
   }
 
+  Future<bool> _isInReach() async => await _hasNetwork?.call() ?? true;
+
   DemoAnswer _showcase(Map<String, String> query) {
     final text = (query['q'] ?? '').trim();
     final city = (query['city'] ?? '').trim();
@@ -168,7 +177,12 @@ class DemoHttpClient({
       final changes = seats.changes.listen(
         (change) => say('event:seats-changed\ndata: ${jsonEncode(change)}'),
       );
-      final pace = Timer.periodic(_pace, (_) {
+      final pace = Timer.periodic(_pace, (_) async {
+        if (!await _isInReach()) {
+          watcher.addError(_outOfReach);
+          await watcher.close();
+          return;
+        }
         _catchUp();
         if (!seats.change()) say(':keep-alive');
       });
