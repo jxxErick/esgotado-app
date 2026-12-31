@@ -34,7 +34,7 @@
         <!-- The OpenTelemetry instrumentation release built on Boot's OpenTelemetry 1.68 -->
         <opentelemetry-instrumentation.version>2.34.0-alpha</opentelemetry-instrumentation.version>
         <zxing.version>3.6.0</zxing.version>
-        <greenmail.version>2.1.18</greenmail.version>
+        <greenmail.version>2.1.19</greenmail.version>
         <archunit.version>1.5.1</archunit.version>
         <json-schema-validator.version>3.0.9</json-schema-validator.version>
         <spotless.version>3.12.0</spotless.version>
