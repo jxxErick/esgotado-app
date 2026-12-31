@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:soldout/domain/models/failure.dart';
+import 'package:soldout/domain/models/notice_status.dart';
 import 'package:soldout/domain/models/result.dart';
 import 'package:soldout/domain/models/wallet.dart';
 import 'package:soldout/ui/core/failure_words.dart';
@@ -52,7 +53,13 @@ class const TicketsScreen({
             _loginIsOver(context),
             const SizedBox(height: AppSpacing.lg),
           ],
-          WalletList(state: state, onOpen: onOpen, onSeeEvents: onSeeEvents),
+          WalletList(
+            state: state,
+            onOpen: onOpen,
+            onSeeEvents: onSeeEvents,
+            onReminder: (isWanted) =>
+                unawaited(_setReminder(context, isWanted: isWanted)),
+          ),
         ],
         TicketsState(isIn: false) => [_signInFirst()],
         TicketsState(wallet: Wallet(updatedAt: null), :final failure?) => [
@@ -127,6 +134,22 @@ class const TicketsScreen({
     if (viewModel.signIn.result case Failed(:final failure)) {
       showPassingNotice(context, failure.sentence);
     }
+  }
+
+  /// The offer leaves with the answer, whatever it is.
+  Future<void> _setReminder(
+    BuildContext context, {
+    required bool isWanted,
+  }) async {
+    await viewModel.setReminder.execute(isWanted);
+    if (!context.mounted) return;
+    showPassingNotice(context, switch (viewModel.state.reminder) {
+      NoticeStatus(isComing: true) =>
+        'Combinado: o celular avisa 3 horas antes.',
+      .blocked =>
+        'Os avisos estão bloqueados neste celular. Dá para liberar pela Conta.',
+      _ => 'Se mudar de ideia, é só ligar o aviso na Conta.',
+    });
   }
 
   /// Who pulled the page waits for something to happen.

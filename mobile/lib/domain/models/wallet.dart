@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:soldout/domain/models/notice.dart';
 import 'package:soldout/domain/models/ticket.dart';
 
 part 'wallet.freezed.dart';
@@ -57,6 +58,16 @@ class const EventTickets({
 
   /// There is nobody left at the door.
   bool get isAllUsed => used.length == tickets.length;
+
+  /// What the phone tells on the day, for whoever still has somewhere to go.
+  EventDayNotice? get reminder => isAllUsed
+      ? null
+      : EventDayNotice(
+          eventId: eventId,
+          eventTitle: title,
+          venueName: venueName,
+          startsAt: startsAt,
+        );
 
   /// Where the first ticket that still opens the door is.
   int get firstOfUse =>

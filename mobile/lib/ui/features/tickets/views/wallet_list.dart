@@ -7,6 +7,7 @@ import 'package:soldout/ui/core/widgets/action_button.dart';
 import 'package:soldout/ui/features/tickets/view_models/tickets_state.dart';
 import 'package:soldout/ui/features/tickets/views/next_event_poster.dart';
 import 'package:soldout/ui/features/tickets/views/past_events.dart';
+import 'package:soldout/ui/features/tickets/views/reminder_offer.dart';
 import 'package:soldout/ui/features/tickets/views/wallet_ticket.dart';
 
 /// The tickets that the phone has. The next event is a poster, and the others
@@ -15,6 +16,9 @@ class const WalletList({
   required final TicketsState state,
   required final ValueChanged<EventTickets> onOpen,
   required final VoidCallback onSeeEvents,
+
+  /// Whether the person wants the reminder that is offered to them.
+  required final ValueChanged<bool> onReminder,
   super.key,
 }) extends StatelessWidget {
   @override
@@ -52,6 +56,14 @@ class const WalletList({
           ),
           ActionButton(label: 'Ver eventos', onPressed: onSeeEvents),
         ],
+        if (state.isReminderOffered)
+          Padding(
+            padding: const .only(top: AppSpacing.md),
+            child: ReminderOffer(
+              onAccept: () => onReminder(true),
+              onRefuse: () => onReminder(false),
+            ),
+          ),
         if (behind.isNotEmpty)
           Padding(
             padding: const .only(top: AppSpacing.xs),

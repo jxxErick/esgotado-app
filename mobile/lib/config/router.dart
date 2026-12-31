@@ -136,6 +136,7 @@ List<SingleChildWidget> _forAllTabs() => [
     create: (context) => TicketsViewModel(
       tickets: context.read(),
       sessions: context.read(),
+      remindOfEvents: context.read(),
       clock: context.read(),
     ),
   ),

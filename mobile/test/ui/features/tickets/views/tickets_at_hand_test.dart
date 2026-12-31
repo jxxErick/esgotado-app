@@ -4,6 +4,7 @@ import 'package:soldout/domain/models/server_clock.dart';
 import 'package:soldout/ui/features/tickets/view_models/tickets_view_model.dart';
 import 'package:soldout/ui/features/tickets/views/tickets_at_hand.dart';
 
+import '../../../../fakes/event_reminder.dart';
 import '../../../../fakes/fake_session_repository.dart';
 import '../../../../fakes/fake_ticket_repository.dart';
 
@@ -15,6 +16,7 @@ void main() {
     final viewModel = TicketsViewModel(
       tickets: tickets,
       sessions: FakeSessionRepository(whoIsIn: FakeSessionRepository.ana),
+      remindOfEvents: eventReminder(tickets: tickets),
       clock: ServerClock(),
     );
     addTearDown(viewModel.dispose);

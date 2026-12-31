@@ -26,7 +26,8 @@ class FakeTicketRepository({
   Stream<Wallet> watch() => Stream.multi((listener) {
     listener.add(wallet);
     final changes = _changes.stream.listen(listener.add);
-    listener.onCancel = changes.cancel;
+    // With nothing to wait for: a clock that is not real would never get there.
+    listener.onCancel = () => unawaited(changes.cancel());
   });
 
   @override

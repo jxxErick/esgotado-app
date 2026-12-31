@@ -4,6 +4,7 @@ import 'package:alchemist/alchemist.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:soldout/domain/models/failure.dart';
+import 'package:soldout/domain/models/notice_status.dart';
 import 'package:soldout/domain/models/result.dart';
 import 'package:soldout/domain/models/server_clock.dart';
 import 'package:soldout/domain/models/wallet.dart';
@@ -15,6 +16,8 @@ import 'package:soldout/ui/features/tickets/views/tickets_screen.dart';
 import 'package:soldout/ui/features/tickets/views/wallet_list.dart';
 import 'package:soldout/ui/features/tickets/views/wallet_ticket.dart';
 
+import '../../../../fakes/event_reminder.dart';
+import '../../../../fakes/fake_notice_repository.dart';
 import '../../../../fakes/fake_session_repository.dart';
 import '../../../../fakes/fake_ticket_repository.dart';
 import '../../../../fakes/some_tickets.dart';
@@ -73,19 +76,27 @@ Future<void> main() async {
 
   late FakeTicketRepository tickets;
   late FakeSessionRepository sessions;
+  late FakeNoticeRepository notices;
   late List<String> asked;
 
   setUp(() {
     tickets = FakeTicketRepository(wallet: all);
     sessions = FakeSessionRepository(whoIsIn: FakeSessionRepository.ana);
+    notices = FakeNoticeRepository();
     asked = [];
   });
 
   Widget screenOf() {
+    final clock = ServerClock()..learn(now, trip: Duration.zero);
     final viewModel = TicketsViewModel(
       tickets: tickets,
       sessions: sessions,
-      clock: ServerClock()..learn(now, trip: Duration.zero),
+      remindOfEvents: eventReminder(
+        tickets: tickets,
+        notices: notices,
+        clock: clock,
+      ),
+      clock: clock,
     );
     addTearDown(viewModel.dispose);
     return TicketsScreen(
@@ -113,6 +124,11 @@ Future<void> main() async {
     });
     testForEveryone('everybody already in', () {
       tickets.wallet = Wallet(events: [usedOf(rock)], updatedAt: updatedAt);
+      return screenOf();
+    });
+    testForEveryone('a reminder to offer', () {
+      notices.allows = .denied;
+      tickets.wallet = Wallet(events: [comedy], updatedAt: updatedAt);
       return screenOf();
     });
     testForEveryone('only what is over', () {
@@ -146,15 +162,18 @@ Future<void> main() async {
     });
   });
 
-  Widget listOf(List<EventTickets> events) => WalletList(
-    state: TicketsState(
-      now: now,
-      isIn: true,
-      wallet: Wallet(events: events, updatedAt: updatedAt),
-    ),
-    onOpen: (_) {},
-    onSeeEvents: () {},
-  );
+  Widget listOf(List<EventTickets> events, {NoticeStatus? reminder}) =>
+      WalletList(
+        state: TicketsState(
+          now: now,
+          isIn: true,
+          wallet: Wallet(events: events, updatedAt: updatedAt),
+          reminder: reminder,
+        ),
+        onOpen: (_) {},
+        onSeeEvents: () {},
+        onReminder: (_) {},
+      );
 
   await goldenTest(
     'the wallet of the drawings',
@@ -174,6 +193,75 @@ Future<void> main() async {
       'nothing ahead': listOf(past),
     }),
   );
+
+  await goldenTest(
+    'with a reminder to offer',
+    fileName: 'wallet_list_reminder',
+    builder: () => onBothPhones(height: 700, {
+      'before the day': listOf([comedy], reminder: .unasked),
+    }),
+  );
+
+  group('the reminder', () {
+    const offer = 'Quer um lembrete no dia?';
+    setUp(() {
+      notices.allows = .denied;
+      tickets.wallet = Wallet(events: [comedy], updatedAt: updatedAt);
+    });
+
+    Future<void> answer(WidgetTester tester, String words) async {
+      await show(tester);
+      await tester.scrollUntilVisible(find.text(words), 100);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(words));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('is offered once, and a yes is enough', (tester) async {
+      notices.allowsAfterAsking = .onTime;
+
+      await answer(tester, 'Quero');
+
+      expect(
+        find.text('Combinado: o celular avisa 3 horas antes.'),
+        findsOneWidget,
+      );
+      expect(find.text(offer), findsNothing);
+      expect(notices.scheduled.values, [comedy.reminder]);
+    });
+
+    testWidgets('to a no, says where it can be changed', (tester) async {
+      await answer(tester, 'Não precisa');
+
+      expect(
+        find.text('Se mudar de ideia, é só ligar o aviso na Conta.'),
+        findsOneWidget,
+      );
+      expect(find.text(offer), findsNothing);
+      expect(notices.asked, isEmpty);
+    });
+
+    testWidgets('does not promise what the phone will not do', (tester) async {
+      await answer(tester, 'Quero');
+
+      expect(notices.asked, ['to notify']);
+      expect(
+        find.text(
+          'Os avisos estão bloqueados neste celular. Dá para liberar pela '
+          'Conta.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text(offer), findsNothing);
+    });
+
+    testWidgets('is not offered to who has it already', (tester) async {
+      notices.allows = .onTime;
+      await show(tester);
+
+      expect(find.text(offer, skipOffstage: false), findsNothing);
+    });
+  });
 
   testWidgets('says the hour of what the phone has', (tester) async {
     await show(tester);

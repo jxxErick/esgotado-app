@@ -41,6 +41,7 @@ import 'package:soldout/domain/use_cases/check_pending_use_case.dart';
 import 'package:soldout/domain/use_cases/follow_line_use_case.dart';
 import 'package:soldout/domain/use_cases/hold_seats_use_case.dart';
 import 'package:soldout/domain/use_cases/place_order_use_case.dart';
+import 'package:soldout/domain/use_cases/remind_of_events_use_case.dart';
 import 'package:soldout/domain/use_cases/schedule_turn_notice_use_case.dart';
 import 'package:soldout/domain/use_cases/sign_out_use_case.dart';
 
@@ -130,6 +131,14 @@ Future<List<SingleChildWidget>> buildDependencies({
         pending: context.read(),
         settings: context.read(),
         notices: notices,
+      ),
+    ),
+    Provider(
+      create: (context) => RemindOfEventsUseCase(
+        tickets: context.read(),
+        settings: context.read(),
+        notices: notices,
+        clock: clock,
       ),
     ),
     Provider(

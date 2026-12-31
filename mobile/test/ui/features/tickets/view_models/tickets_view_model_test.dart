@@ -2,13 +2,17 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:soldout/domain/models/failure.dart';
+import 'package:soldout/domain/models/notice_status.dart';
 import 'package:soldout/domain/models/result.dart';
 import 'package:soldout/domain/models/server_clock.dart';
 import 'package:soldout/domain/models/wallet.dart';
 import 'package:soldout/ui/core/command.dart';
 import 'package:soldout/ui/features/tickets/view_models/tickets_view_model.dart';
 
+import '../../../../fakes/event_reminder.dart';
+import '../../../../fakes/fake_notice_repository.dart';
 import '../../../../fakes/fake_session_repository.dart';
+import '../../../../fakes/fake_settings_repository.dart';
 import '../../../../fakes/fake_ticket_repository.dart';
 import '../../../../fakes/fake_time.dart';
 import '../../../../fakes/some_tickets.dart';
@@ -35,6 +39,8 @@ void main() {
   late FakeTime time;
   late FakeTicketRepository tickets;
   late FakeSessionRepository sessions;
+  late FakeSettingsRepository settings;
+  late FakeNoticeRepository notices;
   late ServerClock clock;
 
   setUp(() {
@@ -43,7 +49,21 @@ void main() {
       ..learn(DateTime.utc(2027, 1, 16, 22), trip: Duration.zero);
     tickets = FakeTicketRepository(wallet: old, next: fresh);
     sessions = FakeSessionRepository(whoIsIn: FakeSessionRepository.ana);
+    settings = FakeSettingsRepository();
+    notices = FakeNoticeRepository();
   });
+
+  TicketsViewModel ofTheTickets() => TicketsViewModel(
+    tickets: tickets,
+    sessions: sessions,
+    remindOfEvents: eventReminder(
+      tickets: tickets,
+      settings: settings,
+      notices: notices,
+      clock: clock,
+    ),
+    clock: clock,
+  );
 
   Failure? failureOf(Command<void> command) => switch (command.result) {
     Failed(:final failure) => failure,
@@ -51,10 +71,7 @@ void main() {
   };
 
   Future<TicketsViewModel> open() async {
-    final viewModel = time.run(
-      () =>
-          TicketsViewModel(tickets: tickets, sessions: sessions, clock: clock),
-    );
+    final viewModel = time.run(ofTheTickets);
     addTearDown(viewModel.dispose);
     await time.pass(moment);
     return viewModel;
@@ -180,11 +197,81 @@ void main() {
     expect(viewModel.state.failure, isNull);
   });
 
+  group('the reminder', () {
+    // On the day before.
+    setUp(
+      () => clock.learn(
+        tonight.subtract(const Duration(days: 1)),
+        trip: Duration.zero,
+      ),
+    );
+
+    test('goes along with the tickets that come', () async {
+      final viewModel = await open();
+
+      expect(viewModel.state.reminder, NoticeStatus.on);
+      expect(notices.scheduled.values, [
+        for (final event in fresh.events) event.reminder,
+      ]);
+    });
+
+    test('is offered to who the phone has not asked yet', () async {
+      notices
+        ..allows = .denied
+        ..allowsAfterAsking = .onTime;
+      final viewModel = await open();
+      expect(viewModel.state.isReminderOffered, isTrue);
+      expect(notices.asked, isEmpty);
+
+      time.run(() => unawaited(viewModel.setReminder.execute(true)));
+      await time.pass(moment);
+
+      expect(viewModel.state.reminder, NoticeStatus.on);
+      expect(viewModel.state.isReminderOffered, isFalse);
+      expect(notices.scheduled, hasLength(2));
+    });
+
+    test('is offered only once, whatever the answer', () async {
+      notices.allows = .denied;
+      final viewModel = await open();
+
+      time.run(() => unawaited(viewModel.setReminder.execute(false)));
+      await time.pass(moment);
+      expect(viewModel.state.reminder, NoticeStatus.off);
+      expect(viewModel.state.isReminderOffered, isFalse);
+      expect(notices.asked, isEmpty);
+
+      final later = await open();
+      expect(later.state.isReminderOffered, isFalse);
+    });
+
+    test('is not offered to who is on the way there', () async {
+      notices.allows = .denied;
+      tickets.next = old;
+      clock.learn(
+        tonight.subtract(const Duration(hours: 2)),
+        trip: Duration.zero,
+      );
+
+      expect((await open()).state.isReminderOffered, isFalse);
+    });
+
+    test('is looked at again when the person comes back', () async {
+      notices.allows = .denied;
+      final viewModel = await open();
+      expect(viewModel.state.reminder, NoticeStatus.unasked);
+
+      notices.allows = .onTime;
+      time.run(viewModel.resume);
+      await time.pass(moment);
+
+      expect(viewModel.state.reminder, NoticeStatus.on);
+      expect(notices.scheduled, hasLength(2));
+    });
+  });
+
   test('the screen may close before the answer', () async {
-    final viewModel = time.run(
-      () =>
-          TicketsViewModel(tickets: tickets, sessions: sessions, clock: clock),
-    )..dispose();
+    final viewModel = time.run(ofTheTickets)..dispose();
 
     await time.pass(moment);
 
