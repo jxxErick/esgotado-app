@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:drift/drift.dart' show DatabaseConnection;
@@ -16,12 +17,14 @@ import 'package:soldout/config/dependencies.dart';
 import 'package:soldout/config/router.dart';
 import 'package:soldout/data/services/database/app_database.dart';
 import 'package:soldout/data/services/link_service.dart';
+import 'package:soldout/data/services/screen_service.dart';
 import 'package:soldout/data/services/share_service.dart';
 import 'package:soldout/demo/demo_events.dart';
 import 'package:soldout/demo/demo_http_client.dart';
 import 'package:soldout/demo/demo_login_page_service.dart';
 import 'package:soldout/domain/models/money.dart';
 import 'package:soldout/ui/core/money_words.dart';
+import 'package:soldout/ui/core/widgets/qr_drawing.dart';
 import 'package:soldout/ui/features/account/views/account_screen.dart';
 import 'package:soldout/ui/features/account/views/demo_note.dart';
 import 'package:soldout/ui/features/checkout/views/checkout_screen.dart';
@@ -32,6 +35,7 @@ import 'package:soldout/ui/features/orders/views/orders_screen.dart';
 import 'package:soldout/ui/features/orders/views/pix_on_other_phone.dart';
 import 'package:soldout/ui/features/seats/views/seat_number.dart';
 import 'package:soldout/ui/features/seats/views/seats_screen.dart';
+import 'package:soldout/ui/features/tickets/views/event_tickets_screen.dart';
 import 'package:soldout/ui/features/tickets/views/tickets_screen.dart';
 
 import '../fakes/fake_phone.dart';
@@ -40,13 +44,16 @@ import 'real_time.dart';
 void main() {
   const systems = TargetPlatformVariant({.android, .iOS});
   final rock = '/eventos/${demoEvents.first.id}';
+  final bought = demoEvents.singleWhere((event) => event.bought.isNotEmpty);
   late List<ShareParams> shared;
   late List<Uri> visited;
+  late List<String> light;
   late bool hasBrowser;
 
   setUp(() {
     shared = [];
     visited = [];
+    light = [];
     hasBrowser = true;
   });
 
@@ -87,6 +94,14 @@ void main() {
                 shared.add(what);
                 return ShareResult.unavailable;
               },
+            ),
+          ),
+          Provider.value(
+            value: ScreenService(
+              brightness: ({required enable}) async =>
+                  light.add(enable ? 'bright' : 'as it was'),
+              wakelock: ({required enable}) async =>
+                  light.add(enable ? 'awake' : 'may sleep'),
             ),
           ),
           Provider.value(
@@ -151,8 +166,9 @@ void main() {
   }, variant: systems);
 
   testWidgets('a wallet with no ticket leads to the events', (tester) async {
-    await open(tester, address: '/ingressos');
+    await open(tester, address: '/ingressos', network: _NothingBought());
 
+    await touch(tester, 'Entrar');
     await touch(tester, 'Ver eventos');
 
     expect(find.byType(EventsScreen), findsOneWidget);
@@ -533,6 +549,63 @@ void main() {
     });
   });
 
+  group('the tickets', () {
+    /// The demo comes with two, for the one event that was bought.
+    Future<GoRouter> signIn(WidgetTester tester) async {
+      final router = await open(tester, address: '/ingressos');
+      await touch(tester, 'Entrar');
+      return router;
+    }
+
+    testWidgets('open over the tabs, and close to the wallet', (tester) async {
+      await signIn(tester);
+
+      await touch(tester, 'Abrir');
+      expect(find.byType(EventTicketsScreen), findsOneWidget);
+      expect(find.byType(QrDrawing), findsOneWidget);
+      expect(find.text('Conta').hitTestable(), findsNothing);
+      expect(light, ['bright', 'awake']);
+
+      await tester.tap(find.byTooltip('Fechar'));
+      await settleForReal(tester);
+      expect(find.byType(EventTicketsScreen), findsNothing);
+      expect(find.byType(TicketsScreen), findsOneWidget);
+      expect(light, ['bright', 'awake', 'as it was', 'may sleep']);
+    }, variant: systems);
+
+    testWidgets('open from a link, with the wallet behind them', (
+      tester,
+    ) async {
+      final router = await signIn(tester);
+
+      router.go('/ingressos/${bought.id}');
+      await settleForReal(tester);
+      expect(find.byType(QrDrawing), findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await settleForReal(tester);
+      expect(find.byType(TicketsScreen), findsOneWidget);
+    });
+
+    testWidgets('that are not on this phone lead to the wallet', (
+      tester,
+    ) async {
+      await open(tester, address: '/ingressos/${demoEvents.first.id}');
+      expect(find.byType(EventTicketsScreen), findsOneWidget);
+
+      await touch(tester, 'Ver ingressos');
+
+      expect(find.byType(TicketsScreen), findsOneWidget);
+    });
+
+    testWidgets('of no event at all open the wallet', (tester) async {
+      await open(tester, address: '/ingressos/123');
+
+      expect(find.byType(EventTicketsScreen), findsNothing);
+      expect(find.byType(TicketsScreen), findsOneWidget);
+    });
+  });
+
   testWidgets('with no internet, the list leads to the tickets', (
     tester,
   ) async {
@@ -621,4 +694,17 @@ void main() {
     await back();
     expect(isOut, isTrue);
   });
+}
+
+/// The demo, for somebody who has just arrived.
+class _NothingBought extends DemoHttpClient {
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async =>
+      request.url.path == '/api/booking/tickets'
+      ? http.StreamedResponse(
+          Stream.value(utf8.encode('[]')),
+          HttpStatus.ok,
+          headers: {HttpHeaders.contentTypeHeader: 'application/json'},
+        )
+      : await super.send(request);
 }

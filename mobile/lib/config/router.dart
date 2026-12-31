@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:provider/single_child_widget.dart';
 import 'package:soldout/config/app_config.dart';
 import 'package:soldout/data/services/link_service.dart';
+import 'package:soldout/data/services/screen_service.dart';
 import 'package:soldout/data/services/share_service.dart';
 import 'package:soldout/domain/models/event_details.dart';
 import 'package:soldout/domain/models/pending_item.dart';
@@ -30,6 +32,10 @@ import 'package:soldout/ui/features/pending/view_models/pending_view_model.dart'
 import 'package:soldout/ui/features/pending/views/pending_bar.dart';
 import 'package:soldout/ui/features/seats/view_models/seats_view_model.dart';
 import 'package:soldout/ui/features/seats/views/seats_screen.dart';
+import 'package:soldout/ui/features/tickets/view_models/event_tickets_view_model.dart';
+import 'package:soldout/ui/features/tickets/view_models/tickets_view_model.dart';
+import 'package:soldout/ui/features/tickets/views/event_tickets_screen.dart';
+import 'package:soldout/ui/features/tickets/views/tickets_at_hand.dart';
 import 'package:soldout/ui/features/tickets/views/tickets_screen.dart';
 
 const _events = '/eventos';
@@ -63,33 +69,34 @@ GoRouter buildRouter(AppConfig config) {
     onException: (_, _, router) => router.go(_events),
     routes: [
       StatefulShellRoute.indexedStack(
-        builder: (_, _, shell) => ChangeNotifierProvider(
-          create: (context) => PendingViewModel(
-            pending: context.read(),
-            check: context.read(),
-            clock: context.read(),
-          ),
-          builder: (context, _) => AdaptiveTabs(
-            tabs: _tabs,
-            current: shell.currentIndex,
-            onSelected: (tab) {
-              final isOpen = tab == shell.currentIndex;
-              if (isOpen) _toTheTop(context, scrolls[tab]);
-              // Touching the open tab goes back to its first screen.
-              shell.goBranch(tab, initialLocation: isOpen);
-            },
-            overTabs: PendingBar(
-              viewModel: context.read(),
-              onOpen: (item) => _goOnWith(context, item),
+        builder: (_, _, shell) => MultiProvider(
+          providers: _forAllTabs(),
+          builder: (context, _) => TicketsAtHand(
+            viewModel: context.read(),
+            child: AdaptiveTabs(
+              tabs: _tabs,
+              current: shell.currentIndex,
+              onSelected: (tab) {
+                final isOpen = tab == shell.currentIndex;
+                if (isOpen) _toTheTop(context, scrolls[tab]);
+                // Touching the open tab goes back to its first screen.
+                shell.goBranch(tab, initialLocation: isOpen);
+              },
+              overTabs: PendingBar(
+                viewModel: context.read(),
+                onOpen: (item) => _goOnWith(context, item),
+              ),
+              child: shell,
             ),
-            child: shell,
           ),
         ),
         branches: [
           StatefulShellBranch(
             routes: [_eventsRoute(events, _eventRoute(config, wholeScreen))],
           ),
-          StatefulShellBranch(routes: [_ticketsRoute(tickets)]),
+          StatefulShellBranch(
+            routes: [_ticketsRoute(tickets, _openTicketsRoute(wholeScreen))],
+          ),
           StatefulShellBranch(
             routes: [_accountRoute(account, config), _ordersRoute()],
           ),
@@ -100,6 +107,24 @@ GoRouter buildRouter(AppConfig config) {
     ],
   );
 }
+
+/// What goes on whatever the tab.
+List<SingleChildWidget> _forAllTabs() => [
+  ChangeNotifierProvider(
+    create: (context) => PendingViewModel(
+      pending: context.read(),
+      check: context.read(),
+      clock: context.read(),
+    ),
+  ),
+  ChangeNotifierProvider(
+    create: (context) => TicketsViewModel(
+      tickets: context.read(),
+      sessions: context.read(),
+      clock: context.read(),
+    ),
+  ),
+];
 
 GoRoute _eventsRoute(ScrollController scroll, GoRoute event) => GoRoute(
   path: _events,
@@ -256,11 +281,40 @@ GoRoute _orderRoute(AppConfig config) => GoRoute(
   ),
 );
 
-GoRoute _ticketsRoute(ScrollController scroll) => GoRoute(
+GoRoute _ticketsRoute(ScrollController scroll, GoRoute open) => GoRoute(
   path: _tickets,
   builder: (context, _) => PrimaryScrollController(
     controller: scroll,
-    child: TicketsScreen(onSeeEvents: () => context.go(_events)),
+    child: TicketsScreen(
+      viewModel: context.read(),
+      onOpen: (event) => context.go('$_tickets/${event.eventId}'),
+      onSeeEvents: () => context.go(_events),
+    ),
+  ),
+  routes: [open],
+);
+
+/// The tabs are gone here too: the person is at the door.
+GoRoute _openTicketsRoute(GlobalKey<NavigatorState> wholeScreen) => GoRoute(
+  path: ':id',
+  parentNavigatorKey: wholeScreen,
+  redirect: (_, state) => _hasId(state) ? null : _tickets,
+  builder: (_, state) => ChangeNotifierProvider(
+    key: ValueKey(_idIn(state)),
+    create: (context) => EventTicketsViewModel(
+      eventId: _idIn(state),
+      tickets: context.read(),
+      clock: context.read(),
+    ),
+    builder: (context, _) {
+      final screen = context.read<ScreenService>();
+      return EventTicketsScreen(
+        viewModel: context.read(),
+        onClose: context.pop,
+        onLight: () => unawaited(screen.light()),
+        onDim: () => unawaited(screen.dim()),
+      );
+    },
   ),
 );
 
@@ -317,8 +371,10 @@ GoRoute _ordersRoute() => GoRoute(
 
 String _idIn(GoRouterState state) => state.pathParameters['id'] ?? '';
 
+bool _hasId(GoRouterState state) => _uuid.hasMatch(_idIn(state));
+
 String? _onlyWithId(BuildContext _, GoRouterState state) =>
-    _uuid.hasMatch(_idIn(state)) ? null : _events;
+    _hasId(state) ? null : _events;
 
 String _seatsOf(String eventId) => '$_events/$eventId/assentos';
 
