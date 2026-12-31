@@ -4,6 +4,7 @@ import 'package:soldout/data/models/payment_method_api_model.dart';
 import 'package:soldout/data/models/seat_map_api_model.dart';
 import 'package:soldout/data/models/ticket_api_model.dart';
 import 'package:soldout/data/models/ticket_type_api_model.dart';
+import 'package:soldout/data/models/waiting_room_api_model.dart';
 import 'package:soldout/data/services/http/api_http_client.dart';
 import 'package:soldout/domain/models/result.dart';
 
@@ -16,6 +17,7 @@ class const BookingApiService({
 }) {
   static const _holds = '/api/booking/holds';
   static const _orders = '/api/booking/orders';
+  static const _waitingRoom = '/api/booking/waiting-room';
 
   /// Every seat of the event, as it is at this moment. Open to anyone.
   Future<Result<SeatMapApiModel>> seatMap(String eventId) => _http.get(
@@ -23,15 +25,26 @@ class const BookingApiService({
     read: SeatMapApiModel.fromJson,
   );
 
+  /// Takes a place in the line of the event, once: whoever asks again keeps the
+  /// one they have.
+  Future<Result<WaitingRoomApiModel>> joinLine(String eventId) => _signed.post(
+    '$_waitingRoom/$eventId/join',
+    read: WaitingRoomApiModel.fromJson,
+  );
+
+  Future<Result<WaitingRoomApiModel>> findInLine(String eventId) =>
+      _signed.get('$_waitingRoom/$eventId', read: WaitingRoomApiModel.fromJson);
+
   /// All of the seats, or none. The same [key] always gives the same hold,
-  /// whatever became of it.
+  /// whatever became of it. An event with a line wants its [pass].
   Future<Result<HoldApiModel>> hold(
     String eventId,
     List<String> seatIds, {
     required String key,
+    String? pass,
   }) => _signed.post(
     _holds,
-    headers: {'Idempotency-Key': key},
+    headers: {'Idempotency-Key': key, 'X-Queue-Pass': ?pass},
     body: {'eventId': eventId, 'seatIds': seatIds},
     read: HoldApiModel.fromJson,
   );
