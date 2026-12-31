@@ -1,5 +1,9 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- The turn in the line has an hour. From Android 14 on the person is asked for it, on a page of the settings -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
+    <!-- Turning the phone off and on loses no notice -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <!-- No backup: a ticket copied to another phone would not open there without the key of this one -->
     <application
         android:label="@string/app_name"
@@ -33,6 +37,20 @@
             android:name="net.openid.appauth.RedirectUriReceiverActivity"
             android:theme="@style/BackFromLoginTheme"
             tools:replace="android:theme"/>
+        <!-- What rings at the hour of a notice, with the app closed. The package leaves both for the app to declare -->
+        <receiver
+            android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver"
+            android:exported="false"/>
+        <receiver
+            android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED"/>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED"/>
+                <action android:name="android.intent.action.QUICKBOOT_POWERON"/>
+                <action android:name="com.htc.intent.action.QUICKBOOT_POWERON"/>
+            </intent-filter>
+        </receiver>
         <!-- The Flutter tool reads this one to register the plugins -->
         <meta-data
             android:name="flutterEmbedding"

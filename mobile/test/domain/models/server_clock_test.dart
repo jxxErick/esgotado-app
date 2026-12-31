@@ -40,6 +40,20 @@ void main() {
     });
   });
 
+  test('an alarm goes by the clock of the phone', () {
+    final clock = ServerClock();
+    final turn = phone.add(const Duration(minutes: 16));
+    expect(clock.onThisPhone(turn), turn);
+
+    // The phone is ten minutes ahead, so it is there ten minutes sooner.
+    const ahead = Duration(minutes: 10);
+    at(phone, () => clock.learn(phone.subtract(ahead), trip: Duration.zero));
+    final alarm = clock.onThisPhone(turn);
+
+    expect(at(alarm, clock.now), turn);
+    expect(alarm.difference(turn).inSeconds, closeTo(ahead.inSeconds, 1));
+  });
+
   for (final (name, off) in [
     ('ahead', const Duration(minutes: 3, milliseconds: 250)),
     ('behind', -const Duration(hours: 1, milliseconds: 730)),

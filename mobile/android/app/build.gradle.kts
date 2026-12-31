@@ -6,10 +6,13 @@ plugins {
 
 android {
     namespace = "br.dev.erick.soldout"
-    compileSdk = flutter.compileSdkVersion
+    // The notices need one more than Flutter does
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        // The hour of a notice is a java.time, that Android 7 does not have
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -55,4 +58,8 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }

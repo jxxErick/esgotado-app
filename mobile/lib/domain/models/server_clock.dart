@@ -10,6 +10,10 @@ class ServerClock() {
 
   DateTime now() => clock.now().toUtc().add(_ahead);
 
+  /// When the clock of this phone will say what the one of the server says at
+  /// [date]. The alarms go by the one of the phone.
+  DateTime onThisPhone(DateTime date) => date.subtract(_ahead);
+
   /// An answer said that it was [date], [trip] after the request had left.
   ///
   /// The trip and the lost fraction make that a range, not an hour. The clock

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The ticket of the launcher, alone and in white: in the status bar Android only looks at the shape -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="54"
+    android:viewportHeight="54">
+    <group
+        android:translateX="-5"
+        android:translateY="-5">
+        <path
+            android:fillColor="#FFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M8,14h48v12a6,6 0 0 0 0,12v12H8V38a6,6 0 0 0 0,-12z M24,22h16v5H30v3h8v5h-8v3h10v5H24z"/>
+    </group>
+</vector>
