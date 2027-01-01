@@ -113,6 +113,9 @@ const android = {
   async start(apk) {
     // On a slow machine a service of the emulator may stop, and Android would tell it in a window over the app
     adb("shell", "settings put global hide_error_dialogs 1");
+    // With its screen off, the emulator of Android 7 lets the processor sleep, and does not hear adb again when it wakes
+    // up. Only an emulator without the Play Store lets this be done, and the others have never needed it
+    adb("shell", "su 0 sh -c 'echo photos > /sys/power/wake_lock' || true");
     // What another time left behind, like a place in a line, would change what comes up
     adb("shell", `pm uninstall ${APP} || true`);
     adb("install", apk);
