@@ -31,6 +31,15 @@ void main() {
     expect(asked, ['bright', 'awake', 'as it was', 'may sleep']);
   });
 
+  test('keeps it on with the light that it has', () async {
+    final screen = service();
+
+    await screen.stayAwake();
+    await screen.maySleep();
+
+    expect(asked, ['awake', 'may sleep']);
+  });
+
   test('whoever leaves at once leaves the screen as it was', () async {
     final screen = service();
 
