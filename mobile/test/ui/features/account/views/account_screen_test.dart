@@ -19,6 +19,7 @@ import 'package:soldout/ui/features/account/views/account_screen.dart';
 import 'package:soldout/ui/features/account/views/demo_note.dart';
 
 import '../../../../fakes/event_reminder.dart';
+import '../../../../fakes/fake_check_in_repository.dart';
 import '../../../../fakes/fake_hold_repository.dart';
 import '../../../../fakes/fake_notice_repository.dart';
 import '../../../../fakes/fake_order_repository.dart';
@@ -71,6 +72,7 @@ void main() {
         orders: FakeOrderRepository(),
         pending: pending,
         tickets: tickets,
+        checkIns: FakeCheckInRepository(),
         notices: notices,
       ),
       scheduleTurnNotice: turnNotifier(

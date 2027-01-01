@@ -3,6 +3,7 @@ import 'package:soldout/domain/models/notice.dart';
 import 'package:soldout/domain/models/wallet.dart';
 import 'package:soldout/domain/use_cases/sign_out_use_case.dart';
 
+import '../../fakes/fake_check_in_repository.dart';
 import '../../fakes/fake_hold_repository.dart';
 import '../../fakes/fake_notice_repository.dart';
 import '../../fakes/fake_order_repository.dart';
@@ -30,6 +31,7 @@ void main() {
       wallet: Wallet(events: [someTickets()], updatedAt: DateTime.utc(2027)),
     );
 
+    final checkIns = FakeCheckInRepository();
     final notices = FakeNoticeRepository();
     await notices.schedule(
       TurnNotice(
@@ -48,6 +50,7 @@ void main() {
       orders: orders,
       pending: pending,
       tickets: tickets,
+      checkIns: checkIns,
       notices: notices,
     )();
 
@@ -58,6 +61,7 @@ void main() {
     expect(orders.seen('order-1'), isNull);
     expect(pending.items, isEmpty);
     expect(tickets.wallet, const Wallet());
+    expect(checkIns.isForgotten, isTrue);
     expect(notices.scheduled, isEmpty);
     // The seats are still kept for them: it is only this phone that forgets.
     expect(holds.released, isEmpty);

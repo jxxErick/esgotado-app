@@ -1,3 +1,4 @@
+import 'package:soldout/data/repositories/check_in_repository.dart';
 import 'package:soldout/data/repositories/hold_repository.dart';
 import 'package:soldout/data/repositories/notice_repository.dart';
 import 'package:soldout/data/repositories/order_repository.dart';
@@ -17,6 +18,7 @@ class const SignOutUseCase({
   required final OrderRepository _orders,
   required final PendingRepository _pending,
   required final TicketRepository _tickets,
+  required final CheckInRepository _checkIns,
   required final NoticeRepository _notices,
 }) {
   Future<void> call() async {
@@ -24,6 +26,7 @@ class const SignOutUseCase({
     _line.forget();
     _holds.forget();
     _orders.forget();
+    _checkIns.forget();
     // The login goes last. If the app dies halfway, the person is still in, and
     // sees that they have to leave again.
     await _pending.forget();

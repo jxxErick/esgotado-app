@@ -7,6 +7,7 @@ import 'package:soldout/config/app_config.dart';
 import 'package:soldout/config/network.dart';
 import 'package:soldout/data/repositories/cached_event_repository.dart';
 import 'package:soldout/data/repositories/cached_ticket_repository.dart';
+import 'package:soldout/data/repositories/check_in_repository.dart';
 import 'package:soldout/data/repositories/database_pending_repository.dart';
 import 'package:soldout/data/repositories/database_settings_repository.dart';
 import 'package:soldout/data/repositories/event_repository.dart';
@@ -17,6 +18,7 @@ import 'package:soldout/data/repositories/live_seat_repository.dart';
 import 'package:soldout/data/repositories/notice_repository.dart';
 import 'package:soldout/data/repositories/order_repository.dart';
 import 'package:soldout/data/repositories/pending_repository.dart';
+import 'package:soldout/data/repositories/remote_check_in_repository.dart';
 import 'package:soldout/data/repositories/remote_order_repository.dart';
 import 'package:soldout/data/repositories/remote_waiting_room_repository.dart';
 import 'package:soldout/data/repositories/seat_repository.dart';
@@ -26,6 +28,7 @@ import 'package:soldout/data/repositories/ticket_repository.dart';
 import 'package:soldout/data/repositories/waiting_room_repository.dart';
 import 'package:soldout/data/services/booking_api_service.dart';
 import 'package:soldout/data/services/catalog_api_service.dart';
+import 'package:soldout/data/services/check_in_api_service.dart';
 import 'package:soldout/data/services/database/app_database.dart';
 import 'package:soldout/data/services/http/api_http_client.dart';
 import 'package:soldout/data/services/link_service.dart';
@@ -121,6 +124,24 @@ Future<List<SingleChildWidget>> buildDependencies({
         clock: clock,
       ),
     ),
+    Provider<CheckInRepository>(
+      create: (_) => RemoteCheckInRepository(
+        api: CheckInApiService(
+          signed: signed,
+          once: ApiHttpClient(
+            siteUrl: config.siteUrl,
+            inner: buildClient(
+              network: network,
+              clock: clock,
+              tokens: sessions,
+              retries: 0,
+              answerWithin: RemoteCheckInRepository.patience,
+            ),
+          ),
+        ),
+        clock: clock,
+      ),
+    ),
     Provider<PendingRepository>.value(value: pending),
     Provider<SettingsRepository>(
       create: (_) => DatabaseSettingsRepository(database: database),
@@ -180,6 +201,7 @@ Future<List<SingleChildWidget>> buildDependencies({
         orders: context.read(),
         pending: context.read(),
         tickets: context.read(),
+        checkIns: context.read(),
         notices: notices,
       ),
     ),
