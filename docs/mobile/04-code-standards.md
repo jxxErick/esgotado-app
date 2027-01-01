@@ -239,11 +239,21 @@ Só o `config/` conhece a coluna da direita.
 
 **O aviso no iPhone** tem um teste à parte, porque a janela da permissão é do sistema, e de dentro do app ninguém toca nela. O iPhone aceita um aviso silencioso sem perguntar nada: o teste agenda um e confere que ele chegou na hora, com o texto certo. A janela de verdade é a última coisa que as jornadas abrem, só para a foto, e fica lá.
 
+**A câmera se confere à mão, no emulador.** Nos testes e na demonstração, o QR vem de uma peça de mentira. O caminho inteiro, da câmera ao servidor, só passa no app de verdade com a stack no ar. Para isso o emulador tem uma sala com dois cartazes, e cada um pode ser o QR de um ingresso comprado ali:
+
+```bash
+emulator -avd <nome> -camera-back virtualscene -virtualscene-poster wall=ingresso.png
+adb emu automation play "$ANDROID_HOME/emulator/resources/macros/Walk_to_image_room"   # anda até os cartazes
+adb emu virtualscene-image wall outro.png                                              # troca o da parede
+```
+
+A resposta que se perde no caminho sai de um proxy entre o app e a stack, que entrega a leitura ao servidor e guarda a resposta para si. A lanterna fica de fora, porque essa câmera não tem uma.
+
 O `patrol`, que toca em janelas do sistema, estava nos planos e não entrou. No Android, quem toca nelas é o roteiro das fotos. No iPhone são duas: a do login não pergunta nada, porque não guarda sessão, e sobra a dos avisos. Por ela, o `patrol` pediria um alvo de teste escrito à mão no projeto do Xcode, sem um Mac para conferir.
 
 **Falso, não mock.** Cada interface de repositório tem um falso em `test/fakes/`, com comportamento de verdade e memória. `mocktail` só para classe de pacote que não dá para trocar de outro jeito.
 
-**As respostas gravadas** saem da stack local, com `node scripts/record-mobile-fixtures.mjs`. Ele publica uns eventos em João Pessoa, faz ao servidor os pedidos que o app faz e guarda cada resposta em `test/fixtures/`. Para ter o que ouvir no stream dos assentos, segura um lugar como o cliente de demonstração e solta logo depois. Grava também o login desse cliente, a renovação, a saída e uma recusa do Keycloak. Da reserva grava cada resposta que o app precisa entender: a que deu certo, a mesma chave outra vez, e cada recusa. Uma delas pede um assento já vendido, então na primeira vez ele compra um ingresso. Do ingresso comprado grava o que a carteira recebe. Nenhum token vai para o arquivo, nem o texto do QR, que abre a porta: cada um vira um nome (`refresh_token-1`), e do `id_token` fica o que ele diz, aberto. Os ids são renumerados, então gravar de novo só muda o que mudou na API, e isso aparece no diff.
+**As respostas gravadas** saem da stack local, com `node scripts/record-mobile-fixtures.mjs`. Ele publica uns eventos em João Pessoa, faz ao servidor os pedidos que o app faz e guarda cada resposta em `test/fixtures/`. Para ter o que ouvir no stream dos assentos, segura um lugar como o cliente de demonstração e solta logo depois. Grava também o login desse cliente, a renovação, a saída e uma recusa do Keycloak. Da reserva grava cada resposta que o app precisa entender: a que deu certo, a mesma chave outra vez, e cada recusa. Uma delas pede um assento já vendido, então na primeira vez ele compra um ingresso. Do ingresso comprado grava o que a carteira recebe. Da portaria grava cada leitura: a que deixa entrar, a segunda do mesmo ingresso, a de outro evento, a do QR que não é nosso e cada recusa a quem lê. Como um ingresso só entra uma vez, cada gravação gasta dois de um evento que ele publica para o dia seguinte. Nenhum token vai para o arquivo, nem o texto do QR, que abre a porta: cada um vira um nome (`refresh_token-1`), e do `id_token` fica o que ele diz, aberto. Os ids são renumerados, então gravar de novo só muda o que mudou na API, e isso aparece no diff.
 
 **Os testes usam letra de verdade.** Sem ela, o `flutter_test` desenha um quadrado no lugar de cada letra, bem mais largo, e um título que cabe no celular não caberia no teste. A Archivo sai dos `assets`, e a Roboto faz o papel da letra dos dois sistemas.
 
@@ -293,7 +303,7 @@ Roda quando `mobile/` muda. O `ci.yml` do backend ignora o app e os documentos d
 
 O Mac é um Intel porque faltam no GitHub os com processador Apple: o job esperava 15 minutos por um e era cancelado, sem rodar nada ([relato de outros projetos](https://github.com/actions/runner-images/issues/15291)). O Xcode e o iPhone simulado são os mesmos nos dois, e para voltar basta trocar o nome da máquina no `mobile.yml`. Vai ser preciso: o Flutter avisa que uma versão futura não compila mais em Mac com Intel.
 
-**Quem fotografa** é o `scripts/photograph-mobile.mjs`, que também roda no PC, com um emulador ligado. No Android ele acha cada coisa pelo nome, como o TalkBack, e toca nela. No simulador ninguém toca de fora, então o app abre de novo em cada endereço, e a versão de desenvolvimento conta o que um leitor de tela diria. A conta de quem já entrou e os assentos em lista não têm endereço próprio, então só saem no Android. A compra também não: no iPhone, as fotos dela vêm das jornadas (§6). A foto só sai com o texto certo na tela, e a tela parada.
+**Quem fotografa** é o `scripts/photograph-mobile.mjs`, que também roda no PC, com um emulador ligado. No Android ele acha cada coisa pelo nome, como o TalkBack, e toca nela. No simulador ninguém toca de fora, então o app abre de novo em cada endereço, e a versão de desenvolvimento conta o que um leitor de tela diria. A conta de quem já entrou e os assentos em lista não têm endereço próprio, então só saem no Android. A compra e a portaria também não: no iPhone, as fotos delas vêm das jornadas (§6). A foto só sai com o texto certo na tela, e a tela parada.
 
 **Letra rasgada em tiras numa foto do iPhone** é defeito do Mac do CI, e não do app. O mesmo app saiu inteiro numa rodada e rasgado na outra. Nesta, até a tela inicial do iPhone, que é do sistema, veio com as tiras, e o app já estava fechado. Nenhum teste falha por isso. Para ver as telas inteiras, rode só o iPhone de novo.
 
