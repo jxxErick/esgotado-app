@@ -18,4 +18,13 @@ abstract interface class SettingsRepository {
   Future<bool?> wantsNotice(NoticeKind kind);
 
   Future<void> rememberNotice(NoticeKind kind, {required bool isWanted});
+
+  /// Where this phone read tickets the last time. The texts are empty until it
+  /// does.
+  Future<({String eventId, String gate})> gatePost();
+
+  Future<void> rememberGatePost({
+    required String eventId,
+    required String gate,
+  });
 }

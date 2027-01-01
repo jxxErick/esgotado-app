@@ -9,6 +9,9 @@ class FakeSettingsRepository({
 
   /// What the person said about each kind of notice.
   Map<NoticeKind, bool> notices = const {},
+
+  /// Where this phone read tickets the last time.
+  var ({String eventId, String gate}) lastPost = (eventId: '', gate: ''),
 }) implements SettingsRepository {
   final Map<NoticeKind, bool> notices = {...notices};
 
@@ -32,4 +35,13 @@ class FakeSettingsRepository({
     NoticeKind kind, {
     required bool isWanted,
   }) async => notices[kind] = isWanted;
+
+  @override
+  Future<({String eventId, String gate})> gatePost() async => lastPost;
+
+  @override
+  Future<void> rememberGatePost({
+    required String eventId,
+    required String gate,
+  }) async => lastPost = (eventId: eventId, gate: gate);
 }

@@ -53,15 +53,26 @@ void main() {
     expect(await settings.wantsNotice(.turn), isFalse);
   });
 
+  test('the gate is where it was the last time', () async {
+    expect(await settings.gatePost(), (eventId: '', gate: ''));
+
+    await settings.rememberGatePost(eventId: 'event-1', gate: 'Portão A');
+    await settings.rememberGatePost(eventId: 'event-1', gate: 'Portão B');
+
+    expect(await settings.gatePost(), (eventId: 'event-1', gate: 'Portão B'));
+  });
+
   test('a database that does not work forgets, and nothing else', () async {
     await database.customStatement('DROP TABLE settings');
 
     await settings.rememberCity('Recife');
+    await settings.rememberGatePost(eventId: 'event-1', gate: 'Portão B');
     await settings.rememberSeatView(.list);
     await settings.rememberNotice(.turn, isWanted: true);
 
     expect(await settings.city(), isEmpty);
     expect(await settings.seatView(), SeatView.map);
     expect(await settings.wantsNotice(.turn), isNull);
+    expect(await settings.gatePost(), (eventId: '', gate: ''));
   });
 }

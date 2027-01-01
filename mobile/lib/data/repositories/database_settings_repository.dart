@@ -11,6 +11,8 @@ class DatabaseSettingsRepository({required final AppDatabase _database})
   static final _log = Logger('DatabaseSettingsRepository');
   static const _city = 'city';
   static const _seatView = 'seatView';
+  static const _gateEvent = 'gate.event';
+  static const _gateName = 'gate.name';
 
   @override
   Future<String> city() async => await _read(_city) ?? '';
@@ -32,6 +34,21 @@ class DatabaseSettingsRepository({required final AppDatabase _database})
   @override
   Future<void> rememberNotice(NoticeKind kind, {required bool isWanted}) =>
       _write(_noticeOf(kind), '$isWanted');
+
+  @override
+  Future<({String eventId, String gate})> gatePost() async => (
+    eventId: await _read(_gateEvent) ?? '',
+    gate: await _read(_gateName) ?? '',
+  );
+
+  @override
+  Future<void> rememberGatePost({
+    required String eventId,
+    required String gate,
+  }) async {
+    await _write(_gateEvent, eventId);
+    await _write(_gateName, gate);
+  }
 
   static String _noticeOf(NoticeKind kind) => 'notice.${kind.name}';
 
