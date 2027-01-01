@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:provider/single_child_widget.dart';
 import 'package:soldout/config/app_config.dart';
+import 'package:soldout/config/app_shell.dart';
 import 'package:soldout/data/repositories/notice_repository.dart';
 import 'package:soldout/data/repositories/pending_repository.dart';
 import 'package:soldout/data/services/link_service.dart';
@@ -16,8 +17,6 @@ import 'package:soldout/domain/models/pending_item.dart';
 import 'package:soldout/domain/models/pix_charge.dart';
 import 'package:soldout/domain/models/server_clock.dart';
 import 'package:soldout/domain/use_cases/follow_line_use_case.dart';
-import 'package:soldout/ui/core/theme/app_motion.dart';
-import 'package:soldout/ui/core/widgets/adaptive_tabs.dart';
 import 'package:soldout/ui/core/widgets/passing_notice.dart';
 import 'package:soldout/ui/features/account/view_models/account_view_model.dart';
 import 'package:soldout/ui/features/account/views/account_screen.dart';
@@ -33,13 +32,11 @@ import 'package:soldout/ui/features/orders/view_models/orders_view_model.dart';
 import 'package:soldout/ui/features/orders/views/order_screen.dart';
 import 'package:soldout/ui/features/orders/views/orders_screen.dart';
 import 'package:soldout/ui/features/pending/view_models/pending_view_model.dart';
-import 'package:soldout/ui/features/pending/views/pending_bar.dart';
 import 'package:soldout/ui/features/seats/view_models/seats_view_model.dart';
 import 'package:soldout/ui/features/seats/views/seats_screen.dart';
 import 'package:soldout/ui/features/tickets/view_models/event_tickets_view_model.dart';
 import 'package:soldout/ui/features/tickets/view_models/tickets_view_model.dart';
 import 'package:soldout/ui/features/tickets/views/event_tickets_screen.dart';
-import 'package:soldout/ui/features/tickets/views/tickets_at_hand.dart';
 import 'package:soldout/ui/features/tickets/views/tickets_screen.dart';
 import 'package:soldout/ui/features/waiting_room/view_models/waiting_room_view_model.dart';
 import 'package:soldout/ui/features/waiting_room/views/waiting_room_screen.dart';
@@ -53,12 +50,6 @@ const _orders = '/pedidos';
 /// Tells whoever asked for a place in the line from who comes back to theirs.
 const _joining = 'entrar';
 
-const _tabs = <AppTab>[
-  (icon: .events, label: 'Eventos'),
-  (icon: .tickets, label: 'Ingressos'),
-  (icon: .account, label: 'Conta'),
-];
-
 final _uuid = RegExp(
   r'^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$',
   caseSensitive: false,
@@ -69,7 +60,7 @@ final _uuid = RegExp(
 /// is decided here. A notice also leads somewhere, with the app closed or open.
 GoRouter buildRouter(AppConfig config, {required NoticeRepository notices}) {
   final wholeScreen = GlobalKey<NavigatorState>();
-  final scrolls = [for (final _ in _tabs) ScrollController()];
+  final scrolls = [for (final _ in HomeTab.values) ScrollController()];
   final [events, tickets, account] = scrolls;
   final router = GoRouter(
     navigatorKey: wholeScreen,
@@ -83,26 +74,14 @@ GoRouter buildRouter(AppConfig config, {required NoticeRepository notices}) {
       StatefulShellRoute.indexedStack(
         builder: (_, _, shell) => MultiProvider(
           providers: _forAllTabs(),
-          builder: (context, _) => TicketsAtHand(
-            viewModel: context.read(),
-            child: AdaptiveTabs(
-              tabs: _tabs,
-              current: shell.currentIndex,
-              onSelected: (tab) {
-                final isOpen = tab == shell.currentIndex;
-                if (isOpen) _toTheTop(context, scrolls[tab]);
-                // Touching the open tab goes back to its first screen.
-                shell.goBranch(tab, initialLocation: isOpen);
-              },
-              overTabs: PendingBar(
-                viewModel: context.read(),
-                onOpen: (item) => _goOnWith(context, item),
-              ),
-              child: shell,
-            ),
+          builder: (context, _) => AppShell(
+            shell: shell,
+            scrolls: scrolls,
+            onGoOn: (item) => _goOnWith(context, item),
           ),
         ),
         branches: [
+          // One for each HomeTab, in the same order.
           StatefulShellBranch(
             routes: [_eventsRoute(events, _eventRoute(config, wholeScreen))],
           ),
@@ -470,12 +449,6 @@ Future<void> _hurryLines(BuildContext context, VoidCallback hurry) async {
   for (final item in await pending.watch().first) {
     if (item.kind == .line) await followLine.find(item.eventId);
   }
-}
-
-void _toTheTop(BuildContext context, ScrollController scroll) {
-  if (!scroll.hasClients) return;
-  if (MediaQuery.disableAnimationsOf(context)) return scroll.jumpTo(0);
-  scroll.animateTo(0, duration: AppMotion.page, curve: Curves.easeOut);
 }
 
 Future<void> _share(
