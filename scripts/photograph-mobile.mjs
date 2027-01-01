@@ -95,8 +95,9 @@ const SCREENS = [
     // adb does not type an accent
     types: "Portal B",
     says: "Portal B",
+    isOnColor: false,
   },
-  { name: "portaria-valido", touch: ["Começar a ler", "Inteira"], says: "Válido" },
+  { name: "portaria-valido", touch: ["Começar a ler", "Inteira"], says: "Válido", isOnColor: true },
   // It is off for a while: the same ticket does not count again before that
   { name: "portaria-usado", touch: ["Inteira"], says: "pelo Portal B" },
   { name: "portaria-sem-resposta", touch: ["Sem resposta"], says: "Não deixe entrar ainda" },
@@ -105,7 +106,12 @@ const SCREENS = [
   { touch: ["Fechar", "Conta", below("Voltar a comprar")], says: "Noite do Rock" },
   { name: "conta-sem-internet", touch: ["Conta", below("Cortar a internet")], says: "Ligar a internet" },
   { name: "eventos-sem-internet", dies: true, touch: [], says: "Última lista" },
-  { name: "ingresso-sem-internet", touch: ["Ver ingressos", below("Riso Solto")], says: "QR code do ingresso" },
+  {
+    name: "ingresso-sem-internet",
+    touch: ["Ver ingressos", below("Riso Solto")],
+    says: "QR code do ingresso",
+    isOnColor: true,
+  },
 ];
 const SERVICE = new URL("http://127.0.0.1:8181");
 // Who draws each thing on Android, and what opens it
@@ -148,7 +154,7 @@ const android = {
 
   canGoTo: () => true,
 
-  async goTo({ dies, touch, types, asks, rings, says }) {
+  async goTo({ dies, touch, types, asks, rings, says, isOnColor }) {
     if (dies) {
       adb("shell", `am force-stop ${APP}`);
       await this.open();
@@ -166,6 +172,9 @@ const android = {
       await this.putAway(says);
     }
     await find(rings ? THE_NOTICES : THE_APP, withWords(says), says);
+    if (isOnColor !== undefined && versionOfAndroid() >= 30) {
+      await until(`os botões do sistema ${isOnColor ? "claros" : "escuros"}`, () => hasLightButtons() === isOnColor);
+    }
     holdTheStatusBar();
   },
 
@@ -201,7 +210,7 @@ const android = {
 
   /** To all that the system asks before it lets an app notify at the right time. What it asks depends on its age. */
   async sayYes() {
-    const version = Number(adb("shell", "getprop ro.build.version.sdk"));
+    const version = versionOfAndroid();
     if (version >= 33) {
       const isYes = ({ id }) => id.endsWith(":id/permission_allow_button");
       const yes = await until("a permissão dos avisos", () => thingsOnAndroid().find(isYes));
@@ -425,6 +434,20 @@ function holdTheStatusBar() {
     "notifications -e visible false",
   ].map((command) => `am broadcast -a com.android.systemui.demo -e command ${command}`);
   adb("shell", ["settings put global sysui_demo_allowed 1", ...commands].join("; "));
+}
+
+function versionOfAndroid() {
+  return Number(adb("shell", "getprop ro.build.version.sdk"));
+}
+
+/**
+ * What the system made of what the app asked: dark ones over paper, which it calls a light bar, and light ones over a
+ * color. From Android 15 on it may keep them dark, and nothing inside the app would know. Before Android 11 it does not
+ * tell. A photo is no proof: on an emulator it is the home screen that draws them, and it does not ask the app.
+ */
+function hasLightButtons() {
+  const bars = `${adb("shell", "dumpsys window | grep mLastAppearance= || true")}`;
+  return !bars.includes("LIGHT_NAVIGATION_BARS");
 }
 
 function withWords(words) {

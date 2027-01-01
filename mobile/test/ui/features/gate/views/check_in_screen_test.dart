@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:alchemist/alchemist.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:soldout/domain/models/check_in.dart';
@@ -249,6 +250,26 @@ Future<void> main() async {
     await pumpScreen(tester, screenOf());
 
     expect(find.byTooltip('Lanterna'), findsNothing);
+  });
+
+  testWidgets('the icons of the system stand out, above and below', (
+    tester,
+  ) async {
+    (Brightness?, Brightness?) icons() {
+      final bars = SystemChrome.latestStyle;
+      return (
+        bars?.statusBarIconBrightness,
+        bars?.systemNavigationBarIconBrightness,
+      );
+    }
+
+    await pumpScreen(tester, screenOf());
+    expect(icons(), (Brightness.light, Brightness.light));
+
+    // Under the black bar there is paper now.
+    camera.state.value = (problem: .denied, isLit: null);
+    await tester.pumpAndSettle();
+    expect(icons(), (Brightness.light, Brightness.dark));
   });
 
   testWidgets('without the camera, leads to where it is allowed', (
