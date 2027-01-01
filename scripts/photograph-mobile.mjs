@@ -443,7 +443,7 @@ function versionOfAndroid() {
 /**
  * What the system made of what the app asked: dark ones over paper, which it calls a light bar, and light ones over a
  * color. From Android 15 on it may keep them dark, and nothing inside the app would know. Before Android 11 it does not
- * tell. A photo is no proof: on an emulator it is the home screen that draws them, and it does not ask the app.
+ * tell. A photo is not enough: on some emulators it is the home screen that draws them, and it does not ask the app.
  */
 function hasLightButtons() {
   const bars = `${adb("shell", "dumpsys window | grep mLastAppearance= || true")}`;

@@ -128,7 +128,7 @@ Também se viu ali: negar a câmera, liberar nos ajustes e voltar com ela já li
 
 O emulador mostrou dois defeitos que os testes não mostravam, já corrigidos. O Android tomava a vibração curta do VÁLIDO por toque de tecla, e ela sumia em quem desligou a do teclado; agora ela toca até com o celular no silencioso. E dois botões lado a lado ficavam de alturas diferentes quando o nome de um deles pedia duas linhas.
 
-Uma foto do CI levou a mais um, que vinha do A5. Com os três botões do sistema no pé da tela, o Android 15 em diante os mantinha escuros sobre as cores, por mais que o app os pedisse claros. Ele só obedece à janela que diz também a cor da barra, e o Flutter deixou de dizer. Agora o app diz, e o roteiro das fotos pergunta ao sistema no que deu. Nas fotos eles continuam cinza, porque no emulador quem os desenha é a tela inicial, sem consultar o app.
+Uma foto do CI levou a mais um, que vinha do A5. Com os três botões do sistema no pé da tela, o Android 15 em diante os mantinha escuros sobre as cores, por mais que o app os pedisse claros. Ele só obedece à janela que diz também a cor da barra, e o Flutter deixou de dizer. Agora o app diz, e nas fotos do Android 16 os botões saem brancos. O roteiro das fotos também pergunta ao sistema no que deu, porque há emulador em que quem os desenha é a tela inicial, sem consultar o app.
 
 Falta a cena da frase lá em cima com dois celulares de verdade: um cartaz não tem o brilho nem o reflexo de uma tela, e a câmera do emulador não tem lanterna. Do iPhone, o que falta está no [03 §17](03-architecture.md#17-riscos-e-limites).
 
