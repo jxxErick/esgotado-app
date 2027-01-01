@@ -150,7 +150,7 @@ const android = {
   async touch(wanted) {
     const { name, isBelow } = wanted.name ? wanted : { name: wanted };
     if (name === TURN) {
-      return this.touchNotice(name);
+      return this.touchNotice();
     }
     const thing = await find(THE_APP, (said) => isCalled(said, name), name, isBelow);
     touchOnAndroid(thing);
@@ -160,10 +160,13 @@ const android = {
     }
   },
 
-  /** It opens the app that was closed. Not from the lock screen: an old Android wants two touches there, and in a second. */
-  async touchNotice(name) {
+  /**
+   * It opens the app that was closed. Not from the lock screen: an old Android wants two touches there, and in a second.
+   * Nor by the title: Android 7 takes that for a touch on the arrow over it, and only folds the notice.
+   */
+  async touchNotice() {
     openOnAndroid(THE_NOTICES);
-    touchOnAndroid(await find(THE_NOTICES, (said) => isCalled(said, name), name));
+    touchOnAndroid(await find(THE_NOTICES, (said) => said.startsWith("Você tem até as "), "o texto do aviso"));
     this.pids.push(await until("o app", pidOnAndroid));
   },
 
