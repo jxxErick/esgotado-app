@@ -1,8 +1,9 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
+
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:soldout/ui/core/theme/app_theme.dart';
+import 'package:soldout/ui/core/theme/system_bars.dart';
 
 class const SoldoutApp({
   required final GoRouter router,
@@ -13,16 +14,6 @@ class const SoldoutApp({
   super.key,
 }) extends StatelessWidget {
   static const _portuguese = Locale('pt', 'BR');
-
-  /// The paper goes behind the bars of the system, so their icons are dark.
-  static const _onPaper = SystemUiOverlayStyle(
-    statusBarColor: Color(0x00000000),
-    statusBarIconBrightness: .dark,
-    statusBarBrightness: .light,
-    systemNavigationBarColor: Color(0x00000000),
-    systemNavigationBarIconBrightness: .dark,
-    systemNavigationBarContrastEnforced: false,
-  );
 
   @override
   Widget build(BuildContext context) => MaterialApp.router(
@@ -38,7 +29,7 @@ class const SoldoutApp({
       builder: (context, isOn) => MediaQuery(
         data: MediaQuery.of(context).copyWith(accessibleNavigation: isOn.data),
         child: AnnotatedRegion(
-          value: _onPaper,
+          value: SystemBars.onPaper,
           child: screen ?? const SizedBox.shrink(),
         ),
       ),

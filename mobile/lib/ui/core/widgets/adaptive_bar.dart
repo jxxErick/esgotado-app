@@ -11,8 +11,12 @@ class const AdaptiveBar({
   required final VoidCallback onBack,
   final List<Widget> actions = const [],
 
-  /// The poster goes up to the top of the screen, bar included.
-  final bool isOnPoster = false,
+  /// Under the title, for a screen that is open for hours.
+  final String? detail,
+
+  /// A poster, or the night of the gate: a color that goes up to the top of the
+  /// screen, bar included. Null is the paper of the page.
+  final Color? paper,
 
   /// Not while the same words are large on the screen.
   final bool showsTitle = true,
@@ -22,37 +26,65 @@ class const AdaptiveBar({
   super.key,
 }) extends StatelessWidget implements PreferredSizeWidget {
   static const _height = 52.0;
+  static const _heightWithDetail = 64.0;
 
   @override
-  Size get preferredSize => const .fromHeight(_height);
+  Size get preferredSize => .fromHeight(_toolbar);
+
+  double get _toolbar => detail == null ? _height : _heightWithDetail;
 
   @override
   Widget build(BuildContext context) {
-    final words = isOnPoster ? AppColors.card : AppColors.ink;
+    final words = paper == null ? AppColors.ink : AppColors.card;
     // On the iPhone, what can be touched in a bar has a color of its own.
     final icons = switch (Theme.of(context).platform) {
-      .iOS || .macOS when !isOnPoster => AppColors.vermilionDeep,
+      .iOS || .macOS when paper == null => AppColors.vermilionDeep,
       _ => words,
     };
     return AppBar(
-      toolbarHeight: _height,
-      backgroundColor: isOnPoster ? AppColors.vermilion : null,
+      toolbarHeight: _toolbar,
+      backgroundColor: paper,
       foregroundColor: words,
       iconTheme: IconThemeData(color: icons),
       titleTextStyle: AppText.bodyOf(context).strong.copyWith(color: words),
       excludeHeaderSemantics: !showsTitle,
-      leading: isEnd
-          ? AdaptiveIconButton(.close, label: 'Fechar', onPressed: onBack)
-          : AdaptiveIconButton(.back, label: 'Voltar', onPressed: onBack),
+      leading: AdaptiveIconButton(
+        isEnd ? .close : .back,
+        label: isEnd ? 'Fechar' : 'Voltar',
+        onPressed: onBack,
+        isOnInk: paper == AppColors.ink,
+      ),
       title: ExcludeSemantics(
         excluding: !showsTitle,
         child: AnimatedOpacity(
           opacity: showsTitle ? 1 : 0,
           duration: AppMotion.change,
-          child: Text(title),
+          child: switch (detail) {
+            null => Text(title),
+            final detail => _withDetail(context, detail),
+          },
         ),
       ),
       actions: actions,
     );
   }
+
+  Widget _withDetail(BuildContext context, String detail) => Column(
+    crossAxisAlignment: switch (Theme.of(context).platform) {
+      .iOS || .macOS => .center,
+      _ => .start,
+    },
+    children: [
+      Text(title, maxLines: 1, overflow: .ellipsis),
+      Text(
+        detail,
+        maxLines: 1,
+        overflow: .ellipsis,
+        style: TextStyle(
+          fontSize: AppText.supportOf(context).fontSize,
+          fontWeight: .w400,
+        ),
+      ),
+    ],
+  );
 }

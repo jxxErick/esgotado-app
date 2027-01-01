@@ -5,6 +5,7 @@ import 'package:soldout/domain/models/event_details.dart';
 import 'package:soldout/domain/models/pending_item.dart';
 import 'package:soldout/domain/models/result.dart';
 import 'package:soldout/ui/core/failure_words.dart';
+import 'package:soldout/ui/core/theme/app_colors.dart';
 import 'package:soldout/ui/core/widgets/adaptive_bar.dart';
 import 'package:soldout/ui/core/widgets/adaptive_icon_button.dart';
 import 'package:soldout/ui/core/widgets/attention.dart';
@@ -68,7 +69,7 @@ class _EventScreenState extends State<EventScreen> {
     return Scaffold(
       appBar: AdaptiveBar(
         title: event?.title ?? '',
-        isOnPoster: failure == null,
+        paper: failure == null ? AppColors.vermilion : null,
         showsTitle: _isTitleGone,
         onBack: widget.onBack,
         actions: [if (event != null) _shareButton(event)],

@@ -7,13 +7,16 @@ class const AdaptiveIconButton(
   final AppIcon icon, {
   required final String label,
   required final VoidCallback? onPressed,
+  final bool isOnInk = false,
   super.key,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) => IconButton(
     onPressed: onPressed,
     tooltip: label,
-    style: const ButtonStyle(backgroundBuilder: FocusRing.around),
+    style: ButtonStyle(
+      backgroundBuilder: isOnInk ? FocusRing.aroundOnInk : FocusRing.around,
+    ),
     icon: AdaptiveIcon(icon),
   );
 }

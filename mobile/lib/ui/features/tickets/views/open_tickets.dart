@@ -1,9 +1,9 @@
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:soldout/domain/models/wallet.dart';
 import 'package:soldout/ui/core/theme/app_colors.dart';
 import 'package:soldout/ui/core/theme/app_metrics.dart';
 import 'package:soldout/ui/core/theme/app_motion.dart';
+import 'package:soldout/ui/core/theme/system_bars.dart';
 import 'package:soldout/ui/core/widgets/adaptive_bar.dart';
 import 'package:soldout/ui/features/tickets/views/page_dots.dart';
 import 'package:soldout/ui/features/tickets/views/ticket_page.dart';
@@ -22,13 +22,6 @@ class const OpenTickets({
 }
 
 class _OpenTicketsState extends State<OpenTickets> {
-  /// The poster goes behind both bars of the system.
-  static const _onPoster = SystemUiOverlayStyle(
-    systemNavigationBarColor: Color(0x00000000),
-    systemNavigationBarIconBrightness: .light,
-    systemNavigationBarContrastEnforced: false,
-  );
-
   late final PageController _pages;
   late int _current;
 
@@ -57,12 +50,12 @@ class _OpenTicketsState extends State<OpenTickets> {
     final OpenTickets(:event, :now, :onClose) = widget;
     final count = event.tickets.length;
     return AnnotatedRegion(
-      value: _onPoster,
+      value: SystemBars.onColor,
       child: Scaffold(
         backgroundColor: AppColors.vermilion,
         appBar: AdaptiveBar(
           title: event.title,
-          isOnPoster: true,
+          paper: AppColors.vermilion,
           isEnd: true,
           onBack: onClose,
           actions: [

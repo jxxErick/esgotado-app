@@ -15,6 +15,7 @@ enum AppIcon(final IconData _android, final IconData _iPhone) {
   events(Icons.article_outlined, CupertinoIcons.doc_plaintext),
   fold(Icons.expand_less, CupertinoIcons.chevron_up),
   info(Icons.info_outline, CupertinoIcons.info_circle),
+  light(Icons.bolt_outlined, CupertinoIcons.bolt),
   list(Icons.format_list_bulleted, CupertinoIcons.list_bullet),
   next(Icons.chevron_right, CupertinoIcons.chevron_right),
   offline(Icons.cloud_off_outlined, CupertinoIcons.wifi_slash),
