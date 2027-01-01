@@ -44,6 +44,8 @@ Para ver o app sem internet, toque em "Cortar a internet" na aba Conta da demons
 
 Para ver a fila e o aviso da vez, entre na fila da Noite do Rock, na demonstração, e toque em "Avise quando for a minha vez". Depois, "Acelerar a fila", na aba Conta, faz a vez chegar em 30 segundos: é o tempo de fechar o app e apagar a tela.
 
+Para ver a portaria, toque em "Trabalhar na portaria", na aba Conta da demonstração, e escolha o Riso Solto, para o qual a cliente já tem ingressos. No lugar da câmera há ingressos de exemplo: cada toque põe um na frente dela, e "Inteira" é o da cliente. Depois de "Voltar a comprar", ele aparece usado na carteira. Com o app de verdade, a aba Portaria é de quem tem o papel `gate`; na stack deste PC, a conta `portaria`.
+
 Outro servidor vai na compilação e precisa ser HTTPS: `fvm flutter run --dart-define=SITE_URL=https://…`.
 
 ## Conferir
@@ -59,7 +61,7 @@ fvm dart run tool/check_coverage.dart
 
 Quando uma peça muda de cara de propósito, `fvm flutter test --update-goldens` desenha de novo as imagens que os testes comparam.
 
-Para ver o app andando, com um emulador ligado, rode da raiz do repositório. O script instala a demonstração, passa pelas telas, compra um ingresso e deixa uma foto de cada uma em `photos/`. No meio da compra ele mata o app duas vezes, e ela tem de continuar de onde estava. Depois entra numa fila, liga o aviso, fecha o app e apaga a tela: o celular tem de avisar, e o toque no aviso tem de abrir os assentos. No fim, corta a internet e mata o app mais uma vez, e os ingressos têm de abrir:
+Para ver o app andando, com um emulador ligado, rode da raiz do repositório. O script instala a demonstração, passa pelas telas, compra um ingresso e deixa uma foto de cada uma em `photos/`. No meio da compra ele mata o app duas vezes, e ela tem de continuar de onde estava. Depois entra numa fila, liga o aviso, fecha o app e apaga a tela: o celular tem de avisar, e o toque no aviso tem de abrir os assentos. Com os ingressos comprados, vai trabalhar na portaria e lê o mesmo duas vezes: só a primeira deixa entrar. No fim, corta a internet e mata o app mais uma vez, e os ingressos têm de abrir:
 
 ```powershell
 cd mobile
@@ -68,7 +70,7 @@ cd ..
 node scripts/photograph-mobile.mjs android mobile/build/app/outputs/flutter-apk/app-demo-release.apk photos
 ```
 
-As duas compras e os ingressos sem internet também rodam de dentro do app, que é como o CI os confere no iPhone:
+As duas compras, os ingressos sem internet e a portaria também rodam de dentro do app, que é como o CI os confere no iPhone:
 
 ```powershell
 cd mobile
