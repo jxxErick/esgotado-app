@@ -53,6 +53,9 @@ class KeycloakSessionRepository({
       await _enter(await _page.open(page));
 
   @override
+  Future<void> renew() => freshToken(refused: _login?.access?.token);
+
+  @override
   Future<void> signOut() async {
     final login = _login;
     if (login == null) return;

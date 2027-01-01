@@ -244,6 +244,18 @@ void main() {
       expect(await whatIsInTheSafe(), isNotNull);
     });
 
+    testInTime('asked for again tells of a role that is gone', () async {
+      keycloak.roles = const ['customer', 'gate'];
+      await sessions.signIn(.signIn);
+      expect(sessions.session.value?.worksAtGate, isTrue);
+      keycloak.roles = const ['customer'];
+
+      await sessions.renew();
+
+      expect(sessions.session.value, ana);
+      expect(keycloak.asked, ['exchange the-code', 'renew refresh-1']);
+    });
+
     testInTime('of a login that is over, puts the person out', () async {
       await sessions.signIn(.signIn);
       now = now.add(const Duration(hours: 1));

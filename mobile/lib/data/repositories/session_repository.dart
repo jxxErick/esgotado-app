@@ -10,6 +10,10 @@ abstract interface class SessionRepository implements SessionReader {
   /// place. False when the person gives up on it.
   Future<Result<bool>> signIn(SignInPage page);
 
+  /// Asks the server again who is in, and what they may do. [session] tells if
+  /// it is another answer.
+  Future<void> renew();
+
   /// Nothing of the person stays on this phone.
   Future<void> signOut();
 }
