@@ -77,7 +77,8 @@ jobs:
       - run: flutter pub get --enforce-lockfile
       - run: dart run build_runner build
       # the one that goes to a phone, plus the kind of processor that the emulator has
-      - run: >-
+      - id: app
+        run: >-
           flutter build apk --release --flavor demo -t lib/main_demo.dart
           --target-platform android-arm64,android-x64
       - name: Let the emulator use the processor
@@ -92,7 +93,9 @@ jobs:
           arch: x86_64
           profile: Galaxy Nexus
           script: node scripts/photograph-mobile.mjs android mobile/build/app/outputs/flutter-apk/app-demo-release.apk photos/android-7
+      # even if the other one failed: what each of them has to tell comes in the same round
       - name: Photograph on Android 16
+        if: ${{ !cancelled() && steps.app.outcome == 'success' }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 36
