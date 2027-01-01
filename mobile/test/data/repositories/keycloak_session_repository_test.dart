@@ -106,6 +106,22 @@ void main() {
       expect(sessions.session.value, const Session(name: 'ana'));
     });
 
+    testInTime('tells who reads the tickets at the gate', () async {
+      keycloak.roles = ['default-roles-soldout', 'gate'];
+
+      await sessions.signIn(.signIn);
+
+      expect(sessions.session.value, ana.copyWith(worksAtGate: true));
+    });
+
+    testInTime('whoever sells the tickets does not read them', () async {
+      keycloak.roles = ['default-roles-soldout', 'organizer', 'admin'];
+
+      await sessions.signIn(.signIn);
+
+      expect(sessions.session.value, ana);
+    });
+
     testInTime('may be given up on the way', () async {
       page.answer = const Ok(null);
 
@@ -282,6 +298,41 @@ void main() {
       await pumpEventQueue();
 
       expect(nextDay.session.value?.name, 'Ana Lima');
+    });
+
+    testInTime('who worked at the gate still does, with no internet', () async {
+      keycloak.roles = ['gate'];
+      await sessions.signIn(.signIn);
+      keycloak.isUnreachable = true;
+
+      final nextDay = await openTheApp();
+
+      expect(nextDay.session.value?.worksAtGate, isTrue);
+    });
+
+    testInTime('the one who was taken from there does not', () async {
+      keycloak.roles = ['gate'];
+      await sessions.signIn(.signIn);
+      keycloak.roles = ['default-roles-soldout'];
+
+      final nextDay = await openTheApp();
+      await pumpEventQueue();
+
+      expect(nextDay.session.value, ana);
+    });
+
+    testInTime('a login from before there was a gate is still one', () async {
+      await vault.write(
+        'login',
+        jsonEncode({
+          'refreshToken': 'refresh-1',
+          'name': 'Ana Souza',
+          'email': 'ana@example.com',
+        }),
+      );
+      keycloak.isUnreachable = true;
+
+      expect((await openTheApp()).session.value, ana);
     });
 
     testInTime('is told if the login is over', () async {

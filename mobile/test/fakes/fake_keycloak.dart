@@ -22,6 +22,10 @@ class FakeKeycloak() extends http.BaseClient {
     'email': 'ana@example.com',
   };
 
+  /// What the account does besides buying. With no role at all its token says
+  /// nothing, and is only a name.
+  List<String> roles = const [];
+
   /// What to answer in place of a login.
   http.Response? refusal;
 
@@ -73,7 +77,11 @@ class FakeKeycloak() extends http.BaseClient {
     return http.Response.bytes(
       utf8.encode(
         jsonEncode({
-          'access_token': 'access-$number',
+          'access_token': roles.isEmpty
+              ? 'access-$number'
+              : tokenOf({
+                  'realm_access': {'roles': roles},
+                }),
           'expires_in': 900,
           'refresh_token': 'refresh-$number',
           'id_token': tokenOf({...claims, ...more}),

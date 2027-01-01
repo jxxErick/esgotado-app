@@ -27,6 +27,9 @@ class KeycloakSessionRepository({
 
   static const _entry = 'login';
 
+  /// Who reads the tickets at the door, by the name of it in the realm.
+  static const _gate = 'gate';
+
   /// A token about to end would end on the way to the server.
   static const _margin = Duration(seconds: 60);
 
@@ -117,6 +120,7 @@ class KeycloakSessionRepository({
       session: Session(
         name: idToken.name ?? idToken.preferredUsername,
         email: idToken.email,
+        worksAtGate: answer.roles.contains(_gate),
       ),
       access: (
         token: accessToken,
@@ -137,13 +141,19 @@ class KeycloakSessionRepository({
     try {
       return switch (jsonDecode(await _vault.read(_entry) ?? 'null')) {
         {
-          'refreshToken': final String refreshToken,
-          'name': final String name,
-          'email': final String? email,
-        } =>
+              'refreshToken': final String refreshToken,
+              'name': final String name,
+              'email': final String? email,
+            } &&
+            final Map<String, Object?> login =>
           _Login(
             refreshToken: refreshToken,
-            session: Session(name: name, email: email),
+            session: Session(
+              name: name,
+              email: email,
+              // The first versions of the app did not ask.
+              worksAtGate: login['worksAtGate'] == true,
+            ),
           ),
         _ => null,
       };
@@ -162,6 +172,7 @@ class KeycloakSessionRepository({
           'refreshToken': refreshToken,
           'name': session.name,
           'email': session.email,
+          'worksAtGate': session.worksAtGate,
         }),
       );
     } on Exception catch (error) {

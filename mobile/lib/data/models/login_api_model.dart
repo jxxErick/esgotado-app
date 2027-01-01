@@ -1,5 +1,6 @@
 import 'package:json_annotation/json_annotation.dart';
 import 'package:soldout/data/models/identity_api_model.dart';
+import 'package:soldout/data/models/token_api_model.dart';
 
 part 'login_api_model.g.dart';
 
@@ -17,4 +18,8 @@ class const LoginApiModel({
   required final IdentityApiModel idToken,
 }) {
   factory fromJson(Map<String, Object?> json) => _$LoginApiModelFromJson(json);
+
+  /// They come only in the [accessToken], which is for the API to read. To the
+  /// app they say what to show, and with none of them there is a login still.
+  Set<String> get roles => TokenApiModel(accessToken).roles;
 }

@@ -1,6 +1,5 @@
-import 'dart:convert';
-
 import 'package:json_annotation/json_annotation.dart';
+import 'package:soldout/data/models/token_api_model.dart';
 
 part 'identity_api_model.g.dart';
 
@@ -17,12 +16,8 @@ class const IdentityApiModel({
   factory fromJson(Map<String, Object?> json) =>
       _$IdentityApiModelFromJson(json);
 
-  /// Reads the middle of the three parts of a token. The last one, the
-  /// signature, is for tokens that come through others: this one comes straight
-  /// from the server.
-  factory fromToken(String token) {
-    final [_, claims, _] = token.split('.');
-    final bytes = base64Url.decode(base64Url.normalize(claims));
-    return .fromJson(jsonDecode(utf8.decode(bytes)) as Map<String, Object?>);
-  }
+  factory fromToken(String token) => switch (TokenApiModel(token).claims) {
+    final claims? => .fromJson(claims),
+    null => throw const FormatException('The id_token is not a token'),
+  };
 }
