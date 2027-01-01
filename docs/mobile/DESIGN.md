@@ -109,6 +109,17 @@ typography:
     fontSize: "14px"
     fontWeight: 400
     lineHeight: 1.4
+  answer-ios:
+    fontFamily: "system-ui"
+    fontSize: "22px"
+    fontWeight: 600
+    lineHeight: 1.3
+    letterSpacing: "-0.26px"
+  answer-android:
+    fontFamily: "system-ui"
+    fontSize: "22px"
+    fontWeight: 600
+    lineHeight: 1.3
   tab-ios:
     fontFamily: "system-ui"
     fontSize: "11px"
@@ -304,6 +315,7 @@ A Archivo estreita e pesada é a voz do cartaz. Ela nunca escreve um parágrafo:
 - **Clock** (850, largura 78%, 23 a 30 px, algarismos de largura fixa): tempo que corre e total a pagar.
 - **Badge** (800, largura 80%, 12,5 px, espaço de 0,04 em, maiúsculas): COM FILA, MEIA, VÁLIDO.
 - **Body** (400, 17 px no iPhone e 16 px no Android): tudo o que se lê. O que manda na linha vai em 600.
+- **Answer** (600, 22 px): o que fazer com quem está na portaria, embaixo da palavra grande. Lê-se com o braço esticado.
 - **Support** (400, 15 px no iPhone e 14 px no Android): o detalhe embaixo do que manda. O menor texto do app é o das abas, com 11 e 12 px.
 - **Código** (400, 14 px, letras de largura fixa: Menlo no iPhone, a do sistema no Android): só o Pix copia e cola, que é para copiar e não para ler.
 

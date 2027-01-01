@@ -35,10 +35,14 @@ extension DateWords on DateTime {
   String get shortMonth => _months[toLocal().month - 1].substring(0, 3);
 
   /// "21:00"
-  String get hourWords {
-    String two(int number) => '$number'.padLeft(2, '0');
-    final DateTime(:hour, :minute) = toLocal();
-    return '${two(hour)}:${two(minute)}';
+  String get hourWords => exactHourWords.substring(0, 5);
+
+  /// "21:00:07"
+  String get exactHourWords {
+    final DateTime(:hour, :minute, :second) = toLocal();
+    return [
+      for (final number in [hour, minute, second]) '$number'.padLeft(2, '0'),
+    ].join(':');
   }
 
   /// "Sábado, 16 de janeiro", and "de 2035" when it is far away.

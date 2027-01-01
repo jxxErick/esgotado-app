@@ -55,6 +55,8 @@ void main() {
       'body-android': _reading(AppText.body(.android)),
       'support-ios': _reading(AppText.support(.iOS)),
       'support-android': _reading(AppText.support(.android)),
+      'answer-ios': _reading(AppText.answer(.iOS)),
+      'answer-android': _reading(AppText.answer(.android)),
       'tab-ios': _reading(AppText.tab(.iOS)),
       'tab-android': _reading(AppText.tab(.android)),
     });

@@ -67,6 +67,12 @@ abstract final class AppText {
     _ => _android(14),
   }.copyWith(color: AppColors.inkSoft);
 
+  /// What the gate has to do with who is there. It is read at arm's length.
+  static TextStyle answer(TargetPlatform platform) => switch (platform) {
+    .iOS || .macOS => _iPhone(22, spacing: -0.26),
+    _ => _android(22),
+  }.copyWith(fontWeight: .w600, height: 1.3);
+
   /// A code to be copied, and not read: letters of the same width.
   static TextStyle code(TargetPlatform platform) => switch (platform) {
     .iOS || .macOS => _iPhone(14, spacing: 0).copyWith(fontFamily: 'Menlo'),
@@ -93,6 +99,9 @@ abstract final class AppText {
 
   static TextStyle supportOf(BuildContext context) =>
       support(Theme.of(context).platform);
+
+  static TextStyle answerOf(BuildContext context) =>
+      answer(Theme.of(context).platform);
 
   static TextStyle codeOf(BuildContext context) =>
       code(Theme.of(context).platform);
