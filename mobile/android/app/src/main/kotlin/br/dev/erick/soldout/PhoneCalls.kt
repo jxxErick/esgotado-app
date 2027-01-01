@@ -2,9 +2,8 @@ package br.dev.erick.soldout
 
 import android.app.Activity
 import android.content.Intent
+import android.media.AudioAttributes
 import android.net.Uri
-import android.os.Build
-import android.os.VibrationEffect
 import android.os.Vibrator
 import android.provider.Settings
 import io.flutter.plugin.common.MethodCall
@@ -29,21 +28,20 @@ class PhoneCalls(private val activity: Activity) : MethodChannel.MethodCallHandl
         ),
     )
 
-    /** What Flutter has is the touch of a key: weak, and off together with the one of the keyboard. */
+    /**
+     * What Flutter has is the touch of a key: weak, and off together with the one of the keyboard. Android takes any short
+     * vibration for one of those, unless it is told what it is for. This one is to be felt like an alarm.
+     */
+    @Suppress("DEPRECATION") // The one that came after is only from Android 13 on
     private fun vibrate(times: Int) {
-        val vibrator = activity.getSystemService(Vibrator::class.java)
         // Quiet, shaking, quiet, shaking…
         val pattern = LongArray(times * 2) { if (it == 0) 0 else SHAKE_MILLIS }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            vibrator.vibrate(VibrationEffect.createWaveform(pattern, ONLY_ONCE))
-        } else {
-            @Suppress("DEPRECATION")
-            vibrator.vibrate(pattern, ONLY_ONCE)
-        }
+        activity.getSystemService(Vibrator::class.java).vibrate(pattern, ONLY_ONCE, AS_ALARM)
     }
 
     private companion object {
         const val SHAKE_MILLIS = 180L
         const val ONLY_ONCE = -1
+        val AS_ALARM: AudioAttributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ALARM).build()
     }
 }
