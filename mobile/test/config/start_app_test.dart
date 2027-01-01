@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:soldout/config/app_config.dart';
 import 'package:soldout/config/start_app.dart';
+import 'package:soldout/demo/demo_camera.dart';
 import 'package:soldout/demo/demo_events.dart';
 import 'package:soldout/demo/demo_http_client.dart';
 import 'package:soldout/demo/demo_login_page_service.dart';
@@ -35,7 +36,8 @@ void main() {
       await startApp(
         AppConfig.demo(),
         network: DemoHttpClient(),
-        loginPage: const DemoLoginPageService(),
+        loginPage: DemoLoginPageService(),
+        openCamera: DemoCamera.new,
       );
     });
     await waitFor(tester, find.byType(screen));

@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:soldout/config/app_config.dart';
 import 'package:soldout/config/start_app.dart';
+import 'package:soldout/demo/demo_camera.dart';
 import 'package:soldout/demo/demo_http_client.dart';
 import 'package:soldout/demo/demo_login_page_service.dart';
 import 'package:soldout/demo/demo_memory.dart';
@@ -20,6 +21,7 @@ Future<void> main() async {
   await startApp(
     AppConfig.demo(internet: internet, hurryLines: server.hurryLines),
     network: server,
-    loginPage: const DemoLoginPageService(),
+    loginPage: DemoLoginPageService(),
+    openCamera: DemoCamera.new,
   );
 }

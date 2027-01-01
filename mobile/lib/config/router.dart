@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:provider/single_child_widget.dart';
 import 'package:soldout/config/app_config.dart';
 import 'package:soldout/config/app_shell.dart';
+import 'package:soldout/config/gate_routes.dart';
 import 'package:soldout/data/repositories/notice_repository.dart';
 import 'package:soldout/data/repositories/pending_repository.dart';
 import 'package:soldout/data/services/link_service.dart';
@@ -58,10 +59,14 @@ final _uuid = RegExp(
 /// Only here a screen is tied to an address, the same as on the site when it
 /// has the screen too. A screen says what the person wants, and the way there
 /// is decided here. A notice also leads somewhere, with the app closed or open.
-GoRouter buildRouter(AppConfig config, {required NoticeRepository notices}) {
+GoRouter buildRouter(
+  AppConfig config, {
+  required NoticeRepository notices,
+  required OpenCamera openCamera,
+}) {
   final wholeScreen = GlobalKey<NavigatorState>();
   final scrolls = [for (final _ in HomeTab.values) ScrollController()];
-  final [events, tickets, account] = scrolls;
+  final [events, tickets, gate, account] = scrolls;
   final router = GoRouter(
     navigatorKey: wholeScreen,
     initialLocation: switch (notices.opening) {
@@ -87,6 +92,16 @@ GoRouter buildRouter(AppConfig config, {required NoticeRepository notices}) {
           ),
           StatefulShellBranch(
             routes: [_ticketsRoute(tickets, _openTicketsRoute(wholeScreen))],
+          ),
+          StatefulShellBranch(
+            routes: [
+              gateRoute(
+                gate,
+                wholeScreen: wholeScreen,
+                openCamera: openCamera,
+                otherwise: _account,
+              ),
+            ],
           ),
           StatefulShellBranch(
             routes: [_accountRoute(account, config), _ordersRoute()],

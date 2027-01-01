@@ -10,6 +10,7 @@ import 'package:provider/provider.dart';
 import 'package:soldout/app.dart';
 import 'package:soldout/config/app_config.dart';
 import 'package:soldout/config/dependencies.dart';
+import 'package:soldout/config/gate_routes.dart';
 import 'package:soldout/config/notices.dart';
 import 'package:soldout/config/router.dart';
 import 'package:soldout/config/storage.dart';
@@ -18,12 +19,13 @@ import 'package:soldout/data/services/screen_reader_service.dart';
 import 'package:soldout/domain/models/server_clock.dart';
 
 /// What the app and its demo have in common before the first screen. All that
-/// changes between them is who is on the other side: of the [network], and of
-/// the [loginPage].
+/// changes between them is who is on the other side: of the [network], of the
+/// [loginPage], and of the camera at the gate.
 Future<void> startApp(
   AppConfig config, {
   required http.Client network,
   required LoginPageService loginPage,
+  required OpenCamera openCamera,
 }) async {
   WidgetsFlutterBinding.ensureInitialized();
   LicenseRegistry.addLicense(_licenseOfTheLettering);
@@ -44,7 +46,7 @@ Future<void> startApp(
     MultiProvider(
       providers: dependencies,
       child: SoldoutApp(
-        router: buildRouter(config, notices: notices),
+        router: buildRouter(config, notices: notices, openCamera: openCamera),
         screenReader: const ScreenReaderService().watch(),
       ),
     ),

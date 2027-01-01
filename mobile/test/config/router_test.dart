@@ -21,7 +21,9 @@ import 'package:soldout/data/services/screen_service.dart';
 import 'package:soldout/data/services/share_service.dart';
 import 'package:soldout/demo/demo_events.dart';
 import 'package:soldout/demo/demo_http_client.dart';
+import 'package:soldout/demo/demo_login.dart';
 import 'package:soldout/demo/demo_login_page_service.dart';
+import 'package:soldout/demo/demo_sample.dart';
 import 'package:soldout/domain/models/money.dart';
 import 'package:soldout/domain/models/notice.dart';
 import 'package:soldout/domain/models/server_clock.dart';
@@ -32,6 +34,9 @@ import 'package:soldout/ui/features/account/views/demo_note.dart';
 import 'package:soldout/ui/features/checkout/views/checkout_screen.dart';
 import 'package:soldout/ui/features/events/views/event_screen.dart';
 import 'package:soldout/ui/features/events/views/events_screen.dart';
+import 'package:soldout/ui/features/gate/views/check_in_screen.dart';
+import 'package:soldout/ui/features/gate/views/gate_screen.dart';
+import 'package:soldout/ui/features/gate/views/qr_camera.dart';
 import 'package:soldout/ui/features/orders/views/order_screen.dart';
 import 'package:soldout/ui/features/orders/views/orders_screen.dart';
 import 'package:soldout/ui/features/orders/views/pix_on_other_phone.dart';
@@ -43,6 +48,7 @@ import 'package:soldout/ui/features/waiting_room/views/waiting_room_screen.dart'
 
 import '../fakes/fake_notice_repository.dart';
 import '../fakes/fake_phone.dart';
+import '../fakes/fake_qr_camera.dart';
 import 'real_time.dart';
 
 void main() {
@@ -54,11 +60,16 @@ void main() {
   late List<String> light;
   late bool hasBrowser;
 
+  /// The last one that the app opened, and how it was.
+  late FakeQrCamera camera;
+  CameraProblem? cameraProblem;
+
   setUp(() {
     shared = [];
     visited = [];
     light = [];
     hasBrowser = true;
+    cameraProblem = null;
   });
 
   /// What the phone does when somebody touches the icon, or a link.
@@ -68,12 +79,17 @@ void main() {
     AppConfig? config,
     http.Client? network,
     FakeNoticeRepository? notices,
+    DemoLoginPageService? loginPage,
   }) async {
     tester.platformDispatcher.defaultRouteNameTestValue = address;
     addTearDown(tester.platformDispatcher.clearDefaultRouteNameTestValue);
     final about = config ?? AppConfig.demo();
     final phone = notices ?? FakeNoticeRepository();
-    final router = buildRouter(about, notices: phone);
+    final router = buildRouter(
+      about,
+      notices: phone,
+      openCamera: () => camera = FakeQrCamera(problem: cameraProblem),
+    );
     addTearDown(router.dispose);
     final dependencies = await tester.runAsync(() async {
       await emptyPhone();
@@ -81,7 +97,7 @@ void main() {
         config: about,
         clock: ServerClock(),
         network: network ?? DemoHttpClient(),
-        loginPage: const DemoLoginPageService(),
+        loginPage: loginPage ?? DemoLoginPageService(),
         // A query that closes later would outlive the test.
         database: AppDatabase(
           DatabaseConnection(
@@ -756,6 +772,156 @@ void main() {
     });
   });
 
+  group('the gate', () {
+    /// What the app asked of the phone.
+    late List<String> asked;
+
+    /// Whoever works there has just come in.
+    Future<GoRouter> comeIn(WidgetTester tester, {http.Client? network}) async {
+      const phone = MethodChannel('br.dev.erick.soldout/phone');
+      final answer =
+          tester.binding.defaultBinaryMessenger.setMockMethodCallHandler;
+      asked = [];
+      answer(phone, (call) async {
+        asked.add([call.method, ?call.arguments].join(' '));
+        return null;
+      });
+      addTearDown(() => answer(phone, null));
+      final router = await open(
+        tester,
+        address: '/conta',
+        network: network,
+        loginPage: DemoLoginPageService()..callTheGate(),
+      );
+      await touch(tester, 'Entrar');
+      return router;
+    }
+
+    /// And has the camera open.
+    Future<GoRouter> work(WidgetTester tester, {http.Client? network}) async {
+      final router = await comeIn(tester, network: network);
+      await touch(tester, 'Portaria');
+      await touch(tester, 'Noite do Rock');
+      await tester.enterText(find.byType(TextField), 'Portão B');
+      await settleForReal(tester);
+      await touch(tester, 'Começar a ler');
+      expect(find.byType(CheckInScreen), findsOneWidget);
+      return router;
+    }
+
+    testWidgets('is a tab of whoever works there', (tester) async {
+      await comeIn(tester);
+
+      await touch(tester, 'Portaria');
+
+      expect(find.byType(GateScreen), findsOneWidget);
+    }, variant: systems);
+
+    testWidgets('and of nobody else', (tester) async {
+      await open(tester, address: '/conta');
+      expect(find.text('Portaria'), findsNothing);
+
+      await touch(tester, 'Entrar');
+
+      expect(find.text('cliente@example.com'), findsOneWidget);
+      expect(find.text('Portaria'), findsNothing);
+    }, variant: systems);
+
+    testWidgets('reads over the tabs, and closes back to its page', (
+      tester,
+    ) async {
+      await work(tester);
+      expect(find.text('Ingressos').hitTestable(), findsNothing);
+      expect(light, ['awake']);
+
+      camera.see(DemoSample.whole.code);
+      await settleForReal(tester);
+      expect(find.text('VÁLIDO'), findsOneWidget);
+      expect(asked, ['vibrate 1']);
+
+      await tester.tap(find.byTooltip('Fechar'));
+      await settleForReal(tester);
+      expect(find.byType(GateScreen), findsOneWidget);
+      expect(camera.isDisposed, isTrue);
+      expect(light, ['awake', 'may sleep']);
+    });
+
+    testWidgets('leads to where the camera is allowed', (tester) async {
+      cameraProblem = .denied;
+      await work(tester);
+
+      await touch(tester, 'Abrir os ajustes');
+
+      expect(asked, ['openSettings']);
+    });
+
+    testWidgets('its tab never opens the camera by itself', (tester) async {
+      final router = await work(tester);
+      // A notice may do this.
+      router.go('/eventos');
+      await settleForReal(tester);
+
+      await touch(tester, 'Portaria');
+
+      expect(find.byType(GateScreen), findsOneWidget);
+      expect(find.byType(CheckInScreen), findsNothing);
+    });
+
+    testWidgets('a link does not open the camera either', (tester) async {
+      final router = await comeIn(tester);
+
+      router.go('/portaria/leitura');
+      await settleForReal(tester);
+
+      expect(find.byType(GateScreen), findsOneWidget);
+      expect(find.byType(CheckInScreen), findsNothing);
+    });
+
+    for (final address in ['/portaria', '/portaria/leitura']) {
+      testWidgets('$address is the account, for everybody else', (
+        tester,
+      ) async {
+        final router = await open(tester, address: address);
+        expect(find.byType(AccountScreen), findsOneWidget);
+
+        await touch(tester, 'Entrar');
+        router.go(address);
+        await settleForReal(tester);
+
+        expect(find.byType(AccountScreen), findsOneWidget);
+        expect(find.byType(GateScreen), findsNothing);
+      });
+    }
+
+    for (final (reason, isStillIn, words) in [
+      (
+        'the account does not work there anymore',
+        true,
+        'Esta conta não trabalha mais na portaria.',
+      ),
+      (
+        'the login is over',
+        false,
+        'Seu login terminou. Entre de novo para continuar.',
+      ),
+    ]) {
+      testWidgets('closes with the camera open, when $reason', (tester) async {
+        final network = _ClosingGate(isStillIn: isStillIn);
+        await work(tester, network: network);
+        network.isClosed = true;
+
+        camera.see(DemoSample.whole.code);
+        await settleForReal(tester);
+
+        expect(find.text(words), findsOneWidget);
+        expect(find.byType(CheckInScreen), findsNothing);
+        expect(find.byType(AccountScreen), findsOneWidget);
+        expect(find.text('Portaria'), findsNothing);
+        expect(camera.isDisposed, isTrue);
+      });
+    }
+  });
+
   group('a notice', () {
     for (final (kind, eventId, screen) in [
       (NoticeKind.turn, demoEvents.first.id, WaitingRoomScreen),
@@ -882,29 +1048,19 @@ class _ShortLine extends DemoHttpClient {
     final path = request.url.pathSegments;
     if (!path.contains('waiting-room')) return await super.send(request);
     final now = DateTime.now().toUtc();
-    return http.StreamedResponse(
-      Stream.value(
-        utf8.encode(
-          jsonEncode({
-            'eventId': path[3],
-            if (hasTurnCome) ...{
-              'state': 'ADMITTED',
-              'pass': 'pass-1',
-              'passExpiresAt': now
-                  .add(const Duration(minutes: 15))
-                  .toIso8601String(),
-            } else ...{
-              'state': 'WAITING',
-              'position': 4812,
-              'estimatedWaitSeconds': 600,
-              'retryAfterSeconds': 1,
-            },
-          }),
-        ),
-      ),
-      HttpStatus.ok,
-      headers: {HttpHeaders.contentTypeHeader: 'application/json'},
-    );
+    return _answer(HttpStatus.ok, {
+      'eventId': path[3],
+      if (hasTurnCome) ...{
+        'state': 'ADMITTED',
+        'pass': 'pass-1',
+        'passExpiresAt': now.add(const Duration(minutes: 15)).toIso8601String(),
+      } else ...{
+        'state': 'WAITING',
+        'position': 4812,
+        'estimatedWaitSeconds': 600,
+        'retryAfterSeconds': 1,
+      },
+    });
   }
 }
 
@@ -913,10 +1069,39 @@ class _NothingBought extends DemoHttpClient {
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async =>
       request.url.path == '/api/booking/tickets'
-      ? http.StreamedResponse(
-          Stream.value(utf8.encode('[]')),
-          HttpStatus.ok,
-          headers: {HttpHeaders.contentTypeHeader: 'application/json'},
-        )
+      ? _answer(HttpStatus.ok, const <Object>[])
       : await super.send(request);
 }
+
+/// The demo, where somebody stops working at the gate when the test says so.
+class _ClosingGate({required final bool _isStillIn}) extends DemoHttpClient {
+  bool isClosed = false;
+
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) async =>
+      switch (request.url.pathSegments) {
+        [..., 'check-ins'] when isClosed => _answer(HttpStatus.forbidden, {
+          'title': 'Acesso negado',
+          'status': HttpStatus.forbidden,
+          'detail': 'Sua conta não tem permissão para isso.',
+        }),
+        [..., 'token'] when isClosed && _isStillIn => _answer(
+          HttpStatus.ok,
+          DemoLogin.customer.toJson(isRenewal: true),
+        ),
+        [..., 'token'] when isClosed => _answer(HttpStatus.badRequest, {
+          'error': 'invalid_grant',
+        }),
+        _ => await super.send(request),
+      };
+}
+
+http.StreamedResponse _answer(int status, Object body) => http.StreamedResponse(
+  Stream.value(utf8.encode(jsonEncode(body))),
+  status,
+  headers: {
+    HttpHeaders.contentTypeHeader: status < HttpStatus.badRequest
+        ? 'application/json'
+        : 'application/problem+json',
+  },
+);
