@@ -118,7 +118,8 @@ const android = {
     adb("shell", "su 0 sh -c 'echo photos > /sys/power/wake_lock' || true");
     // What another time left behind, like a place in a line, would change what comes up
     adb("shell", `pm uninstall ${APP} || true`);
-    adb("install", apk);
+    // The other way is faster, and on Android 7 it sometimes never ends
+    adb("install", "--no-streaming", apk);
     // Right after turning on, the status bar is still to come, and it changes how much room the app has
     await until("a barra de status", () => `${adb("shell", "dumpsys window windows")}`.includes(" StatusBar}"));
     adb("logcat", "-c");
