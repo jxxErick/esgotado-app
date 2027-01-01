@@ -4,6 +4,9 @@ import 'dart:convert';
 import 'package:clock/clock.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
+import 'package:soldout/data/models/check_in_api_model.dart';
+import 'package:soldout/data/models/check_in_event_api_model.dart';
+import 'package:soldout/data/models/check_in_result_api_model.dart';
 import 'package:soldout/data/models/event_category_api_model.dart';
 import 'package:soldout/data/models/hold_api_model.dart';
 import 'package:soldout/data/models/hold_status_api_model.dart';
@@ -17,6 +20,7 @@ import 'package:soldout/data/models/ticket_type_api_model.dart';
 import 'package:soldout/data/models/waiting_room_api_model.dart';
 import 'package:soldout/data/services/booking_api_service.dart';
 import 'package:soldout/data/services/catalog_api_service.dart';
+import 'package:soldout/data/services/check_in_api_service.dart';
 import 'package:soldout/data/services/http/api_http_client.dart';
 import 'package:soldout/data/services/http/authenticated_client.dart';
 import 'package:soldout/data/services/login_api_service.dart';
@@ -25,10 +29,12 @@ import 'package:soldout/data/services/payment_api_service.dart';
 import 'package:soldout/data/services/seat_stream_service.dart';
 import 'package:soldout/demo/demo_http_client.dart';
 import 'package:soldout/demo/demo_login.dart';
+import 'package:soldout/demo/demo_sample.dart';
 import 'package:soldout/domain/models/failure.dart';
 import 'package:soldout/domain/models/result.dart';
 
 import '../fakes/fake_access_token_source.dart';
+import '../fakes/fake_keycloak.dart';
 import '../fakes/fake_time.dart';
 import '../fakes/recorded_http_client.dart';
 import 'json_shape.dart';
@@ -38,11 +44,18 @@ void main() {
     soldoutApiContract(
       RecordedHttpClient.new,
       code: (code: 'code-1', verifier: 'code_verifier-1', nonce: 'nonce-1'),
+      gateCode: (code: 'code-3', verifier: 'code_verifier-2', nonce: 'nonce-2'),
+      atTheGate: _recordedTickets,
     );
   });
 
   group('the demo', () {
-    soldoutApiContract(DemoHttpClient.new, code: DemoLogin.customer.code);
+    soldoutApiContract(
+      DemoHttpClient.new,
+      code: DemoLogin.customer.code,
+      gateCode: DemoLogin.gate.code,
+      atTheGate: _demoTickets,
+    );
 
     for (final real in Recording.all) {
       test('answers like the real API: ${real.name}', () async {
@@ -50,7 +63,11 @@ void main() {
         final (:answer, :said) = await demo.ask(real);
 
         expect(answer.statusCode, real.status);
-        expect(answer.headers['content-type'], real.contentType);
+        // JSON is always in the same charset, and only some say which.
+        expect(
+          answer.headers['content-type'],
+          real.contentType?.split(';').first,
+        );
         if (real.contentType == null) return expect(said, real.text);
         final read = real.contentType == 'text/event-stream'
             ? messagesIn
@@ -65,6 +82,27 @@ void main() {
 
 final _site = Uri.https('esgotado.invalid');
 
+/// What the QR of each ticket says, at the gate of [_gated].
+typedef TicketsAtTheGate = ({String whole, String half, String ofAnotherEvent});
+
+const TicketsAtTheGate _recordedTickets = (
+  whole: 'code-4',
+  half: 'code-5',
+  ofAnotherEvent: 'code-2',
+);
+final TicketsAtTheGate _demoTickets = (
+  whole: DemoSample.whole.code,
+  half: DemoSample.half.code,
+  ofAnotherEvent: DemoSample.ofAnotherEvent.code,
+);
+
+/// The token of somebody who works there.
+final String _gateToken = FakeKeycloak.tokenOf({
+  'realm_access': {
+    'roles': ['gate'],
+  },
+});
+
 /// Asks the demo what the real API was asked. There the same things go by other
 /// ids.
 class _TheSameInTheDemo._(
@@ -73,8 +111,8 @@ class _TheSameInTheDemo._(
 ) {
   static Future<_TheSameInTheDemo> open() async {
     final demo = DemoHttpClient();
-    final real = await _namesIn(RecordedHttpClient());
-    final same = await _namesIn(demo);
+    final real = await _namesIn(RecordedHttpClient(), _recordedTickets);
+    final same = await _namesIn(demo, _demoTickets);
     return _TheSameInTheDemo._(demo, {
       for (final MapEntry(key: name, value: id) in real.entries)
         id: same[name] ?? fail('The demo has no $name'),
@@ -95,7 +133,10 @@ class _TheSameInTheDemo._(
       real.method,
       _site.resolve(_translated('${real.address}')),
     );
-    if (real.isSigned) request.headers['Authorization'] = 'Bearer of-the-demo';
+    if (real.isSigned) {
+      final token = real.isOfTheGate ? _gateToken : 'of-the-demo';
+      request.headers['Authorization'] = 'Bearer $token';
+    }
     if (real.key case final key?) request.headers['Idempotency-Key'] = key;
     if (real.pass case final pass?) {
       request.headers['X-Queue-Pass'] = _translated(pass);
@@ -151,9 +192,12 @@ class _TheSameInTheDemo._(
   );
 
   /// The events by their titles, the seats of three of them by how they are
-  /// (the first free one, the second free one, the first taken one…), and what
-  /// the person had already bought.
-  static Future<Map<String, String>> _namesIn(http.Client client) async {
+  /// (the first free one, the second free one, the first taken one…), what the
+  /// person had already bought, and what the gate reads.
+  static Future<Map<String, String>> _namesIn(
+    http.Client client,
+    TicketsAtTheGate tickets,
+  ) async {
     final booking = _bookingOf(client);
     final catalog = _catalogOf(client);
     final names = {
@@ -172,15 +216,23 @@ class _TheSameInTheDemo._(
       });
     }
     final [bought] = _valueOf(await booking.orders());
-    return names..['bought'] = bought.orderId;
+    final gated = await _gatedIn(_gateOf(client));
+    return names..addAll({
+      'bought': bought.orderId,
+      'gated': gated.eventId,
+      'whole': tickets.whole,
+      'half': tickets.half,
+      'of another event': tickets.ofAnotherEvent,
+    });
   }
 }
 
-/// The events whose seats are held, the ones that are paid for, and the ones
-/// that have a line before them.
+/// The events whose seats are held, the ones that are paid for, the ones that
+/// have a line before them, and the ones whose tickets are read.
 const _held = 'Forró do Sertão';
 const _ordered = 'Clássico da Praia';
 const _lined = 'Festival da Varanda';
+const _gated = 'Riso Solto';
 
 /// More than the whole line of the demo, and less than a pass lasts.
 const _wholeLine = Duration(minutes: 17);
@@ -212,20 +264,32 @@ BookingApiService _bookingOf(http.Client client) => BookingApiService(
   signed: _signedOf(client),
 );
 
+CheckInApiService _gateOf(http.Client client, {String? token}) {
+  final signed = _signedOf(client, token: token ?? _gateToken);
+  return CheckInApiService(signed: signed, once: signed);
+}
+
+Future<CheckInEventApiModel> _gatedIn(CheckInApiService gate) async =>
+    _valueOf(await gate.events()).firstWhere((it) => it.title == _gated);
+
 /// With someone in.
-ApiHttpClient _signedOf(http.Client client) => ApiHttpClient(
-  inner: AuthenticatedClient(
-    tokens: FakeAccessTokenSource(['a-token']),
-    inner: client,
-  ),
-  siteUrl: _site,
-);
+ApiHttpClient _signedOf(http.Client client, {String token = 'a-token'}) =>
+    ApiHttpClient(
+      inner: AuthenticatedClient(
+        tokens: FakeAccessTokenSource([token]),
+        inner: client,
+      ),
+      siteUrl: _site,
+    );
 
 /// What the app counts on, no matter who answers. The [code] is one that the
-/// login page of that server gave.
+/// login page of that server gave to a customer, and the [gateCode] to somebody
+/// who works at the gate.
 void soldoutApiContract(
   http.Client Function() client, {
   required LoginCode code,
+  required LoginCode gateCode,
+  required TicketsAtTheGate atTheGate,
 }) {
   late CatalogApiService catalog;
   late BookingApiService booking;
@@ -235,9 +299,10 @@ void soldoutApiContract(
   late PaymentApiService payments;
   late SeatStreamService seatStream;
   late LoginApiService login;
+  late http.Client server;
 
   setUp(() {
-    final server = client();
+    server = client();
     catalog = _catalogOf(server);
     final open = ApiHttpClient(inner: server, siteUrl: _site);
     booking = _bookingOf(server);
@@ -860,6 +925,128 @@ void soldoutApiContract(
     });
   });
 
+  group('the gate', () {
+    late CheckInApiService gate;
+    late String event;
+
+    setUp(() async {
+      gate = _gateOf(server);
+      event = (await _gatedIn(gate)).eventId;
+    });
+
+    Future<CheckInApiModel> read(String code, {String by = 'Portão A'}) async =>
+        _valueOf<CheckInApiModel>(
+          await gate.checkIn(code, eventId: event, gate: by),
+        );
+
+    test('has the events to work at, the soonest first', () async {
+      final events = _valueOf(await gate.events());
+
+      expect(events, isNotEmpty);
+      for (final event in events) {
+        expect(event.eventId, isNotEmpty);
+        expect(event.venueName, isNotEmpty);
+        expect(event.city, isNotEmpty);
+        expect(event.startsAt.isUtc, isTrue);
+      }
+      final dates = [for (final event in events) event.startsAt];
+      expect(dates, [...dates]..sort());
+    });
+
+    test('lets somebody in, and says to which seat', () async {
+      final answer = await read(atTheGate.whole) as CheckedInApiModel;
+
+      expect(answer.result, CheckInResultApiModel.valid);
+      expect(answer.sectorName, isNotEmpty);
+      expect(answer.row, isNotEmpty);
+      expect(answer.number, greaterThan(0));
+      expect(answer.ticketType, TicketTypeApiModel.full);
+      expect(answer.checkedInAt.isUtc, isTrue);
+      expect(answer.checkedInGate, 'Portão A');
+    });
+
+    test('says which ones need a document', () async {
+      final answer = await read(atTheGate.half) as CheckedInApiModel;
+
+      expect(answer.result, CheckInResultApiModel.valid);
+      expect(answer.ticketType, TicketTypeApiModel.half);
+    });
+
+    test('lets nobody in twice, and says when and where it was', () async {
+      final first = await read(atTheGate.whole) as CheckedInApiModel;
+
+      final second =
+          await read(atTheGate.whole, by: 'Portão B') as CheckedInApiModel;
+
+      expect(second.result, CheckInResultApiModel.alreadyUsed);
+      expect(second.checkedInAt, first.checkedInAt);
+      expect(second.checkedInGate, 'Portão A');
+      expect((second.row, second.number), (first.row, first.number));
+    });
+
+    test('tells the wallet who is in', () async {
+      final entry = await read(atTheGate.whole) as CheckedInApiModel;
+
+      final tickets = _valueOf(await booking.tickets());
+
+      final used = tickets.singleWhere((ticket) => ticket.status == .used);
+      expect(used.eventTitle, _gated);
+      expect((used.row, used.number), (entry.row, entry.number));
+      expect(used.checkedInAt, entry.checkedInAt);
+      final valid = tickets.singleWhere((ticket) => ticket.status == .valid);
+      expect(valid.checkedInAt, isNull);
+    });
+
+    test('says which event a ticket is for, when it is another', () async {
+      final answer =
+          await read(atTheGate.ofAnotherEvent) as NotCheckedInApiModel;
+
+      expect(answer.reason, 'Este ingresso é de outro evento.');
+      expect(answer.eventTitle, allOf(isNotEmpty, isNot(_gated)));
+      expect(answer.startsAt?.isUtc, isTrue);
+    });
+
+    test('says that something else is no ticket', () async {
+      final answer = await read('code-0') as NotCheckedInApiModel;
+
+      expect(answer.reason, startsWith('Este QR não é um ingresso'));
+      expect(answer.eventTitle, isNull);
+    });
+
+    test('says when there is no such event', () async {
+      const nowhere = '00000000-0000-4000-8000-000000000000';
+      final refusal = refusalOf(
+        await gate.checkIn('code-0', eventId: nowhere, gate: 'Portão A'),
+      );
+
+      expect(refusal.status, 404);
+      expect(refusal.isA('not-found'), isTrue);
+    });
+
+    test('is for who works there', () async {
+      final customer = _gateOf(server, token: 'a-token');
+
+      final refusals = [
+        await customer.events(),
+        await customer.checkIn(
+          atTheGate.whole,
+          eventId: event,
+          gate: 'Portão A',
+        ),
+      ].map(refusalOf);
+
+      expect(refusals.map((refusal) => refusal.status), [403, 403]);
+      expect(refusals.every((refusal) => refusal.isA('forbidden')), isTrue);
+    });
+
+    test('is for who is in', () async {
+      final open = ApiHttpClient(inner: server, siteUrl: _site);
+      final nobody = CheckInApiService(signed: open, once: open);
+
+      expect(_failureOf(await nobody.events()), isA<SessionEndedFailure>());
+    });
+  });
+
   test('gives a login for the code, and says who came in', () async {
     final given = _valueOf(await login.exchange(code));
 
@@ -869,6 +1056,16 @@ void soldoutApiContract(
     expect(given.idToken.nonce, code.nonce);
     expect(given.idToken.name, 'Clara Cliente');
     expect(given.idToken.email, 'cliente@example.com');
+  });
+
+  test('says in the login who works at the gate', () async {
+    final customer = _valueOf(await login.exchange(code));
+    final worker = _valueOf(await login.exchange(gateCode));
+
+    expect(customer.roles, isNot(contains('gate')));
+    expect(worker.roles, contains('gate'));
+    expect(worker.idToken.nonce, gateCode.nonce);
+    expect(worker.idToken.name, 'Paula Portaria');
   });
 
   test('gives another login for the one before', () async {

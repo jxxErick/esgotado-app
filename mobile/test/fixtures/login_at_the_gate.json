@@ -1,0 +1,80 @@
+{
+  "request": "POST /auth/realms/soldout/protocol/openid-connect/token",
+  "form": {
+    "client_id": "soldout-mobile",
+    "grant_type": "authorization_code",
+    "code": "code-3",
+    "code_verifier": "code_verifier-2",
+    "redirect_uri": "br.dev.erick.soldout:/login"
+  },
+  "status": 200,
+  "contentType": "application/json",
+  "body": {
+    "access_token": {
+      "exp": 0,
+      "iat": 0,
+      "auth_time": 0,
+      "jti": "jti-5",
+      "iss": "http://localhost:8040/auth/realms/soldout",
+      "aud": "account",
+      "sub": "00000000-0000-4000-8000-000000000048",
+      "typ": "Bearer",
+      "azp": "soldout-mobile",
+      "sid": "sid-2",
+      "acr": "1",
+      "realm_access": {
+        "roles": [
+          "customer",
+          "default-roles-soldout",
+          "gate",
+          "offline_access",
+          "uma_authorization"
+        ]
+      },
+      "resource_access": {
+        "account": {
+          "roles": [
+            "manage-account",
+            "manage-account-links",
+            "view-profile"
+          ]
+        }
+      },
+      "scope": "openid email profile offline_access",
+      "email_verified": true,
+      "name": "Paula Portaria",
+      "preferred_username": "portaria",
+      "given_name": "Paula",
+      "family_name": "Portaria",
+      "email": "portaria@example.com"
+    },
+    "expires_in": 899,
+    "refresh_expires_in": 2591999,
+    "refresh_token": "refresh_token-3",
+    "token_type": "Bearer",
+    "id_token": {
+      "exp": 0,
+      "iat": 0,
+      "auth_time": 0,
+      "jti": "jti-6",
+      "iss": "http://localhost:8040/auth/realms/soldout",
+      "aud": "soldout-mobile",
+      "sub": "00000000-0000-4000-8000-000000000048",
+      "typ": "ID",
+      "azp": "soldout-mobile",
+      "nonce": "nonce-2",
+      "sid": "sid-2",
+      "at_hash": "at_hash-3",
+      "acr": "1",
+      "email_verified": true,
+      "name": "Paula Portaria",
+      "preferred_username": "portaria",
+      "given_name": "Paula",
+      "family_name": "Portaria",
+      "email": "portaria@example.com"
+    },
+    "not-before-policy": 0,
+    "session_state": "session_state-2",
+    "scope": "openid email profile offline_access"
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "request": "GET /api/booking/check-ins/events",
+  "signed": true,
+  "role": "gate",
+  "status": 200,
+  "contentType": "application/json",
+  "body": [
+    {
+      "eventId": "00000000-0000-4000-8000-000000000049",
+      "title": "Riso Solto",
+      "venueName": "Teatro da Esquina",
+      "city": "Recife",
+      "startsAt": "2035-04-13T23:30:00Z"
+    }
+  ]
+}

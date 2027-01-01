@@ -7,8 +7,9 @@
 // go. To hear from the login, it signs in as the demo customer, and out; in the meantime it holds seats and hears every no
 // that there is, one of them for a seat that it bought the first time. It also places an order with a coupon, and leaves
 // the Pix to run out: ten minutes later the seats are back on sale. And it goes through the line of an event in Recife,
-// whose pass is good for a quarter of an hour: only then can it record again. Ids and tokens are numbered as they appear,
-// so recording again changes only what the API changed, and no token is saved.
+// whose pass is good for a quarter of an hour: only then can it record again. At the gate it reads two tickets that it
+// has just bought, because each one is good only once. Ids and tokens are numbered as they appear, so recording again
+// changes only what the API changed, and no token is saved.
 //
 // It reads DEMO_PASSWORD (and PORT) from .env, or from the environment, and never prints passwords or tokens.
 
@@ -65,6 +66,22 @@ const LINED = {
   startsAt: "2035-04-07T18:00:00Z",
   waitingRoom: { enabled: true, batchSize: 1, intervalSeconds: 10 },
 };
+/** The hour that the recordings give it. */
+const GATED_AT = "2035-04-13T23:30:00Z";
+/**
+ * Where the gate works. It hears only of the fifty events that come first, so this one is always tomorrow. Each recording
+ * uses up two of its tickets.
+ */
+const GATED = {
+  title: "Riso Solto",
+  category: "COMEDY",
+  city: "Recife",
+  venueName: "Teatro da Esquina",
+  price: 45,
+  rowCount: 4,
+  seatsPerRow: 10,
+  startsAt: new Date(Date.now() + 86_400_000).toISOString().slice(0, 11) + GATED_AT.slice(11),
+};
 /** Bought once, and never again: the seats of this one are the ones that the recordings count on. */
 const BOUGHT = "Forró do Sertão";
 /** Where the orders are placed, and left to run out. */
@@ -75,24 +92,16 @@ const NOBODY = "00000000-0000-0000-0000-000000000000";
 /** Opens no door. It becomes the number zero too. */
 const NO_TOKEN = "not-a-token";
 /** These open doors, or are others every time. */
-const PASSING = [
-  "code",
-  "code_verifier",
-  "nonce",
-  "access_token",
-  "refresh_token",
-  "session_state",
-  "sid",
-  "jti",
-  "at_hash",
-  "pass",
-];
+const PASSING = ["code", "code_verifier", "nonce", "refresh_token", "session_state", "sid", "jti", "at_hash", "pass"];
+/** Without its signature, a token opens nothing: what is left is what it says of the person. */
+const TOKENS = ["access_token", "id_token"];
 const MOMENTS = ["iat", "exp", "auth_time"];
 /** Ten minutes from now would be another time at each recording. */
 const TIMES = {
   createdAt: "2035-03-18T00:00:00Z",
   approvedAt: "2035-03-18T00:01:00Z",
   confirmedAt: "2035-03-18T00:01:00Z",
+  checkedInAt: "2035-03-18T00:05:00Z",
   expiresAt: "2035-03-18T00:10:00Z",
   passExpiresAt: "2035-03-18T00:15:00Z",
   // The whole wait, and not what was left of it
@@ -107,9 +116,11 @@ const ORDERS = "/api/booking/orders";
 const PAYMENTS = "/api/payments/orders";
 const TICKETS = "/api/booking/tickets";
 const LINES = "/api/booking/waiting-room";
+const CHECK_INS = "/api/booking/check-ins";
 const recordings = new Map();
 const seen = new Map();
 
+expect(!REAL_MAIL, "o MAIL_HOST do .env é um servidor de verdade, e as compras daqui mandariam e-mails por ele");
 await publishWhatIsMissing();
 await sellASeat(BOUGHT);
 await giveADiscount(ORDERED);
@@ -147,6 +158,7 @@ const renewed = await recordForm("login_renewed", "token", 200, {
 });
 await recordForm("login_ended", "logout", 204, { refresh_token: renewed.refresh_token });
 await recordForm("login_refused", "token", 400, { grant_type: "refresh_token", refresh_token: NO_TOKEN });
+await recordGate(given.access_token);
 
 save();
 
@@ -159,6 +171,9 @@ async function publishWhatIsMissing() {
   const missing = EVENTS.filter((event) => !there.includes(event.title));
   if (!(await idOf(LINED.title))) {
     missing.push(LINED);
+  }
+  if (!(await idOf(GATED.title, GATED.startsAt))) {
+    missing.push(GATED);
   }
   if (missing.length > 0) {
     const organizer = await login("organizador");
@@ -180,7 +195,6 @@ async function sellASeat(title) {
   if (await sold()) {
     return;
   }
-  expect(!REAL_MAIL, "o MAIL_HOST do .env é um servidor de verdade, e esta compra mandaria um e-mail por ele");
   await buyTickets(await login("cliente"), { id }, ["FULL"]);
   await waitFor("o assento comprado aparecer como vendido", sold);
   console.log(`vendido: um assento de ${title}`);
@@ -214,10 +228,10 @@ async function nobodyInTheLine(title) {
   expect(status === 404, `a última gravação deixou o cliente na fila de ${title}: tente de novo depois das ${until}`);
 }
 
-/** Nothing when there is no such event. */
-async function idOf(title) {
+/** The next event with this title, or nothing when there is none until then. */
+async function idOf(title, until = "2036-01-01T00:00:00Z") {
   const { body } = await call("GET", `/api/catalog/events?q=${encodeURIComponent(title)}`);
-  return body.events[0]?.id;
+  return body.events.find((event) => Date.parse(event.startsAt) <= Date.parse(until))?.id;
 }
 
 /** A hold from the beginning to the end, and all the ways of not getting one. Each step counts on the one before. */
@@ -319,6 +333,47 @@ async function recordLine(token) {
   expect(released.status === 204, `soltar o assento da fila deu ${released.status}`);
 }
 
+/** Two tickets of this event, one of another and one that is nothing, read by whoever works there and by who does not. */
+async function recordGate(customer) {
+  const eventId = await idOf(GATED.title, GATED.startsAt);
+  const { body: mine } = await call("GET", TICKETS, { token: customer });
+  const ofAnotherEvent = mine.find((ticket) => ticket.eventTitle === BOUGHT);
+  const [whole, half] = await buyTickets(customer, { id: eventId }, ["FULL", "HALF"]);
+
+  const { code, verifier } = await signIn("portaria");
+  const { access_token: token, refresh_token } = await recordForm("login_at_the_gate", "token", 200, {
+    grant_type: "authorization_code",
+    code,
+    code_verifier: verifier,
+    redirect_uri: RETURN_ADDRESS,
+  });
+  const events = await record("gate_events", `${CHECK_INS}/events`, 200, {
+    token,
+    keep: (event) => event.eventId === eventId,
+  });
+  expect(events.length === 1, `${GATED.title} não está entre os eventos da portaria`);
+  await record("gate_events_signed_out", `${CHECK_INS}/events`, 401);
+  await record("gate_events_for_others", `${CHECK_INS}/events`, 403, { token: customer });
+
+  const read = (name, ticket, { status = 200, gate = "Portão A", ...more } = {}) =>
+    record(name, CHECK_INS, status, { method: "POST", token, json: { eventId, gate, code: ticket }, ...more });
+  await read("check_in_signed_out", whole.code, { status: 401, token: undefined });
+  await read("check_in_by_others", whole.code, { status: 403, token: customer });
+  await read("check_in", whole.code);
+  const bought = (ticket) => ticket.orderId === whole.orderId;
+  await record("tickets_checked_in", TICKETS, 200, { token: customer, after: "check_in", keep: bought });
+  await read("check_in_again", whole.code, { gate: "Portão B", after: "check_in" });
+  await read("check_in_half", half.code);
+  await read("check_in_of_another_event", ofAnotherEvent.code);
+  await read("check_in_not_a_ticket", NO_TOKEN);
+  const nowhere = { eventId: NOBODY, gate: "Portão A", code: NO_TOKEN };
+  await record("check_in_nowhere", CHECK_INS, 404, { method: "POST", token, json: nowhere });
+
+  const form = new URLSearchParams({ client_id: APP_CLIENT, refresh_token });
+  const ended = await fetch(`${BASE}${LOGIN_PATH}/logout`, { method: "POST", body: form });
+  expect(ended.status === 204, `a portaria sair do app deu ${ended.status}`);
+}
+
 /**
  * Asks, and keeps the answer. A request may be a form, or JSON; it may come from someone who is in, with a key that makes
  * it safe to repeat, or with the pass of a line; and its answer may only be this one after another request. Of a list, it
@@ -343,8 +398,19 @@ async function record(name, path, status, { method = "GET", form, token, key, pa
   const everything = text ? JSON.parse(text, asWritten) : null;
   const body = keep ? everything.filter(keep) : everything;
   const contentType = answer.headers.get("content-type");
-  recordings.set(name, { request, after, signed: token && true, key, pass, form, json, status, contentType, body });
+  const signed = token && true;
+  const role = token && isOfTheGate(token) ? "gate" : undefined;
+  recordings.set(name, { request, after, signed, role, key, pass, form, json, status, contentType, body });
   return body;
+}
+
+function isOfTheGate(token) {
+  return claimsIn(token).realm_access.roles.includes("gate");
+}
+
+/** What a token says is in the middle of its three parts. */
+function claimsIn(token) {
+  return JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString());
 }
 
 /** Keycloak is asked in forms, by the client of the app. */
@@ -413,13 +479,19 @@ function save() {
   }
 }
 
-/** The id_token is saved open, as what it says of the person: the test closes it again. */
+/** The tokens that say something are saved open: the test closes them again. */
 function disguised(key, value) {
-  if (key === "id_token") {
-    return JSON.parse(Buffer.from(value.split(".")[1], "base64url").toString());
+  if (TOKENS.includes(key)) {
+    return claimsIn(value);
+  }
+  if (key === "roles") {
+    return value.toSorted(); // Keycloak gives them in any order
   }
   if (MOMENTS.includes(key)) {
     return 0;
+  }
+  if (key === "startsAt" && GATED.title === (this.title ?? this.eventTitle)) {
+    return GATED_AT;
   }
   if (value && key in TIMES) {
     return TIMES[key];

@@ -1,0 +1,16 @@
+{
+  "request": "POST /api/booking/check-ins",
+  "json": {
+    "eventId": "00000000-0000-4000-8000-000000000049",
+    "gate": "Portão A",
+    "code": "code-4"
+  },
+  "status": 401,
+  "contentType": "application/problem+json",
+  "body": {
+    "type": "urn:soldout:problem:unauthenticated",
+    "title": "Não autenticado",
+    "status": 401,
+    "detail": "Entre na sua conta para continuar."
+  }
+}

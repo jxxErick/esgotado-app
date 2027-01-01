@@ -10,7 +10,43 @@
   "status": 200,
   "contentType": "application/json",
   "body": {
-    "access_token": "access_token-1",
+    "access_token": {
+      "exp": 0,
+      "iat": 0,
+      "auth_time": 0,
+      "jti": "jti-1",
+      "iss": "http://localhost:8040/auth/realms/soldout",
+      "aud": "account",
+      "sub": "00000000-0000-4000-8000-000000000015",
+      "typ": "Bearer",
+      "azp": "soldout-mobile",
+      "sid": "sid-1",
+      "acr": "1",
+      "realm_access": {
+        "roles": [
+          "customer",
+          "default-roles-soldout",
+          "offline_access",
+          "uma_authorization"
+        ]
+      },
+      "resource_access": {
+        "account": {
+          "roles": [
+            "manage-account",
+            "manage-account-links",
+            "view-profile"
+          ]
+        }
+      },
+      "scope": "openid email profile offline_access",
+      "email_verified": true,
+      "name": "Clara Cliente",
+      "preferred_username": "cliente",
+      "given_name": "Clara",
+      "family_name": "Cliente",
+      "email": "cliente@example.com"
+    },
     "expires_in": 900,
     "refresh_expires_in": 2592000,
     "refresh_token": "refresh_token-1",
@@ -19,7 +55,7 @@
       "exp": 0,
       "iat": 0,
       "auth_time": 0,
-      "jti": "jti-1",
+      "jti": "jti-2",
       "iss": "http://localhost:8040/auth/realms/soldout",
       "aud": "soldout-mobile",
       "sub": "00000000-0000-4000-8000-000000000015",

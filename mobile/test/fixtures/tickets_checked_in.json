@@ -1,0 +1,41 @@
+{
+  "request": "GET /api/booking/tickets",
+  "after": "check_in",
+  "signed": true,
+  "status": 200,
+  "contentType": "application/json",
+  "body": [
+    {
+      "ticketId": "00000000-0000-4000-8000-000000000050",
+      "orderId": "00000000-0000-4000-8000-000000000051",
+      "eventId": "00000000-0000-4000-8000-000000000049",
+      "eventTitle": "Riso Solto",
+      "venueName": "Teatro da Esquina",
+      "city": "Recife",
+      "startsAt": "2035-04-13T23:30:00Z",
+      "sectorName": "Plateia",
+      "row": "A",
+      "number": 1,
+      "ticketType": "FULL",
+      "code": "code-4",
+      "status": "USED",
+      "checkedInAt": "2035-03-18T00:05:00Z"
+    },
+    {
+      "ticketId": "00000000-0000-4000-8000-000000000052",
+      "orderId": "00000000-0000-4000-8000-000000000051",
+      "eventId": "00000000-0000-4000-8000-000000000049",
+      "eventTitle": "Riso Solto",
+      "venueName": "Teatro da Esquina",
+      "city": "Recife",
+      "startsAt": "2035-04-13T23:30:00Z",
+      "sectorName": "Plateia",
+      "row": "A",
+      "number": 2,
+      "ticketType": "HALF",
+      "code": "code-5",
+      "status": "VALID",
+      "checkedInAt": null
+    }
+  ]
+}

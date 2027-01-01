@@ -1,0 +1,26 @@
+{
+  "request": "POST /api/booking/check-ins",
+  "signed": true,
+  "role": "gate",
+  "json": {
+    "eventId": "00000000-0000-4000-8000-000000000049",
+    "gate": "Portão A",
+    "code": "code-2"
+  },
+  "status": 200,
+  "contentType": "application/json",
+  "body": {
+    "result": "INVALID",
+    "reason": "Este ingresso é de outro evento.",
+    "ticketId": "00000000-0000-4000-8000-000000000034",
+    "eventId": "00000000-0000-4000-8000-000000000001",
+    "eventTitle": "Forró do Sertão",
+    "startsAt": "2035-03-18T01:00:00Z",
+    "sectorName": null,
+    "row": null,
+    "number": null,
+    "ticketType": null,
+    "checkedInAt": null,
+    "checkedInGate": null
+  }
+}

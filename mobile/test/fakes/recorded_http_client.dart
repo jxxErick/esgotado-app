@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:soldout/data/models/token_api_model.dart';
 
 import 'fake_keycloak.dart';
 
@@ -18,6 +19,9 @@ class Recording({
 
   /// Whether someone was in.
   required final bool isSigned,
+
+  /// Whether that someone works at the gate.
+  required final bool isOfTheGate,
 
   /// What made it safe to ask again.
   required final String? key,
@@ -66,6 +70,7 @@ class Recording({
         address: Uri.parse(address),
         after: _textOf(recording['after']),
         isSigned: recording['signed'] == true,
+        isOfTheGate: recording['role'] == 'gate',
         key: _textOf(recording['key']),
         pass: _textOf(recording['pass']),
         form: switch (recording['form']) {
@@ -86,21 +91,30 @@ class Recording({
   String get text => switch (body) {
     null => '',
     final String text => text,
-    {'id_token': final Map<String, Object?> claims} &&
+    {
+          'access_token': final Map<String, Object?> access,
+          'id_token': final Map<String, Object?> id,
+        } &&
         final Map<String, Object?> login =>
-      jsonEncode({...login, 'id_token': FakeKeycloak.tokenOf(claims)}),
+      jsonEncode({
+        ...login,
+        'access_token': FakeKeycloak.tokenOf(access),
+        'id_token': FakeKeycloak.tokenOf(id),
+      }),
     final json => jsonEncode(json),
   };
 
-  bool isOf(http.BaseRequest request) =>
-      request.method == method &&
-      request.url.path == address.path &&
-      mapEquals(request.url.queryParameters, address.queryParameters) &&
-      request.headers.containsKey(HttpHeaders.authorizationHeader) ==
-          isSigned &&
-      request.headers['Idempotency-Key'] == key &&
-      request.headers['X-Queue-Pass'] == pass &&
-      _hasTheBodyOf(request);
+  bool isOf(http.BaseRequest request) {
+    final token = request.headers[HttpHeaders.authorizationHeader];
+    return request.method == method &&
+        request.url.path == address.path &&
+        mapEquals(request.url.queryParameters, address.queryParameters) &&
+        (token != null) == isSigned &&
+        TokenApiModel(token ?? '').roles.contains('gate') == isOfTheGate &&
+        request.headers['Idempotency-Key'] == key &&
+        request.headers['X-Queue-Pass'] == pass &&
+        _hasTheBodyOf(request);
+  }
 
   bool _hasTheBodyOf(http.BaseRequest request) {
     final sent = request is http.Request ? request.body : '';

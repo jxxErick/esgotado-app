@@ -1,0 +1,17 @@
+{
+  "request": "POST /api/booking/check-ins",
+  "signed": true,
+  "json": {
+    "eventId": "00000000-0000-4000-8000-000000000049",
+    "gate": "Portão A",
+    "code": "code-4"
+  },
+  "status": 403,
+  "contentType": "application/problem+json;charset=UTF-8",
+  "body": {
+    "type": "urn:soldout:problem:forbidden",
+    "title": "Acesso negado",
+    "status": 403,
+    "detail": "Sua conta não tem permissão para isso."
+  }
+}

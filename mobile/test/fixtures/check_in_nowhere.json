@@ -1,0 +1,18 @@
+{
+  "request": "POST /api/booking/check-ins",
+  "signed": true,
+  "role": "gate",
+  "json": {
+    "eventId": "00000000-0000-4000-8000-000000000000",
+    "gate": "Portão A",
+    "code": "code-0"
+  },
+  "status": 404,
+  "contentType": "application/problem+json",
+  "body": {
+    "detail": "Não há vendas abertas para esse evento.",
+    "status": 404,
+    "title": "Não encontrado",
+    "type": "urn:soldout:problem:not-found"
+  }
+}

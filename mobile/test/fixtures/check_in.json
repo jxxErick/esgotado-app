@@ -1,0 +1,26 @@
+{
+  "request": "POST /api/booking/check-ins",
+  "signed": true,
+  "role": "gate",
+  "json": {
+    "eventId": "00000000-0000-4000-8000-000000000049",
+    "gate": "Portão A",
+    "code": "code-4"
+  },
+  "status": 200,
+  "contentType": "application/json",
+  "body": {
+    "result": "VALID",
+    "reason": null,
+    "ticketId": "00000000-0000-4000-8000-000000000050",
+    "eventId": "00000000-0000-4000-8000-000000000049",
+    "eventTitle": "Riso Solto",
+    "startsAt": "2035-04-13T23:30:00Z",
+    "sectorName": "Plateia",
+    "row": "A",
+    "number": 1,
+    "ticketType": "FULL",
+    "checkedInAt": "2035-03-18T00:05:00Z",
+    "checkedInGate": "Portão A"
+  }
+}

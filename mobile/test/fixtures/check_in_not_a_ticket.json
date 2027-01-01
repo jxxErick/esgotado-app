@@ -1,0 +1,26 @@
+{
+  "request": "POST /api/booking/check-ins",
+  "signed": true,
+  "role": "gate",
+  "json": {
+    "eventId": "00000000-0000-4000-8000-000000000049",
+    "gate": "Portão A",
+    "code": "code-0"
+  },
+  "status": 200,
+  "contentType": "application/json",
+  "body": {
+    "result": "INVALID",
+    "reason": "Este QR não é um ingresso do Esgotado: pode ser falso ou ter sido alterado.",
+    "ticketId": null,
+    "eventId": null,
+    "eventTitle": null,
+    "startsAt": null,
+    "sectorName": null,
+    "row": null,
+    "number": null,
+    "ticketType": null,
+    "checkedInAt": null,
+    "checkedInGate": null
+  }
+}
