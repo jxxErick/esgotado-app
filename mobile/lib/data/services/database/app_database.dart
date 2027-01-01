@@ -30,6 +30,14 @@ class AppDatabase extends _$AppDatabase {
     );
   }
 
+  /// Whatever is being written gets to the end first: this waits for its turn,
+  /// and has nothing to do in it.
+  @override
+  Future<void> close() async {
+    await transaction(() async {});
+    await super.close();
+  }
+
   @override
   int get schemaVersion => 5;
 

@@ -109,6 +109,20 @@ void main() {
       });
     });
 
+    test('what is being written gets to the end before it closes', () async {
+      final database = await AppDatabase.open(file, key: key);
+      final writing = database.transaction(
+        () => database
+            .into(database.settings)
+            .insert(SettingsCompanion.insert(name: 'city', value: 'Recife')),
+      );
+
+      await database.close();
+
+      await writing;
+      expect(await read(key: key), ['Recife']);
+    });
+
     test('with another key, it starts empty', () async {
       await write('João Pessoa', key: key);
 
