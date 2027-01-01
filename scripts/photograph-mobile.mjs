@@ -192,7 +192,8 @@ const android = {
   async putAway(notice) {
     adb("shell", "input keyevent HOME");
     await until("o app fechado", () => {
-      adb("shell", `am kill ${APP}`);
+      // With no user in it, Android 7 does nothing, and says nothing
+      adb("shell", `am kill --user 0 ${APP}`);
       return pidOnAndroid() === "";
     });
     adb("shell", "input keyevent SLEEP");
