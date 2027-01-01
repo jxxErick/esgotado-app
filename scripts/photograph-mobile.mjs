@@ -235,7 +235,7 @@ const android = {
 
   /** The page of the app in the settings: every Android has one, with the icon and the name. */
   async showIcon() {
-    await find(ITS_SETTINGS, withName("Esgotado Demo"), "Esgotado Demo");
+    await find(ITS_SETTINGS, withWords("Esgotado Demo"), "Esgotado Demo");
   },
 
   names: () => thingsOnAndroid().flatMap(({ names }) => names),
@@ -432,12 +432,12 @@ function withWords(words) {
 }
 
 /**
- * To be touched, so a button that is off does not do. After its own name, a thing tells what else is written on it.
- * Before Android 9, an icon starts with a new line.
+ * To be touched: a button that is off does not do, nor does a text that says the same. After its own name, a thing tells
+ * what else is written on it. Before Android 9, an icon starts with a new line.
  */
 function withName(wanted) {
   const isIt = (name) => name.startsWith(wanted) && /^($|[,.]|&#10;)/.test(name.slice(wanted.length));
-  return ({ names, isOff }) => !isOff && names.some((name) => isIt(name.replace(/^(&#10;)+/, "")));
+  return ({ names, hears }) => hears && names.some((name) => isIt(name.replace(/^(&#10;)+/, "")));
 }
 
 function openOnAndroid({ open }) {
@@ -480,7 +480,7 @@ function thingsOnAndroid() {
       moves: node.scrollable === "true",
       // Neither, when it is no switch
       isOn: node.checkable === "true" ? node.checked === "true" : undefined,
-      isOff: node.enabled === "false",
+      hears: node.clickable === "true" && node.enabled === "true",
       isField: node.class === "android.widget.EditText",
     };
   });
