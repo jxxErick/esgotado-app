@@ -13,7 +13,7 @@ void withoutInternet() =>
       await waitFor(named('Noite do Rock'));
       await touch(tester, find.text('Conta'));
       await touch(tester, find.text('Entrar'));
-      await waitFor(find.text('Sair deste aparelho'));
+      await waitFor(find.text('Meus pedidos'));
       await touch(tester, find.text('Ingressos'));
       await waitFor(named('Guardados neste aparelho'));
       await photo(tester, 'carteira');
