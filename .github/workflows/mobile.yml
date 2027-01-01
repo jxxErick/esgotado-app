@@ -141,16 +141,6 @@ jobs:
         timeout-minutes: 45
         working-directory: .
         run: node scripts/run-mobile-journeys.mjs photos/iphone-jornadas
-      # the letters of the photos came out torn once, in stripes: only the system knows if the graphics gave up
-      - name: What the graphics of the iPhone complained about
-        if: ${{ !cancelled() }}
-        continue-on-error: true
-        timeout-minutes: 5
-        working-directory: .
-        run: >-
-          xcrun simctl spawn booted log show --last 1h --style compact --predicate
-          'process == "Runner" AND (eventMessage CONTAINS[c] "impeller" OR eventMessage CONTAINS[c] "command buffer")'
-          | tail -40
       - uses: actions/upload-artifact@v7
         if: always()
         with:
