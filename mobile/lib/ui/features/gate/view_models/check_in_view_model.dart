@@ -25,7 +25,7 @@ class CheckInViewModel({
 
   /// How long a QR has to be away to count again. Before that, it is the same
   /// person still holding the phone up.
-  static const _away = Duration(seconds: 3);
+  static const away = Duration(seconds: 3);
 
   /// With no answer the person is told to read it again, and is in a hurry.
   static const _awayWithNoAnswer = Duration(seconds: 1);
@@ -43,7 +43,7 @@ class CheckInViewModel({
     if (_seen[code] case (at: _, :final away)) {
       _seen[code] = (at: now, away: away);
     } else if (!state.isChecking) {
-      _seen[code] = (at: now, away: _away);
+      _seen[code] = (at: now, away: away);
       unawaited(_read(code));
     }
   }
@@ -63,7 +63,7 @@ class CheckInViewModel({
     // It may have been away all this time, and back just now.
     _seen[code] = (
       at: _time.elapsed,
-      away: answer is UnansweredCheckIn ? _awayWithNoAnswer : _away,
+      away: answer is UnansweredCheckIn ? _awayWithNoAnswer : away,
     );
     state = state.copyWith(
       isChecking: false,
