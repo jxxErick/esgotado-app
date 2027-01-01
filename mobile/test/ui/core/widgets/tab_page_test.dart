@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:soldout/ui/core/widgets/bottom_area.dart';
 import 'package:soldout/ui/core/widgets/tab_page.dart';
 
 import '../../for_everyone.dart';
@@ -81,6 +82,25 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(asked, 1);
+  });
+
+  testWidgets('what moves the screen forward never rolls away', (tester) async {
+    await pumpScreen(
+      tester,
+      const TabPage(
+        title: 'Portaria',
+        bottom: BottomArea(child: Text('Começar')),
+        children: [SizedBox(height: 900), Text('o fim')],
+      ),
+    );
+    expect(find.text('Começar').hitTestable(), findsOneWidget);
+
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -2000));
+    await tester.pumpAndSettle();
+
+    final bottom = tester.getRect(find.byType(BottomArea));
+    expect(bottom.bottom, 640);
+    expect(tester.getRect(find.text('o fim')).bottom, lessThan(bottom.top));
   });
 
   group('the footer', () {

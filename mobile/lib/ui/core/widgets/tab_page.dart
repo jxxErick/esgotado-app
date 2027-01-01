@@ -14,6 +14,9 @@ class const TabPage({
   /// Goes at the end, down at the bottom of the screen when there is room.
   final Widget? footer,
 
+  /// What moves the screen forward, always in sight.
+  final Widget? bottom,
+
   /// Asks for a newer page, when there is somebody to ask. Even a short one can
   /// be pulled.
   final RefreshCallback? onRefresh,
@@ -21,6 +24,7 @@ class const TabPage({
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
+    bottomNavigationBar: bottom,
     body: SafeArea(
       bottom: false,
       child: switch (onRefresh) {

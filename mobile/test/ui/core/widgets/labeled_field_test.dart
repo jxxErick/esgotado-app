@@ -33,6 +33,12 @@ Future<void> main() async {
           onPressed: () {},
         ),
       ),
+      'a part of the page': LabeledField(
+        label: 'Nome do portão',
+        help: 'Aparece para quem ler o mesmo ingresso em outro portão.',
+        isSection: true,
+        controller: TextEditingController(text: 'Portão B'),
+      ),
       'larger letters': MediaQuery.withClampedTextScaling(
         minScaleFactor: 2,
         child: LabeledField(
@@ -91,6 +97,22 @@ Future<void> main() async {
     });
   }
 
+  testWidgets('takes no more than it was told to', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.of(.android),
+        home: const Scaffold(body: LabeledField(label: 'Nome', longest: 4)),
+      ),
+    );
+
+    await tester.enterText(find.byType(TextField), 'Ana1');
+    expect(find.text('Ana1'), findsOneWidget);
+
+    // Four drawings, and eight letters for the server.
+    await tester.enterText(find.byType(TextField), '🎸🎸🎸🎸');
+    expect(find.text('Ana1'), findsOneWidget);
+  });
+
   testWidgets('a screen reader hears the name, the text and the error as one', (
     tester,
   ) async {
@@ -100,6 +122,7 @@ Future<void> main() async {
         home: Scaffold(
           body: LabeledField(
             label: 'Cupom',
+            help: 'Vale para todos os ingressos.',
             controller: TextEditingController(text: 'ROCK10'),
             error: 'Este cupom venceu.',
           ),
@@ -110,7 +133,7 @@ Future<void> main() async {
     expect(
       tester.getSemantics(find.byType(TextField)),
       isSemantics(
-        label: 'Cupom\nEste cupom venceu.',
+        label: 'Cupom\nVale para todos os ingressos.\nEste cupom venceu.',
         value: 'ROCK10',
         isTextField: true,
         hasTapAction: true,

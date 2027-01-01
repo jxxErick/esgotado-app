@@ -1,7 +1,9 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:soldout/ui/core/theme/app_colors.dart';
 import 'package:soldout/ui/core/theme/app_metrics.dart';
 import 'package:soldout/ui/core/theme/app_text.dart';
+import 'package:soldout/ui/core/widgets/lettering.dart';
 
 /// A field with its name above, where it can still be read while typing.
 ///
@@ -11,8 +13,14 @@ class const LabeledField({
   required final String label,
   final TextEditingController? controller,
 
+  /// What becomes of what is typed here.
+  final String? help,
+
   /// How to fix what was typed.
   final String? error,
+
+  /// Counted as the server does, where an emoji takes two or more.
+  final int? longest,
   final ValueChanged<String>? onChanged,
   final ValueChanged<String>? onSubmitted,
 
@@ -21,6 +29,9 @@ class const LabeledField({
 
   /// A code, that no dictionary knows.
   final bool isCode = false,
+
+  /// The field is a part of the page by itself, and its name is the title.
+  final bool isSection = false,
 
   /// Does something with what was typed. It goes at the end of the field or,
   /// when the letters are large, below it.
@@ -37,10 +48,12 @@ class const LabeledField({
       spacing: AppSpacing.sm,
       children: [
         ExcludeSemantics(
-          child: Text(
-            label,
-            style: support.strong.copyWith(color: AppColors.ink),
-          ),
+          child: isSection
+              ? Lettering(label, style: AppText.section)
+              : Text(
+                  label,
+                  style: support.strong.copyWith(color: AppColors.ink),
+                ),
         ),
         if (action == null || isLarge)
           _field(context)
@@ -55,6 +68,8 @@ class const LabeledField({
               ],
             ),
           ),
+        if (help case final help?)
+          ExcludeSemantics(child: Text(help, style: support)),
         if (error case final error?)
           ExcludeSemantics(
             child: Text(error, style: support.copyWith(color: AppColors.red)),
@@ -63,6 +78,11 @@ class const LabeledField({
       ],
     );
   }
+
+  static TextInputFormatter _upTo(int length) =>
+      TextInputFormatter.withFunction(
+        (before, after) => after.text.length > length ? before : after,
+      );
 
   /// Between the keyboard and the line where the person types. What is wrong
   /// goes there, in up to two lines, and it is said while the keyboard is up.
@@ -77,7 +97,7 @@ class const LabeledField({
         .inputDecorationTheme;
     return MergeSemantics(
       child: Semantics(
-        label: [label, ?error].join('\n'),
+        label: [label, ?help, ?error].join('\n'),
         liveRegion: error != null,
         child: TextField(
           controller: controller,
@@ -86,7 +106,8 @@ class const LabeledField({
           autofocus: autofocus,
           autocorrect: !isCode,
           enableSuggestions: !isCode,
-          textCapitalization: isCode ? .characters : .none,
+          textCapitalization: isCode ? .characters : .words,
+          inputFormatters: [if (longest case final longest?) _upTo(longest)],
           scrollPadding: .fromLTRB(20, 20, 20, _roomBelow(context)),
           decoration: error == null
               ? const InputDecoration()

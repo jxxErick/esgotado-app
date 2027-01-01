@@ -3,6 +3,7 @@ import 'package:soldout/ui/core/theme/app_colors.dart';
 import 'package:soldout/ui/core/theme/app_metrics.dart';
 import 'package:soldout/ui/core/theme/app_motion.dart';
 import 'package:soldout/ui/core/theme/app_text.dart';
+import 'package:soldout/ui/core/widgets/radio_paper.dart';
 
 typedef Way<T> = ({T value, String label});
 
@@ -51,37 +52,16 @@ class const TwoWayChoice<T>({
 }
 
 class const _Half<T>({required final Way<T> way, required final bool isOn})
-    extends StatefulWidget {
+    extends StatelessWidget {
   @override
-  State<_Half<T>> createState() => _HalfState<T>();
-}
-
-class _HalfState<T> extends State<_Half<T>> {
-  final _focus = FocusNode();
-
-  @override
-  void dispose() {
-    _focus.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => RawRadio<T>(
-    value: widget.way.value,
-    groupRegistry: RadioGroup.maybeOf<T>(context),
-    enabled: widget.isOn,
-    toggleable: false,
-    focusNode: _focus,
-    autofocus: false,
-    mouseCursor: const WidgetStatePropertyAll(SystemMouseCursors.click),
-    builder: (context, radio) => _paper(context, radio.states),
-  );
+  Widget build(BuildContext context) =>
+      RadioPaper(value: way.value, isOn: isOn, builder: _paper);
 
   Widget _paper(BuildContext context, Set<WidgetState> states) {
     final isChosen = states.contains(WidgetState.selected);
     final (paper, words) = switch (isChosen) {
-      true => (widget.isOn ? AppColors.ink : AppColors.inkSoft, AppColors.card),
-      false when !widget.isOn => (AppColors.sand, AppColors.inkSoft),
+      true => (isOn ? AppColors.ink : AppColors.inkSoft, AppColors.card),
+      false when !isOn => (AppColors.sand, AppColors.inkSoft),
       false => (
         states.contains(WidgetState.pressed) ? AppColors.sand : AppColors.card,
         AppColors.ink,
@@ -108,7 +88,7 @@ class _HalfState<T> extends State<_Half<T>> {
         ),
       ),
       child: Text(
-        widget.way.label,
+        way.label,
         style: AppText.supportOf(context).strong.copyWith(color: words),
         textAlign: .center,
       ),

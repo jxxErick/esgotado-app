@@ -21,6 +21,7 @@ enum AppIcon(final IconData _android, final IconData _iPhone) {
   options(Icons.expand_more, CupertinoIcons.chevron_down),
   place(Icons.place_outlined, CupertinoIcons.placemark),
   problem(Icons.error_outline, CupertinoIcons.exclamationmark_circle),
+  scan(Icons.qr_code_scanner, CupertinoIcons.qrcode_viewfinder),
   search(Icons.search, CupertinoIcons.search),
   seats(Icons.apps, CupertinoIcons.square_grid_2x2),
   share(Icons.share_outlined, CupertinoIcons.share),
