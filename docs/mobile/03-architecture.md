@@ -35,7 +35,7 @@ Conferidas em 24/12/2026 no site do Flutter e no pub.dev.
 | O quê | Versão | Observação |
 |---|---|---|
 | Flutter, Dart | 3.50.4, 3.14.4 | Fixada com o `fvm` em `.fvmrc`, a mesma no PC e no CI |
-| Android | 7.0 (API 24) até a 17 (API 37) | O mínimo do Flutter 3.50 |
+| Android | 7.0 (API 24) até a 17 (API 37) | O mínimo do Flutter 3.50. Compila com a 37, uma a mais que o Flutter pede, por causa do pacote dos avisos |
 | iOS | 15 até 27 | Idem |
 
 | Para quê | Pacote | Por que este |
@@ -75,17 +75,19 @@ A árvore completa, com o nome de cada tipo de classe, está nos [padrões, §1]
 
 **Os repositórios**, um por assunto do servidor: `EventRepository`, `SeatRepository`, `HoldRepository`, `WaitingRoomRepository`, `OrderRepository`, `TicketRepository`, `CheckInRepository`. E os do aparelho: `SessionRepository` (login), `PendingRepository` (§10), `NoticeRepository` (avisos agendados, §9), `SettingsRepository`.
 
-**Os use cases** são cinco, porque só cinco regras juntam repositórios:
+**Os use cases** são sete, porque só sete regras juntam repositórios:
 
 | Use case | Junta |
 |---|---|
+| `FollowLineUseCase` | Fila, evento e pendência: cada resposta da fila atualiza a barra e o aviso da vez |
 | `HoldSeatsUseCase` | Passe da fila, reserva e pendência |
 | `PlaceOrderUseCase` | Pedido e pendência |
-| `CheckPendingUseCase` | Pendência, reserva e pedido (e a fila, no A6): o que foi feito do que ficou pela metade |
-| `ScheduleTurnNoticeUseCase` | Fila, ajustes e avisos |
+| `CheckPendingUseCase` | Pendência, reserva, pedido, ingressos e fila: o que foi feito do que ficou pela metade |
+| `ScheduleTurnNoticeUseCase` | Pendência, ajustes e avisos: um aviso para cada fila em que a pessoa está, se ela quer e o celular deixa |
+| `RemindOfEventsUseCase` | Ingressos, ajustes e avisos: o lembrete de cada evento |
 | `SignOutUseCase` | Login, ingressos, pendências e avisos: apaga tudo |
 
-Cada um nasce no marco em que passa a ter o que juntar. O `SignOutUseCase` é do A3, porque sair da conta precisa esquecer também a reserva aberta e a escolha; os três da compra são do A4, com a pendência.
+Cada um nasce no marco em que passa a ter o que juntar. O `SignOutUseCase` é do A3, porque sair da conta precisa esquecer também a reserva aberta e a escolha; os três da compra são do A4, com a pendência; os da fila e dos avisos, do A6. O plano tinha cinco. O `FollowLineUseCase` apareceu porque a tela da fila, a barra e a reserva fazem a mesma pergunta, e a resposta tem que valer para as três; o do lembrete, porque o ingresso não tem nada a ver com a fila.
 
 ## 4. O estado da tela
 
@@ -269,16 +271,22 @@ toque no aviso ──► pergunta ao servidor ──► ADMITTED: abre o mapa
 
 - **Com o app aberto**, pergunta quando o servidor mandou (`retryAfterSeconds`, no máximo 30 s), nem antes nem depois. Esse número já existe para 5.000 telas não perguntarem juntas.
 - **Em segundo plano não pergunta nada.** Ao voltar, pergunta na hora.
-- **Um aviso por evento.** O novo substitui o antigo; entrar na vez com o app aberto cancela.
-- **Reiniciar o celular não perde o aviso:** o pacote agenda de novo na partida do Android; no iPhone quem guarda é o sistema.
+- **Um aviso por evento.** O novo substitui o antigo; entrar na vez com o app aberto cancela. Para o celular cada aviso é um número. Ele sai do tipo e do id do evento por uma conta fixa (FNV-1a), porque o `hashCode` do Dart não promete ser o mesmo depois que o app fecha.
+- **A hora é a do servidor, e o despertador é o do celular.** Um celular adiantado 3 minutos tocaria antes da vez. O `ServerClock` diz a que horas daquele relógio a hora do servidor chega. O pacote só conhece segundos inteiros e corta o resto, e por isso a hora vai arredondada para cima.
+- **Reiniciar o celular não perde o aviso:** o pacote agenda de novo na partida do Android; no iPhone quem guarda é o sistema. O que perde é "Forçar parada", nos ajustes do Android, que cancela tudo do app até ele ser aberto.
 - **O passe fica só na memória.** Se o app for fechado, a mesma pergunta traz o mesmo passe de volta enquanto ele valer. No banco fica só a hora em que vence.
+- **Quem perdeu a vez e quem nunca entrou recebem o mesmo 404.** A diferença é o app que sabe, pela hora em que o passe vencia, e só ao primeiro ele diz "Seu passe venceu às 10:35".
+- **O lembrete do evento** usa a mesma porta de saída, com hora folgada. É refeito a cada mudança na carteira, e o de um ingresso já usado sai.
+- **No Android são dois canais**, a vez na fila e o dia do evento, que a pessoa silencia nos ajustes um sem o outro. Um canal silenciado conta como permissão negada.
 
 | Permissão | Quando | Sem ela |
 |---|---|---|
 | Notificações (iPhone; Android 13 em diante) | No toque em "Avise quando for a minha vez" | Não há aviso. A tela diz a que horas voltar |
 | Alarmes e lembretes (vem desligada no Android 14 em diante) | Logo depois, com a explicação | O aviso é agendado sem hora exata e pode atrasar 1 hora ou mais. A tela diz isso |
 
-O app confere as duas toda vez que a tela da fila abre, porque a pessoa pode desligar nos ajustes.
+O app confere as duas toda vez que a tela da fila ou a Conta abre, e quando ele volta para a frente, porque a pessoa pode desligar nos ajustes.
+
+**A escolha tem três respostas**, e não duas: quer, não quer e nunca disse. A vez na fila só toca para quem pediu. O lembrete toca para quem nunca disse, desde que o celular já deixe avisar, e a carteira oferece a quem o celular nunca perguntou. O que aparece na tela não é a escolha, é o que vai acontecer: quem pediu e bloqueou nos ajustes vê a chave desligada.
 
 ## 10. A compra e o que ficou pendente
 
@@ -304,6 +312,8 @@ Ao abrir o app, a barra mostra o que está no banco e o `CheckPendingUseCase` co
 |---|---|---|
 | Pedido por pagar | A cada 5 s, com a barra à vista | Só quando o servidor diz como acabou: o dinheiro pode ter chegado no último segundo |
 | Reserva sem pedido | No fim do prazo dela, porque até lá quem mexe nela é a própria pessoa | No fim do prazo, mesmo sem internet |
+| Lugar na fila | Quando o servidor mandou, como na tela da fila | Quando a vez chega e ele vira passe, ou quando a fila fecha |
+| Passe | No fim do prazo dele | No fim do prazo, mesmo sem internet, ou quando vira reserva |
 | De outra pessoa, ou que o servidor não conhece | | Na hora, sem dizer nada |
 
 Voltar para o app, ou para as abas, também pergunta. Com outra tela por cima, a barra para.
@@ -435,7 +445,7 @@ E, antes de tudo isso, um servidor de verdade: domínio com HTTPS, o Keycloak ex
 
 | Risco | O que fazer |
 |---|---|
-| Problema que só aparece no iPhone, sem iPhone nem Mac na mesa | Jornadas e prints no simulador a cada push. Nenhum código em Swift nosso, só configuração |
+| Problema que só aparece no iPhone, sem iPhone nem Mac na mesa | Jornadas e prints no simulador a cada push. De Swift nosso existe uma linha só, a que entrega ao app o toque num aviso |
 | O mapa de 5.000 lugares não chegar a 16 ms num celular mediano | Medir no marco do mapa, antes de construir por cima dele. O plano B está no §8 |
 | Fabricante que mata alarmes para poupar bateria | A tela da fila diz a hora da vez e não promete o que não controla |
 | Pacote que ainda usa o Material antigo | O Flutter tem uma ponte para isso (`MaterialUiCompatibilityBridge`). A lista de pacotes é curta de propósito |
@@ -443,5 +453,6 @@ E, antes de tudo isso, um servidor de verdade: domínio com HTTPS, o Keycloak ex
 | Emulador do CI lento ou instável | Só quatro jornadas rodam nele. O resto é teste de unidade e de tela, sem aparelho |
 | O login de verdade não roda no CI, porque a stack inteira não cabe ao lado do emulador | Conferir no PC, no fim de cada marco que mexe nele. As jornadas do CI usam a demonstração |
 | O login com o Keycloak nunca foi feito num iPhone: a demonstração entra sem abrir página | A janela do sistema, a volta para o app e a troca do código são provadas no simulador a cada push, com uma página de mentira no lugar do Keycloak (TA4.7). Falta fazer com o de verdade, no primeiro iPhone que aparecer. Até lá, não dizer que funciona com ele |
+| Ninguém tocou ainda em "Permitir" num iPhone, nem abriu o app por um aviso: as duas coisas são do sistema, e de dentro do app não se alcançam | O teste do simulador agenda um aviso silencioso, que dispensa a permissão, e confere a hora e o texto. A janela da permissão sai na foto. O resto fica para o primeiro iPhone que aparecer, e até lá não dizer que funciona nele |
 | "Criar conta" com alguém já dentro do site, no mesmo navegador do Android: o Keycloak recusa e diz que há outro usuário autenticado | Sair do site naquele navegador, ou usar "Entrar", que deixa recomeçar com outra conta. No iPhone não acontece, porque a janela não guarda sessão |
 | A demonstração se afastar da API | As respostas dela são gravadas da stack de verdade e comparadas no teste de contrato |

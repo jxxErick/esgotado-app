@@ -180,19 +180,27 @@ O caminho do aviso, na primeira vez:
 
 1. A pessoa toca em "Avise quando for a minha vez".
 2. O sistema pede para mandar notificações (iPhone, e Android 13 em diante).
-3. No Android 14 em diante falta mais uma permissão, "Alarmes e lembretes", que vem desligada. Uma folha explica antes de abrir os ajustes: "Sem ela, o Android pode atrasar o aviso em 1 hora ou mais, e o seu passe vale 15 minutos."
+3. No Android 14 em diante falta mais uma permissão, "Alarmes e lembretes", que vem desligada. Uma folha explica antes de abrir os ajustes: "Sem ela, ele pode atrasar o aviso em 1 hora ou mais, e o seu passe vale 15 minutos." Quem toca em "Deixar assim" fica com o aviso, e a tela diz que ele pode atrasar.
 4. O botão vira "Aviso ligado para as 10:20", com "Desligar" ao lado.
+
+A escolha vale também para as próximas filas, e a mesma chave está na aba Conta (T11).
+
+**O aviso** diz "Chegou a sua vez: Noite do Rock" e "Você tem até as 10:35 para escolher e reservar.", com o botão "Escolher assentos". Tocar nele ou no resto dá no mesmo: o app pergunta ao servidor, e o mapa só abre se ele disser que a vez chegou.
 
 | Estado | O que aparece |
 |---|---|
-| Entrando | "Entrando na fila…" no lugar do número |
+| Entrando | "Entrando na fila…" no lugar do número, e no canhoto "A hora da sua vez aparece aqui." |
 | Falta pouco (até 2 min) | Sem oferta de aviso: "É já. Fique por aqui." |
 | Chegou a vez, tela aberta | Vibra e o mapa abre sozinho |
-| Chegou a vez, app fechado | A notificação "Chegou a sua vez: Noite do Rock", com até que horas vale |
+| Chegou a vez, app fechado | O aviso, com até que horas o passe vale |
 | Chegou a vez, em outra tela | A barra de pendência muda e vibra |
-| A pessoa disse não à permissão | "Volte às 10:20, ou deixe o app aberto nesta tela." e um atalho para os ajustes |
+| A pessoa disse não à permissão | "Os avisos estão bloqueados neste celular. Volte às 10:20, ou deixe o app aberto nesta tela." e "Abrir os ajustes" |
+| Só falta a permissão de alarmes | "Aviso ligado para as 10:20", e embaixo "O Android pode atrasar o aviso em 1 hora ou mais, e o seu passe vale 15 minutos." e "Deixar avisar na hora" |
 | Sem internet | O último número, com a hora dele, e "Seu lugar continua guardado." |
 | Passe vencido sem uso | "Seu passe venceu às 10:35. Quer entrar na fila de novo?", avisando que volta para o fim |
+| Quem abre o endereço sem estar na fila | "Você não está na fila deste evento" e "Entrar na fila". A tela não pega um lugar sozinha |
+| A fila fechou | O motivo que veio do servidor e "Voltar ao evento" |
+| Sem login | "Entre para ver o seu lugar na fila." e "Entrar" |
 
 A hora muda quando o servidor responde, e o aviso agendado muda junto.
 
@@ -249,6 +257,9 @@ O próximo evento é um cartaz; os outros, ingressos em lista; os que passaram f
 | Só de eventos que passaram | "Nenhum evento pela frente." e "Ver eventos", com os que passaram recolhidos embaixo |
 | Sem internet | Tudo igual, com a hora da última atualização. Não é erro, então não há aviso. Só quem puxa a lista ouve "Sem internet. Os ingressos guardados continuam valendo." |
 | Já usado | O canhoto vira `ink`: "Entrou às 20:14". Quando só parte entrou, "1 de 2 já entrou" |
+| O celular nunca perguntou se pode avisar | Embaixo do próximo evento: "Quer um lembrete no dia?", "O celular avisa 3 horas antes de cada evento, com o ingresso a um toque.", com "Quero" e "Não precisa" |
+
+**O lembrete** diz "Daqui a pouco: Noite do Rock" e "Às 21:00, Arena Recife.", com o botão "Abrir ingresso", que leva direto ao QR. Ele já vem ligado para quem deixou o app avisar da fila. Aos outros a carteira oferece uma vez só: qualquer resposta encerra a pergunta, e a chave fica na Conta. Ela também não aparece quando faltam menos de 3 horas, porque aí não há mais o que lembrar.
 
 Um evento só passa 12 horas depois de começar. O servidor não sabe a que horas ele termina, e ninguém pode perder o ingresso de vista no meio do show.
 
@@ -272,7 +283,9 @@ Setor, fileira e assento em letra de cartaz, e o QR com a largura toda. A tela v
 
 **Sem login:** "Entrar" e "Criar conta", que abrem a página do Keycloak no navegador do sistema, com uma linha que diz que a conta é a do site e que o app nunca vê a senha. **Com login:** o nome no título, o e-mail, pedidos e avisos. Nos dois casos, a versão do app e as licenças.
 
-**Sair** fica sozinho no pé da tela: "Sair deste aparelho" e, embaixo, o que isso apaga e o que continua ("Em outros aparelhos, você continua na conta."). Do site a tela não fala, porque no navegador do mesmo celular ele pode sair junto ([03 §7](03-architecture.md#7-login)). A tela volta às duas portas e avisa "Você saiu da conta neste aparelho."
+**Avisos** são duas chaves: "A sua vez na fila" ("Toca quando chega a hora de escolher os assentos") e "O dia do evento" ("Toca 3 horas antes de começar"). Uma chave só fica ligada quando o aviso vai mesmo sair. Ligar pede as mesmas permissões da fila (T6). Bloqueados nos ajustes do celular, elas aparecem desligadas, com "Os avisos estão bloqueados neste celular" e "Abrir os ajustes" embaixo. Sem a de alarmes, a da fila diz "Sem a permissão de alarmes, pode atrasar 1 hora ou mais".
+
+**Sair** fica sozinho no pé da tela: "Sair deste aparelho" e, embaixo, o que isso apaga (o login, os ingressos guardados e os avisos marcados) e o que continua ("Em outros aparelhos, você continua na conta."). Do site a tela não fala, porque no navegador do mesmo celular ele pode sair junto ([03 §7](03-architecture.md#7-login)). A tela volta às duas portas e avisa "Você saiu da conta neste aparelho."
 
 **Com um ingresso guardado que ainda vale, sair pergunta antes**, porque na porta do show pode não haver sinal para entrar de novo: "Sair deste aparelho?", "Os 2 ingressos guardados saem daqui também. Para abrir de novo, você vai precisar de internet e do seu login.", com "Sair" e "Ficar". Sem nenhum, ou só com usados e passados, não pergunta: entrar de novo resolve.
 
@@ -352,7 +365,7 @@ Com "reduzir movimento" ligado, tudo vira troca suave de 200 ms, e o canhoto já
 - **Tudo tem nome para o leitor de tela.** O assento é lido como "Fileira C, assento 7, R$ 180,00, livre". O cartão do evento é um botão só, lido na ordem título, data, local, preço.
 - **O mapa não é lido assento por assento.** São 5.000 botões invisíveis. Com o leitor ligado abre a lista (T5), e o mapa avisa que ela existe.
 - **O número do assento não segue a letra do sistema**, porque não caberia no quadrado. Quem precisa dele maior aproxima com dois dedos, até o dobro, ou usa a lista, que segue.
-- **O que muda sozinho é anunciado** sem roubar o foco: a posição na fila (só quando anda um lote), o assento perdido, o código do Pix que chegou, o pagamento aprovado e a resposta da portaria. A barra de pendência também, uma vez, quando aparece: quem reabre o app ouve o que ficou no meio. O relógio não é lido a cada segundo: avisa aos 5 minutos, a 1 minuto e no fim.
+- **O que muda sozinho é anunciado** sem roubar o foco: a posição na fila (só quando anda um lote), o aviso que ligou ou desligou, o assento perdido, o código do Pix que chegou, o pagamento aprovado e a resposta da portaria. A barra de pendência também, uma vez, quando aparece: quem reabre o app ouve o que ficou no meio. O relógio não é lido a cada segundo: avisa aos 5 minutos, a 1 minuto e no fim.
 - **Texto até 200%.** A área de baixo cresce até metade da tela; daí em diante ela rola por dentro.
 - **Alvos** de 44 px no iPhone e 48 px no Android, com 8 px entre eles.
 - **Teclado e controle externo:** a ordem do foco segue a da tela, e o foco se vê.

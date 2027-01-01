@@ -220,6 +220,7 @@ Só o `config/` conhece a coluna da direita.
 | Imagem (`alchemist`) | Canhoto, senha da fila, assentos e respostas da portaria | Todo push |
 | Banco | A migração de cada versão para a seguinte, e o arquivo ilegível sem a chave | Todo push |
 | Arquitetura | O §2 | Todo push |
+| Configuração | O que nenhum compilador confere: a volta do login, o backup desligado e o que os avisos pedem do Android e do iPhone | Todo push |
 | Jornada | As quatro abaixo, com a demonstração | Emulador e simulador, no CI |
 | Medida | Fluidez do mapa, com o `tool/measure_map.dart`, e tempo de partida (RNFM06 e RNFM07) | À mão, num Android de verdade |
 
@@ -230,13 +231,15 @@ Só o `config/` conhece a coluna da direita.
 3. **O app morreu no meio:** reserva, o app começa do zero com o mesmo banco, a barra leva de volta ao pagamento.
 4. **Portaria:** VÁLIDO, a segunda leitura JÁ USADO, e a leitura sem resposta que vira CONFIRA.
 
-**Cada sistema faz a jornada do seu jeito.** No Android, o roteiro das fotos (`scripts/photograph-mobile.mjs`) toca na tela por fora, como uma pessoa, e mata o processo de verdade (`am force-stop`) antes de abrir o app de novo. No iPhone, nada de fora toca na tela. Quem toca é o próprio app, com o `integration_test` do Flutter, e morrer ali é montar tudo outra vez, só com o que ficou gravado no aparelho. O `scripts/run-mobile-journeys.mjs` roda esse teste no simulador e guarda as fotos, que é o app quem tira: o Mac do CI leva de segundos a minutos para fotografar a tela, e o que era para sair na foto já teria passado.
+**Cada sistema faz a jornada do seu jeito.** No Android, o roteiro das fotos (`scripts/photograph-mobile.mjs`) toca na tela por fora, como uma pessoa, e mata o processo de verdade (`am force-stop`) antes de abrir o app de novo. É ele também que responde às janelas do sistema: a permissão dos avisos, do Android 13 em diante, e a dos alarmes, do 14 em diante. Na primeira jornada ele guarda o celular: fecha o app como o Android fecha quando falta memória (`am kill`), apaga a tela e só continua pelo aviso que chegar. No iPhone, nada de fora toca na tela. Quem toca é o próprio app, com o `integration_test` do Flutter, e morrer ali é montar tudo outra vez, só com o que ficou gravado no aparelho. O `scripts/run-mobile-journeys.mjs` roda esse teste no simulador e guarda as fotos, que é o app quem tira: o Mac do CI leva de segundos a minutos para fotografar a tela, e o que era para sair na foto já teria passado.
 
 **Sem internet, na demonstração, é um botão** da aba Conta, que as jornadas tocam como qualquer pessoa. O modo avião não serviria: a demonstração não usa a rede do celular, e perguntar ao sistema se há uma engana. O emulador em modo avião continua com o endereço de antes, e logo depois de ligar passa uns segundos sem nenhum. O modo avião de verdade se confere à mão, com o app real e a stack no ar.
 
 **O login no iPhone** também passa por ali, porque a demonstração entra sem abrir página. Um servidor dentro do próprio teste faz o papel do Keycloak: a página dele aparece na janela do sistema, espera a foto e volta sozinha para o app, que troca o código pelo login como faria com o verdadeiro. Essa janela o app não enxerga, então a foto dela é da tela inteira, e o teste só continua quando ela fica pronta.
 
-O `patrol`, que toca em janelas do sistema, estava nos planos e ficou para quando houver uma para tocar, como a permissão dos avisos (A6). A do login não pergunta nada, porque não guarda sessão. E ele pediria um alvo de teste escrito à mão no projeto do Xcode, sem um Mac para conferir.
+**O aviso no iPhone** tem um teste à parte, porque a janela da permissão é do sistema, e de dentro do app ninguém toca nela. O iPhone aceita um aviso silencioso sem perguntar nada: o teste agenda um e confere que ele chegou na hora, com o texto certo. A janela de verdade é a última coisa que as jornadas abrem, só para a foto, e fica lá.
+
+O `patrol`, que toca em janelas do sistema, estava nos planos e não entrou. No Android, quem toca nelas é o roteiro das fotos. No iPhone são duas: a do login não pergunta nada, porque não guarda sessão, e sobra a dos avisos. Por ela, o `patrol` pediria um alvo de teste escrito à mão no projeto do Xcode, sem um Mac para conferir.
 
 **Falso, não mock.** Cada interface de repositório tem um falso em `test/fakes/`, com comportamento de verdade e memória. `mocktail` só para classe de pacote que não dá para trocar de outro jeito.
 
@@ -252,7 +255,11 @@ O `patrol`, que toca em janelas do sistema, estava nos planos e ficou para quand
 
 **O que o leitor de tela emoldura também** (`EachOnItsOwn`). O Flutter pode juntar um texto ao que está em volta dele, e aí a moldura do leitor abraça os botões vizinhos como se fossem a mesma coisa. Com o que ele diz sozinho, como "Reconectando…", é pior: qualquer toque em volta repete o aviso. Nos dois casos, o texto precisa de um `Semantics(container: true)`. O nome de uma janela fica de fora da regra: ele é falado quando ela abre, e o leitor não para nele.
 
-**O que o leitor de tela diz sozinho, ele diz quando muda** (`SaidOnce`). Uma região sempre viva é falada de novo cada vez que uma pergunta fecha por cima dela, mesmo que já não seja verdade: depois de soltar o assento, o TalkBack ainda dizia "guardado para você".
+**O que o leitor de tela diz sozinho, ele diz quando muda** (`SaidOnce`). Uma região sempre viva é falada de novo cada vez que uma pergunta fecha por cima dela, mesmo que já não seja verdade: depois de soltar o assento, o TalkBack ainda dizia "guardado para você". O que muda embaixo de uma pergunta, ou de outro app, espera a página voltar e o leitor dizer onde está. E de duas novidades que chegam juntas o TalkBack pode falar uma só: ao fechar a folha dos alarmes, a fila que tinha andado calava o "Aviso ligado". Por isso a resposta ao que a pessoa fez (`isAnswer`) vem um segundo depois das outras.
+
+**E o teste ouve como o Android** (`ListeningReader`). Ele só fala o texto que muda enquanto a região está viva. Reavivar a região depois, com o texto já trocado, não diz nada, e o teste que só olhava a marca passava com o celular mudo. O texto que esperou a sua hora muda nela, por um espaço que ninguém vê nem ouve.
+
+**Um botão que dá lugar a outro continua o mesmo para o leitor.** "Avise quando for a minha vez" vira "Desligar", em outro canto da tela. Sem uma `GlobalKey` em comum o botão tocado some, o leitor perde o lugar e volta ao topo da página.
 
 **Nem tudo que lê a tela é leitor de tela** (`ScreenReaderService`). No Android, o Flutter liga o `accessibleNavigation` para qualquer serviço que olhe a tela, e um gerenciador de senhas olha: o mapa virava lista na frente de quem enxerga. Quem sabe a verdade é o Android, que diz se a tela está sendo explorada com o toque, como faz quem usa o TalkBack. O `app.dart` corrige o `MediaQuery` com essa resposta, e o resto do app pergunta a ele como sempre. No iPhone, o Flutter já acerta.
 
@@ -287,6 +294,8 @@ Roda quando `mobile/` muda. O `ci.yml` do backend ignora o app e os documentos d
 O Mac é um Intel porque faltam no GitHub os com processador Apple: o job esperava 15 minutos por um e era cancelado, sem rodar nada ([relato de outros projetos](https://github.com/actions/runner-images/issues/15291)). O Xcode e o iPhone simulado são os mesmos nos dois, e para voltar basta trocar o nome da máquina no `mobile.yml`. Vai ser preciso: o Flutter avisa que uma versão futura não compila mais em Mac com Intel.
 
 **Quem fotografa** é o `scripts/photograph-mobile.mjs`, que também roda no PC, com um emulador ligado. No Android ele acha cada coisa pelo nome, como o TalkBack, e toca nela. No simulador ninguém toca de fora, então o app abre de novo em cada endereço, e a versão de desenvolvimento conta o que um leitor de tela diria. A conta de quem já entrou e os assentos em lista não têm endereço próprio, então só saem no Android. A compra também não: no iPhone, as fotos dela vêm das jornadas (§6). A foto só sai com o texto certo na tela, e a tela parada.
+
+**Letra rasgada em tiras numa foto do iPhone** já apareceu uma vez, e não era do desenho: na rodada seguinte, com as mesmas telas, elas saíram inteiras. O suspeito é a placa de vídeo do Mac do CI. Se voltar, um passo do CI mostra do que ela reclamou.
 
 O CI fica vermelho se uma tela não abre, sai em branco ou igual a outra, e se o app fecha sozinho ou reclama no log. O que estava na tela quando o script desistiu fica em `erro.png`. O que é do emulador, e não do app, ele contorna: um aviso do sistema por cima, a tela travada, um comando sem resposta. Nada espera para sempre.
 

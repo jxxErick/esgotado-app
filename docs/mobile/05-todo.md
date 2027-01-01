@@ -1,6 +1,6 @@
 # Esgotado no celular — Plano de tarefas
 
-> **Versão:** 0.1 · **Data:** 24/12/2026 · **Status:** marcos A0 (24/12/2026), A1 (25/12/2026), A2 (26/12/2026), A3 (27/12/2026), A4 (29/12/2026) e A5 (30/12/2026) prontos; do A3 falta medir o mapa num celular de verdade
+> **Versão:** 0.1 · **Data:** 24/12/2026 · **Status:** marcos A0 (24/12/2026), A1 (25/12/2026), A2 (26/12/2026), A3 (27/12/2026), A4 (29/12/2026), A5 (30/12/2026) e A6 (01/01/2027) prontos; do A3 falta medir o mapa num celular de verdade
 > **Base:** [01-requirements.md](01-requirements.md) · [02-screens.md](02-screens.md) · [03-architecture.md](03-architecture.md) · [04-code-standards.md](04-code-standards.md)
 >
 > Legenda: `[ ]` a fazer · `[~]` em andamento · `[x]` feito · **(RFMxx)** = requisito atendido
@@ -31,7 +31,7 @@ A ordem segue a compra. O mapa vem cedo (A3) porque é a parte com mais chance d
 - [x] **TA1.4** Página do evento com a ação de baixo por situação e os lugares livres ao vivo: leitura do SSE, foto e stream juntos, reconexão e segundo plano **(RFM02, RNFM08 parte)**
 - [x] **TA1.5** Compartilhar e ver no mapa **(RFM03)**
 
-A leitura do SSE era do A3 e veio antes, porque a página do evento já conta os lugares ao vivo. Até o A6 ficar pronto, "Entrar na fila" só avisa: "Por enquanto a fila é pelo site. No app, ela chega em breve."
+A leitura do SSE era do A3 e veio antes, porque a página do evento já conta os lugares ao vivo. Até o A6, "Entrar na fila" só avisava: "Por enquanto a fila é pelo site. No app, ela chega em breve."
 
 ## Marco A2 — Login
 *Pronto quando:* entro pela página do Keycloak, fecho o app, volto no dia seguinte e continuo logado; saio, e o aparelho não guarda nada.
@@ -41,7 +41,7 @@ A leitura do SSE era do A3 e veio antes, porque a página do evento já conta os
 - [x] **TA2.3** Entrar no meio de uma ação e continuar de onde parou
 - [x] **TA2.4** Tela da conta, e sair apagando o login **(RFM25 parte)**
 
-Sair apaga o login e, desde o A4, a compra que ficou no meio. Os ingressos e os avisos entram nessa limpeza no marco em que nascem (A5 e A6). Até a carteira chegar, a aba Ingressos diz que eles estão no site.
+Sair apaga o login e, desde o A4, a compra que ficou no meio. Os ingressos e os avisos entraram nessa limpeza nos marcos em que nasceram (A5 e A6). Até a carteira chegar, a aba Ingressos dizia que eles estavam no site.
 
 Conferido no emulador com a stack local: entrar, criar conta, desistir, abrir de novo sem internet, sair, e o login encerrado pelo servidor. Ali apareceram dois jeitos de o Android perder o login na volta do navegador, que nenhum teste mostrava. A correção dos dois está no [03 §7](03-architecture.md#7-login). Ouvir a conta com o TalkBack mostrou mais dois defeitos, contados no [04 §6](04-code-standards.md#6-testes).
 
@@ -54,7 +54,7 @@ Conferido no emulador com a stack local: entrar, criar conta, desistir, abrir de
 - [x] **TA3.4** Escolha por lista, que abre primeiro com o leitor de tela **(RFM05)**
 - [x] **TA3.5** Reservar com `Idempotency-Key`, assento perdido, limite, reserva já aberta, soltar **(RFM06)**
 
-Neste marco o pagamento ainda era pelo site; ele veio para o app no A4. Em evento com fila o mapa abre para olhar, e "Entrar na fila" continua só avisando até o A6.
+Neste marco o pagamento ainda era pelo site; ele veio para o app no A4. Em evento com fila o mapa abria só para olhar, até o A6.
 
 Conferido no emulador com a stack local e um evento de 5.000 lugares: escolher dois assentos, perder um para outra pessoa, criar a conta no meio e voltar com a reserva feita, passar do limite, a reserva aberta em outro aparelho, soltar, a conexão que cai, e pagar no site e voltar. Um intermediário engoliu a resposta de uma reserva que o servidor já tinha feito: o app repetiu com a mesma chave, e a reserva continuou uma só. Escolher, reservar e soltar foram feitos também só com os gestos do TalkBack, e o mapa e a lista vistos com a letra em 200%.
 
@@ -71,7 +71,7 @@ Só ali apareceram quatro defeitos, já corrigidos: o mapa visto de longe engasg
 - [x] **TA4.6** Jornada 3: o app morreu no meio da compra. No Android o processo morre de verdade; no iPhone, o app monta tudo outra vez só com o que gravou
 - [x] **TA4.7** Abrir o login no iPhone simulado e voltar para o app, com uma página de mentira no lugar do Keycloak ([03 §17](03-architecture.md#17-riscos-e-limites)) **(RFM24)**. Foi sem o `patrol`, pelo motivo que está no [04 §6](04-code-standards.md#6-testes)
 
-Em evento com fila ainda não se compra pelo app: a vez chega no A6.
+Em evento com fila ainda não se comprava pelo app: a vez veio no A6.
 
 Conferido no emulador com a stack local: pagar com Pix, pela página do banco simulado, e com cartão; meia num dos assentos e o cupom, até o ingresso; um cupom errado; e o app morto no pagamento e de novo com o Pix na tela, que volta com tudo o que já estava escolhido. A demonstração passa pela mesma compra a cada push, no Android 7, no 16 e no iPhone.
 
@@ -98,11 +98,21 @@ Carteira, ingresso aberto, a pergunta antes de sair e o pedido pago foram ouvido
 ## Marco A6 — Fila e avisos
 *Pronto quando:* entro na fila, apago a tela, o celular avisa na hora e o toque abre o mapa com o passe.
 
-- [ ] **TA6.1** Sala de espera, no ritmo que o servidor manda **(RFM07)**
-- [ ] **TA6.2** Passe, e o evento com fila de ponta a ponta **(RFM09)**
-- [ ] **TA6.3** Aviso da vez: as duas permissões do Android, a do iPhone, e o que a tela diz quando a pessoa recusa **(RFM08)**
-- [ ] **TA6.4** Lembrete do evento e as chaves de cada aviso; sair cancela os agendados **(RFM18, RFM26, RFM25 parte)**
-- [ ] **TA6.5** Jornada 1: a compra inteira
+- [x] **TA6.1** Sala de espera, no ritmo que o servidor manda **(RFM07)**
+- [x] **TA6.2** Passe, e o evento com fila de ponta a ponta **(RFM09)**
+- [x] **TA6.3** Aviso da vez: as duas permissões do Android, a do iPhone, e o que a tela diz quando a pessoa recusa **(RFM08)**
+- [x] **TA6.4** Lembrete do evento e as chaves de cada aviso; sair cancela os agendados **(RFM18, RFM26, RFM25 parte)**
+- [x] **TA6.5** Jornada 1: a compra inteira. No Android ela é feita também por fora do app, porque de dentro não dá para apagar a tela nem tocar num aviso
+
+Conferido no emulador com o Android 15 e a stack local, num evento que deixa entrar uma pessoa por minuto. O lugar andou no ritmo do servidor. Com o app morto e a tela apagada, o servidor deu a vez às 17:08:19 e o celular avisou às 17:08:22. O toque no aviso abriu os assentos com o passe contando, e a compra foi até o ingresso, com Pix e com o lembrete já marcado.
+
+O resto foi visto na demonstração, no mesmo emulador: o aviso que sobrevive a reiniciar o celular; o lembrete, com o relógio do aparelho adiantado até o dia do evento, que abre o QR; dizer não a cada permissão e mudar de ideia nos ajustes; e sair da conta, que não deixa nenhum alarme.
+
+Ouvir a fila no TalkBack mostrou três defeitos que os testes não mostravam, já corrigidos. Quem tocava em "Desligar" era levado de volta ao topo da página. "Aviso ligado" era dito duas vezes. E, na volta da pergunta das permissões ou dos ajustes do Android, ninguém dizia no que tinha dado. Neste, a primeira correção passou nos testes e continuou muda no aparelho, e por isso eles agora ouvem como o Android ([04 §6](04-code-standards.md#6-testes)).
+
+O CI achou mais um, no iPhone simulado: o pacote dos avisos corta a fração de segundo, e o celular avisava até um segundo antes da hora marcada. A folga de 3 segundos depois da vez cobria isso, e agora a hora vai arredondada para cima. E mostrou uma coisa boa: no Android 7 do emulador o processador dorme junto com a tela, e nas oito vezes em que isso aconteceu o aviso chegou assim mesmo. Quem não voltava a responder era o emulador, e por isso o roteiro das fotos agora o segura acordado.
+
+Falta um celular de verdade: há fabricantes que matam o alarme de quem fechou o app, e no emulador isso não acontece. Do iPhone, o que falta está no [03 §17](03-architecture.md#17-riscos-e-limites).
 
 ## Marco A7 — Portaria
 *Pronto quando:* com a conta da portaria, leio um ingresso do app em outro celular: verde na primeira, vermelho na segunda.
