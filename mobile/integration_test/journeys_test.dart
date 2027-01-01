@@ -1,6 +1,7 @@
 import 'package:integration_test/integration_test.dart';
 
 import 'app_died.dart';
+import 'at_the_gate.dart';
 import 'login_on_iphone.dart';
 import 'notice_on_iphone.dart';
 import 'whole_purchase.dart';
@@ -17,6 +18,7 @@ void main() {
   wholePurchase();
   withoutInternet();
   appDied();
+  atTheGate();
   loginOnIphone();
   noticeOnIphone();
 }

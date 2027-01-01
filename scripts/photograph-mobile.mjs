@@ -6,8 +6,9 @@
 //
 // On Android it finds each thing by its name, as TalkBack does, and touches it. It also buys a ticket, and kills the app
 // twice on the way: the purchase has to go on from where it was. Then it gets in a line, says yes to what the system
-// asks, and puts the phone away: the notice has to come with the app closed, and to open the seats. In the end it takes
-// the internet of the demo away and kills the app once more, and the tickets have to be there.
+// asks, and puts the phone away: the notice has to come with the app closed, and to open the seats. With those tickets
+// bought, it goes to work at the gate and reads one of them, twice. In the end it takes the internet of the demo away
+// and kills the app once more, and the tickets have to be there.
 //
 // Nothing outside the simulator can touch an iPhone, so there the app opens again at each address, and the debug build
 // tells what a screen reader would say. The purchase is with run-mobile-journeys.mjs, from inside the app.
@@ -88,6 +89,20 @@ const SCREENS = [
     says: "Ver ingressos",
   },
   { name: "carteira-da-fila", touch: ["Ver ingressos"], says: "Arena Recife, Recife, 2 ingressos" },
+  {
+    name: "portaria",
+    touch: ["Conta", below("Trabalhar na portaria"), below("Noite do Rock")],
+    // adb does not type an accent
+    types: "Portal B",
+    says: "Portal B",
+  },
+  { name: "portaria-valido", touch: ["Começar a ler", "Inteira"], says: "Válido" },
+  // It is off for a while: the same ticket does not count again before that
+  { name: "portaria-usado", touch: ["Inteira"], says: "pelo Portal B" },
+  { name: "portaria-sem-resposta", touch: ["Sem resposta"], says: "Não deixe entrar ainda" },
+  { name: "portaria-confira", touch: ["Sem resposta"], says: "Se é a mesma pessoa" },
+  // The events again, and there is a photo of them
+  { touch: ["Fechar", "Conta", below("Voltar a comprar")], says: "Noite do Rock" },
   { name: "conta-sem-internet", touch: ["Conta", below("Cortar a internet")], says: "Ligar a internet" },
   { name: "eventos-sem-internet", dies: true, touch: [], says: "Última lista" },
   { name: "ingresso-sem-internet", touch: ["Ver ingressos", below("Riso Solto")], says: "QR code do ingresso" },
@@ -133,7 +148,7 @@ const android = {
 
   canGoTo: () => true,
 
-  async goTo({ dies, touch, asks, rings, says }) {
+  async goTo({ dies, touch, types, asks, rings, says }) {
     if (dies) {
       adb("shell", `am force-stop ${APP}`);
       await this.open();
@@ -141,13 +156,16 @@ const android = {
     for (const wanted of touch) {
       await this.touch(wanted);
     }
+    if (types) {
+      await this.type(types);
+    }
     if (asks) {
       await this.sayYes();
     }
     if (rings) {
       await this.putAway(says);
     }
-    await find(rings ? THE_NOTICES : THE_APP, (name) => name.includes(says), says);
+    await find(rings ? THE_NOTICES : THE_APP, withWords(says), says);
     holdTheStatusBar();
   },
 
@@ -156,12 +174,19 @@ const android = {
     if (name === TURN) {
       return this.touchNotice();
     }
-    const thing = await find(THE_APP, (said) => isCalled(said, name), name, isBelow);
+    const thing = await find(THE_APP, withName(name), name, isBelow);
     touchOnAndroid(thing);
     // The page that is leaving may have a thing with the same name as the next one
     for (let tries = 0; tries < 5 && readAndroid() === thing.page; tries++) {
       await sleep(500);
     }
+  },
+
+  /** In the only field of the page. Enter puts the keyboard away. */
+  async type(words) {
+    touchOnAndroid(await find(THE_APP, ({ isField }) => isField, "o campo", true));
+    await sleep(1_000);
+    adb("shell", `input text '${words.replaceAll(" ", "%s")}'; input keyevent ENTER`);
   },
 
   /**
@@ -170,7 +195,7 @@ const android = {
    */
   async touchNotice() {
     openOnAndroid(THE_NOTICES);
-    touchOnAndroid(await find(THE_NOTICES, (said) => said.startsWith("Você tem até as "), "o texto do aviso"));
+    touchOnAndroid(await find(THE_NOTICES, withWords("Você tem até as "), "o texto do aviso"));
     this.pids.push(await until("o app", pidOnAndroid));
   },
 
@@ -184,7 +209,7 @@ const android = {
       touchOnAndroid(yes);
     }
     if (version >= 34) {
-      const settings = await find(THE_APP, (name) => name === "Abrir os ajustes", "Abrir os ajustes");
+      const settings = await find(THE_APP, withName("Abrir os ajustes"), "Abrir os ajustes");
       await keepPhoto("aviso-alarmes", 3_000);
       touchOnAndroid(settings);
       const theSwitch = (isOn) => () =>
@@ -210,7 +235,7 @@ const android = {
 
   /** The page of the app in the settings: every Android has one, with the icon and the name. */
   async showIcon() {
-    await find(ITS_SETTINGS, (name) => name === "Esgotado Demo", "Esgotado Demo");
+    await find(ITS_SETTINGS, withName("Esgotado Demo"), "Esgotado Demo");
   },
 
   names: () => thingsOnAndroid().flatMap(({ names }) => names),
@@ -295,6 +320,9 @@ console.log("instalado");
 const photos = new Map();
 for (const screen of SCREENS.filter((screen) => phone.canGoTo(screen))) {
   await phone.goTo(screen);
+  if (!screen.name) {
+    continue;
+  }
   const photo = await keepPhoto(screen.name, screen.counts ? 3_000 : 60_000);
   for (const [name, other] of photos) {
     if (other.equals(photo)) {
@@ -360,18 +388,18 @@ async function until(what, look) {
   return fail(`"${what}" não apareceu, e a tela mostrava: ${names || "nada"}\n${phone.log()}`);
 }
 
-/** Waits for a thing by its name. The last one, if there are many: the tabs come after what is on the page. */
+/** Waits for a thing. The last one, if there are many: the tabs come after what is on the page. */
 function find(place, isIt, what, isBelow = false) {
   let opened = 0;
   return until(what, () => {
     const things = thingsOnAndroid();
-    const found = things.findLast(({ names }) => names.some(isIt));
+    const found = things.findLast(isIt);
     if (found) {
       return found;
     }
-    const called = (wanted) => things.find(({ id }) => id === `android:id/${wanted}`);
+    const withId = (wanted) => things.find(({ id }) => id === `android:id/${wanted}`);
     // "System UI isn't responding" or "Bluetooth keeps stopping", from when the emulator was still turning on
-    const answer = called("aerr_wait") ?? called("aerr_close");
+    const answer = withId("aerr_wait") ?? withId("aerr_close");
     if (answer) {
       touchOnAndroid(answer);
     } else if (!things.some(({ from }) => from === place.from) && Date.now() - opened > 20_000) {
@@ -399,10 +427,17 @@ function holdTheStatusBar() {
   adb("shell", ["settings put global sysui_demo_allowed 1", ...commands].join("; "));
 }
 
-/** After its own name, a thing tells what else is written on it. Before Android 9, an icon starts with a new line. */
-function isCalled(name, wanted) {
-  const said = name.replace(/^(&#10;)+/, "");
-  return said.startsWith(wanted) && /^($|[,.]|&#10;)/.test(said.slice(wanted.length));
+function withWords(words) {
+  return ({ names }) => names.some((name) => name.includes(words));
+}
+
+/**
+ * To be touched, so a button that is off does not do. After its own name, a thing tells what else is written on it.
+ * Before Android 9, an icon starts with a new line.
+ */
+function withName(wanted) {
+  const isIt = (name) => name.startsWith(wanted) && /^($|[,.]|&#10;)/.test(name.slice(wanted.length));
+  return ({ names, isOff }) => !isOff && names.some((name) => isIt(name.replace(/^(&#10;)+/, "")));
 }
 
 function openOnAndroid({ open }) {
@@ -445,6 +480,8 @@ function thingsOnAndroid() {
       moves: node.scrollable === "true",
       // Neither, when it is no switch
       isOn: node.checkable === "true" ? node.checked === "true" : undefined,
+      isOff: node.enabled === "false",
+      isField: node.class === "android.widget.EditText",
     };
   });
 }
