@@ -37,9 +37,12 @@ void main() {
   Future<String?> open({ValueChanged<String>? onTouched}) =>
       service.open(channels: [urgent, calm], onTouched: onTouched ?? (_) {});
 
-  Future<void> schedule({bool isOnTime = true}) => service.schedule(
+  Future<void> schedule({
+    bool isOnTime = true,
+    Duration over = Duration.zero,
+  }) => service.schedule(
     7,
-    at: DateTime.utc(2027, 1, 10, 13, 20, 3),
+    at: DateTime.utc(2027, 1, 10, 13, 20, 3).add(over),
     title: 'Chegou a sua vez',
     body: 'Você tem até as 10:35.',
     payload: 'turn:event-1',
@@ -110,6 +113,20 @@ void main() {
             containsPair('payload', 'turn:event-1'),
             containsPair('scheduledDateTime', '2027-01-10T13:20:03'),
             containsPair('timeZoneName', endsWith('UTC')),
+          ),
+        );
+      });
+
+      test('${platform.name} does not ring before the hour', () async {
+        final phone = phoneOf(platform);
+
+        await schedule(over: const Duration(microseconds: 1));
+        await schedule(over: const Duration(milliseconds: 999));
+
+        expect(
+          phone.named('zonedSchedule').map((it) => it.arguments),
+          everyElement(
+            containsPair('scheduledDateTime', '2027-01-10T13:20:04'),
           ),
         );
       });

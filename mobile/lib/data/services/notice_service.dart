@@ -135,7 +135,7 @@ class NoticeService({
     Future<void> send(AndroidScheduleMode mode) => _plugin.zonedSchedule(
       id: id,
       // An hour is the same everywhere, even for whoever is travelling.
-      scheduledDate: TZDateTime.from(at, UTC),
+      scheduledDate: TZDateTime.from(_wholeSecondFrom(at), UTC),
       title: title,
       body: body,
       payload: payload,
@@ -156,6 +156,13 @@ class NoticeService({
 
   Future<void> cancelAll() =>
       _try('cancel', otherwise: null, _plugin.cancelAll);
+
+  /// The package drops what goes over a second: the phone would ring before the
+  /// hour.
+  static DateTime _wholeSecondFrom(DateTime at) {
+    final second = at.copyWith(millisecond: 0, microsecond: 0);
+    return second == at ? at : second.add(const Duration(seconds: 1));
+  }
 
   NotificationDetails _detailsOf(
     NoticeChannel channel, {
