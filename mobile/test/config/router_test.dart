@@ -877,6 +877,31 @@ void main() {
       expect(find.byType(CheckInScreen), findsNothing);
     });
 
+    testWidgets('is one touch away in the demo, and so is the way back', (
+      tester,
+    ) async {
+      final loginPage = DemoLoginPageService();
+      await open(
+        tester,
+        address: '/conta',
+        config: AppConfig.demo(callTheGate: loginPage.callTheGate),
+        loginPage: loginPage,
+      );
+      await touch(tester, 'Entrar');
+
+      await touch(tester, 'Trabalhar na portaria');
+      expect(find.byType(GateScreen), findsOneWidget);
+
+      await touch(tester, 'Conta');
+      expect(find.text('portaria@example.com'), findsOneWidget);
+      await touch(tester, 'Voltar a comprar');
+      expect(find.byType(EventsScreen), findsOneWidget);
+      expect(find.text('Portaria'), findsNothing);
+
+      await touch(tester, 'Conta');
+      expect(find.text('cliente@example.com'), findsOneWidget);
+    }, variant: systems);
+
     for (final address in ['/portaria', '/portaria/leitura']) {
       testWidgets('$address is the account, for everybody else', (
         tester,

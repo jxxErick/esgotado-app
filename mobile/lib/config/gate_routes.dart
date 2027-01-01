@@ -13,7 +13,7 @@ import 'package:soldout/ui/features/gate/views/check_in_screen.dart';
 import 'package:soldout/ui/features/gate/views/gate_screen.dart';
 import 'package:soldout/ui/features/gate/views/qr_camera.dart';
 
-const _gate = '/portaria';
+const gatePath = '/portaria';
 const _reading = 'leitura';
 
 typedef OpenCamera = QrCamera Function();
@@ -27,7 +27,7 @@ GoRoute gateRoute(
   /// Where a link to the gate leads everybody else.
   required String otherwise,
 }) => GoRoute(
-  path: _gate,
+  path: gatePath,
   redirect: (context, _) {
     final who = context.read<SessionRepository>().session.value;
     return who?.worksAtGate ?? false ? null : otherwise;
@@ -43,7 +43,7 @@ GoRoute gateRoute(
       ),
       builder: (context, _) => GateScreen(
         viewModel: context.read(),
-        onStart: (post) => context.go('$_gate/$_reading', extra: post),
+        onStart: (post) => context.go('$gatePath/$_reading', extra: post),
       ),
     ),
   ),
@@ -58,7 +58,7 @@ GoRoute _readingRoute(
   path: _reading,
   parentNavigatorKey: wholeScreen,
   // The address does not say which gate it is, so a link cannot open it.
-  redirect: (_, state) => state.extra is GatePost ? null : _gate,
+  redirect: (_, state) => state.extra is GatePost ? null : gatePath,
   builder: (_, state) => switch (state.extra) {
     final GatePost post => _readingAt(post, openCamera),
     _ => const SizedBox.shrink(),

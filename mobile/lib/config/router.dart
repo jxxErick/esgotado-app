@@ -385,6 +385,10 @@ GoRoute _accountRoute(ScrollController scroll, AppConfig config) => GoRoute(
           final hurry? => () => unawaited(_hurryLines(context, hurry)),
           null => null,
         },
+        onChangeDemoPerson: switch (config.callDemoGate) {
+          final call? => () => unawaited(_changePerson(context, call)),
+          null => null,
+        },
         version: AppConfig.version,
         onSeeOrders: () => unawaited(context.push(_orders)),
         onSeeLicenses: () => context.go('$_account/licencas'),
@@ -464,6 +468,17 @@ Future<void> _hurryLines(BuildContext context, VoidCallback hurry) async {
   for (final item in await pending.watch().first) {
     if (item.kind == .line) await followLine.find(item.eventId);
   }
+}
+
+/// Gives the phone to somebody else, and leads to where their work is. What
+/// each one had is kept by the server of the demo.
+Future<void> _changePerson(BuildContext context, VoidCallback callGate) async {
+  final AccountViewModel(:state, :signOut, :signIn) = context.read();
+  final wasAtGate = state.session?.worksAtGate ?? false;
+  if (state.session != null) await signOut.execute();
+  if (!wasAtGate) callGate();
+  await signIn.execute(.signIn);
+  if (context.mounted) context.go(wasAtGate ? _events : gatePath);
 }
 
 Future<void> _share(

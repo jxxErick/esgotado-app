@@ -95,6 +95,9 @@ void main() {
       viewModel: viewModel,
       demoInternet: demoInternet,
       onHurryDemoLines: demoInternet == null ? null : () => asked.add('hurry'),
+      onChangeDemoPerson: demoInternet == null
+          ? null
+          : () => asked.add('change'),
       version: '0.1.0',
       onSeeOrders: () => asked.add('orders'),
       onSeeLicenses: () => asked.add('licenses'),
@@ -118,6 +121,13 @@ void main() {
         demoInternet: ValueNotifier(true),
       );
     });
+    testForEveryone(
+      'with whoever works at the gate of the demo',
+      () => screenOf(
+        whoIsIn: FakeSessionRepository.paula,
+        demoInternet: ValueNotifier(true),
+      ),
+    );
     testForEveryone(
       'with somebody in',
       () => screenOf(whoIsIn: FakeSessionRepository.ana),
@@ -457,6 +467,26 @@ void main() {
     await pending.keep(somePendingPass(somePass()));
     await tester.pumpAndSettle();
     expect(find.text('Acelerar a fila'), findsNothing);
+  });
+
+  testWidgets('the demo may be seen from both sides of the gate', (
+    tester,
+  ) async {
+    final internet = ValueNotifier(true);
+    await pumpScreen(tester, screenOf(demoInternet: internet));
+    await touch(tester, 'Trabalhar na portaria');
+    expect(asked, ['change']);
+
+    sessions.session.value = FakeSessionRepository.paula;
+    await tester.pumpAndSettle();
+    expect(find.text('Trabalhar na portaria'), findsNothing);
+    await touch(tester, 'Voltar a comprar');
+    expect(asked, ['change', 'change']);
+
+    // Nobody comes in without it.
+    internet.value = false;
+    await tester.pumpAndSettle();
+    expect(find.text('Voltar a comprar'), findsNothing);
   });
 
   testWidgets('tells the version, and leads to the licenses', (tester) async {

@@ -3,12 +3,17 @@ import 'package:soldout/ui/core/widgets/action_button.dart';
 import 'package:soldout/ui/core/widgets/alert_note.dart';
 
 /// Nobody should think that a ticket of the demo opens a door. And whoever
-/// wants to see the app with no internet can take it away here.
+/// wants to see the app with no internet, or from the other side of the door,
+/// can do it here.
 class const DemoNote({
   required final ValueNotifier<bool> internet,
 
   /// Null when there is no line to wait for.
   required final VoidCallback? onHurryLines,
+
+  /// Whether the person in the app is the one who works there.
+  required final bool isAtGate,
+  required final VoidCallback? onChangePerson,
   super.key,
 }) extends StatefulWidget {
   @override
@@ -48,6 +53,15 @@ class _DemoNoteState extends State<DemoNote> {
           kind: .secondary,
           onPressed: () => _turn(isOn: !hasInternet),
         ),
+        // Nobody comes in without it.
+        if (widget.onChangePerson case final onChangePerson? when hasInternet)
+          ActionButton(
+            label: widget.isAtGate
+                ? 'Voltar a comprar'
+                : 'Trabalhar na portaria',
+            kind: .secondary,
+            onPressed: onChangePerson,
+          ),
       ],
     ),
   );

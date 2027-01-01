@@ -18,10 +18,15 @@ Future<void> main() async {
     memory: DemoMemory(File('${folder.path}/demo.json')),
     internet: internet,
   );
+  final loginPage = DemoLoginPageService();
   await startApp(
-    AppConfig.demo(internet: internet, hurryLines: server.hurryLines),
+    AppConfig.demo(
+      internet: internet,
+      hurryLines: server.hurryLines,
+      callTheGate: loginPage.callTheGate,
+    ),
     network: server,
-    loginPage: DemoLoginPageService(),
+    loginPage: loginPage,
     openCamera: DemoCamera.new,
   );
 }

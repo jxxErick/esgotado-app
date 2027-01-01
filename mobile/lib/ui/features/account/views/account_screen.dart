@@ -26,6 +26,9 @@ class const AccountScreen({
 
   /// Nor a line that goes faster when asked to.
   required final VoidCallback? onHurryDemoLines,
+
+  /// Nor somebody else to be, at a touch: who buys, or who is at the gate.
+  required final VoidCallback? onChangeDemoPerson,
   required final String version,
   required final VoidCallback onSeeOrders,
   required final VoidCallback onSeeLicenses,
@@ -57,6 +60,8 @@ class const AccountScreen({
           DemoNote(
             internet: internet,
             onHurryLines: viewModel.state.isInLine ? onHurryDemoLines : null,
+            isAtGate: session?.worksAtGate ?? false,
+            onChangePerson: onChangeDemoPerson,
           ),
           const SizedBox(height: AppSpacing.xl),
         ],
