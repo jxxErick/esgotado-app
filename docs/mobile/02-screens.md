@@ -306,23 +306,47 @@ Lista simples, sem picote, do mais novo para o mais velho: evento, valor, dia em
 
 ### T13 Evento e portão · `/portaria` · RFM20
 
-Os eventos que podem ser conferidos agora e o nome deste portão. O aparelho lembra; da próxima vez a aba já mostra tudo preenchido. Embaixo do campo: "Aparece para quem ler o mesmo ingresso em outro portão."
+Os eventos que podem ser conferidos agora e o nome deste portão. O aparelho lembra dos dois: da próxima vez a aba já mostra tudo preenchido, a um toque da câmera. Embaixo do campo: "Aparece para quem ler o mesmo ingresso em outro portão."
+
+A lista pode ter 50 eventos, e o de hoje está entre os primeiros. Aparecem os 3 mais próximos, o escolhido, se não for um deles, e "Ver mais 12 eventos". "Começar a ler" fica parado embaixo e, desligado, diz o que falta: "Escolha o evento para começar." ou "Dê um nome ao portão para começar."
+
+| Estado | O que aparece |
+|---|---|
+| Nada para conferir | "Nenhum evento para conferir agora." |
+| O evento lembrado saiu da lista | "Escolha outro evento", "O que este aparelho conferia não está mais na lista.", com o nome do portão já preenchido |
+| Sem internet | O aviso, com "Tentar de novo". Os eventos que já estavam na tela ficam |
+| A conta perdeu o papel | A aba some, e a Conta abre com "Esta conta não trabalha mais na portaria." Vale também no meio de uma leitura |
+| O login terminou sozinho | Igual, com "Seu login terminou. Entre de novo para continuar." |
 
 ### T14 Leitura · `/portaria/leitura` · RFM21
 
-A câmera ocupa a tela; a resposta sobe na metade de baixo e fica até a próxima leitura. A lanterna está no alto, à direita.
+A câmera fica na metade de cima e a resposta na de baixo, desde o começo: o lugar de apontar não muda quando a resposta sobe. No alto, o evento e o portão e, se o aparelho tem uma, a lanterna à direita. A resposta fica até a próxima leitura. Antes da primeira, a metade de baixo diz "Aponte a câmera para o QR do ingresso."
 
 | Resposta | Cor | Vibração | O que diz |
 |---|---|---|---|
 | **VÁLIDO** | Verde | Uma, curta | Setor, fileira e assento. Na meia, "confira o documento" |
 | **JÁ USADO** | Vermelho | Duas | A hora e o portão da primeira entrada |
 | **INVÁLIDO** | Vermelho | Duas | O motivo. Se é de outro evento, qual e quando |
-| **SEM RESPOSTA** | Âmbar | Duas | "Não deixe entrar ainda. Leia de novo." |
+| **SEM RESPOSTA** | Âmbar | Duas | "Não deixe entrar ainda. Leia de novo." E o motivo, se o servidor deu um |
 | **CONFIRA** | Âmbar | Duas | "Este aparelho leu este ingresso às 20:14 e ficou sem resposta. Se é a mesma pessoa, pode entrar." |
 
 A última existe porque a internet pode cair **depois** de o servidor marcar a entrada e **antes** de a resposta chegar. Na segunda leitura o servidor diz JÁ USADO, e está certo, mas quem está na porta nunca entrou. O app não decide sozinho: conta o que aconteceu, e a pessoa da portaria decide.
 
-O mesmo QR parado na frente da câmera vale uma leitura só. Ele volta a valer 3 segundos depois de sair dali. Sem permissão de câmera, a tela explica e abre os ajustes. Não há campo para digitar, porque o código tem 221 letras; leitor externo, que digita sozinho, é o RFM22.
+**Entre uma e outra**, a resposta de antes sai da tela na hora, para ninguém entrar com ela. Se o servidor demora mais de 300 ms, aparece "Conferindo…".
+
+**O mesmo QR parado na frente da câmera vale uma leitura só.** Ele volta a valer 3 segundos depois de sair dali, ou 1 segundo, se ficou sem resposta: aí a própria tela pede para ler de novo.
+
+**Só vale o QR que aparece na tela.** A câmera enxerga mais do que cabe ali, e leria o ingresso de quem ainda está na fila. Se aparecem dois, vale o mais perto do meio.
+
+**Quando a câmera não serve**, a tela inteira diz por quê:
+
+| Estado | O que aparece |
+|---|---|
+| Sem permissão | "O app não pode usar a câmera" e "Abrir os ajustes". Na volta ela liga sozinha |
+| Ocupada ou com defeito | "A câmera não abriu", "Outro app pode estar usando a câmera. Feche os outros e tente de novo.", com "Tentar de novo" |
+| Não existe | "Este aparelho não tem câmera", "Use outro celular para ler os ingressos." |
+
+Não há campo para digitar, porque o código tem 221 letras; leitor externo, que digita sozinho, é o RFM22.
 
 ## 8. iPhone e Android
 

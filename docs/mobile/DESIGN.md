@@ -477,6 +477,10 @@ Retângulo com o contorno da cor do estado, fundo lavado, ícone, o que acontece
 
 A metade de baixo da tela em verde, vermelho ou âmbar, com a marca e a palavra em letra de cartaz: dá para ler com o braço esticado. O âmbar é para quando o aparelho não tem certeza (SEM RESPOSTA e CONFIRA), e a frase diz o que fazer.
 
+A outra metade é a câmera, e as duas não mudam de tamanho: a resposta sobe em 200 ms sobre o preto que já estava ali. Ela não desce. Quando vem outro ingresso, some de uma vez, para ninguém entrar com a resposta de quem veio antes.
+
+Aqui a barra de cima é preta, com o que se toca em branco, inclusive o contorno do foco. A lanterna é um quadrado de 44 px com fio branco; ligada, ela inverte: fundo branco e desenho preto.
+
 ### Icons
 
 De traço, 24 px, os de cada sistema: `CupertinoIcons` no iPhone e os do Material no Android. Um arquivo só no código decide qual usar. O de compartilhar e o de voltar são os que a pessoa conhece do aparelho dela.
