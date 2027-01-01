@@ -343,7 +343,7 @@ A tela tem três andares, sempre na mesma ordem:
 
 A escala de espaço é 4, 8, 12, 16, 24 e 32. Itens da mesma lista ficam a 12; blocos diferentes, a 24. O alvo de toque é de 44 px no iPhone e 48 px no Android, mesmo quando o desenho é menor, como nos filtros de 36 px.
 
-O conteúdo vai de borda a borda e respeita a área segura dos dois sistemas: nada que se toca fica embaixo do recorte da câmera, da barra de gestos ou do teclado.
+O conteúdo vai de borda a borda e respeita a área segura dos dois sistemas: nada que se toca fica embaixo do recorte da câmera, da barra de gestos ou do teclado. Os ícones e botões do sistema, que ficam por cima, são escuros sobre o papel e claros sobre uma cor.
 
 ### Named Rules
 
