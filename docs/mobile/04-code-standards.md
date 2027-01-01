@@ -295,7 +295,7 @@ O Mac é um Intel porque faltam no GitHub os com processador Apple: o job espera
 
 **Quem fotografa** é o `scripts/photograph-mobile.mjs`, que também roda no PC, com um emulador ligado. No Android ele acha cada coisa pelo nome, como o TalkBack, e toca nela. No simulador ninguém toca de fora, então o app abre de novo em cada endereço, e a versão de desenvolvimento conta o que um leitor de tela diria. A conta de quem já entrou e os assentos em lista não têm endereço próprio, então só saem no Android. A compra também não: no iPhone, as fotos dela vêm das jornadas (§6). A foto só sai com o texto certo na tela, e a tela parada.
 
-**Letra rasgada em tiras numa foto do iPhone** já apareceu uma vez, e não era do desenho: na rodada seguinte, com as mesmas telas, elas saíram inteiras. O suspeito é a placa de vídeo do Mac do CI. Se voltar, um passo do CI mostra do que ela reclamou.
+**Letra rasgada em tiras numa foto do iPhone** é defeito do Mac do CI, e não do app. O mesmo app saiu inteiro numa rodada e rasgado na outra. Nesta, até a tela inicial do iPhone, que é do sistema, veio com as tiras, e o app já estava fechado. Nenhum teste falha por isso. Para ver as telas inteiras, rode só o iPhone de novo.
 
 O CI fica vermelho se uma tela não abre, sai em branco ou igual a outra, e se o app fecha sozinho ou reclama no log. O que estava na tela quando o script desistiu fica em `erro.png`. O que é do emulador, e não do app, ele contorna: um aviso do sistema por cima, a tela travada, um comando sem resposta. Nada espera para sempre.
 
