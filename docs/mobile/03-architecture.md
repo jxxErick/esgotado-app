@@ -218,7 +218,7 @@ Quando o app foi fechado assim, a resposta chega com ele ainda abrindo. O `resum
 
 **No iPhone** o endereço de volta não está registrado no `Info.plist`, embora o pacote peça. Quem abre a página é uma janela do sistema, que entrega a resposta só ao app que a abriu ([Apple](https://developer.apple.com/documentation/authenticationservices/aswebauthenticationsession)), e registrar deixaria qualquer página abrir o app por esse endereço. É o primeiro lugar a olhar se a volta falhar num iPhone de verdade (§17).
 
-Os papéis vêm do token (`realm_access.roles`) e só decidem o que aparece. Entram com a portaria (A7).
+Os papéis vêm do token de acesso (`realm_access.roles`) e só decidem o que aparece: hoje, a aba Portaria. O app olha de novo a cada renovação do login, e no cofre fica só se a conta é da portaria, para a aba já estar ali quando ele abre.
 
 ## 8. O mapa ao vivo
 
@@ -346,7 +346,7 @@ A decisão está no [ADR 0008](../adr/0008-offline-tickets.md). Um banco só, co
 ## 12. A portaria
 
 ```
-câmera ──► mesmo QR, sem ter saído da frente por 3 s? ignora
+câmera ──► mesmo QR, sem ter saído da frente por 3 s (1 s, se ficou sem resposta)? ignora
        ──► esperando resposta? ignora
        ──► POST /check-ins (evento, portão, texto do QR)
                ├─ VALID, ALREADY_USED, INVALID ──► cor, palavra e vibração
@@ -359,8 +359,10 @@ câmera ──► mesmo QR, sem ter saído da frente por 3 s? ignora
 - **A leitura sem resposta fica anotada**, na memória: o texto do QR e a hora em que saiu. Se a leitura seguinte do mesmo QR volta JÁ USADO, com o nome deste portão e uma entrada entre as duas leituras, a tela mostra **CONFIRA** em vez de JÁ USADO. O app não troca para VÁLIDO: dois aparelhos podem ter o mesmo nome de portão, e quem decide é a pessoa.
 - **A tela não apaga** enquanto a leitura está aberta, e a câmera desliga em segundo plano.
 - **Só o formato QR**, para a câmera não perder tempo com código de barras.
-- **A câmera é uma peça trocável.** Nos testes e na demonstração entram botões com ingressos de exemplo.
-- **403** quer dizer que a conta perdeu o papel: a tela diz isso e volta para a Conta.
+- **Só o que aparece na tela.** A imagem da câmera é maior que a metade onde ela aparece. O app diz ao pacote qual pedaço se vê e, de dois QRs, fica com o mais perto do meio.
+- **A câmera é uma peça trocável** (`QrCamera`). Nos testes e na demonstração entram ingressos de exemplo.
+- **403 não fecha a tela por si só.** O app renova o login e olha o papel de novo. Se a conta o perdeu, a leitura fecha, a Conta abre e diz por quê. Se não, o motivo do servidor aparece em SEM RESPOSTA.
+- **Vibrar e abrir os ajustes são pedidos nossos ao Android** (`PhoneCalls.kt`). O Flutter só tem o toque de tecla, fraco para quem está olhando para as pessoas. O nosso vai como o de um alarme: sem dizer para que serve, o curto do VÁLIDO também era tomado por toque de tecla, e sumia em quem desligou a vibração do teclado. No iPhone bastam o Flutter e o endereço `app-settings:`.
 
 ## 13. Segurança
 
@@ -370,7 +372,7 @@ Os grupos são os do [OWASP MASVS](https://mas.owasp.org/MASVS/), a lista que o 
 |---|---|---|
 | Rede | Só HTTPS. `http://` vale para `localhost` e mais nada: ali o pedido não sai do cabo. O próprio app confere, porque as conexões do Dart não passam pelo bloqueio que o Android e o iOS fazem | `AppConfig` recusa cada combinação proibida |
 | Login | Navegador do sistema e PKCE. Outro app pode registrar o mesmo endereço de volta e receber o código, mas sem o verificador do PKCE ele não serve ([RFC 8252](https://www.rfc-editor.org/rfc/rfc8252#section-8.1)) | Testes do `KeycloakSessionRepository` contra um Keycloak de mentira, e o contrato com as respostas gravadas do de verdade; a página é conferida no emulador, com a stack no ar |
-| Armazenamento | Renovação do login, nome, e-mail e chave do banco no cofre; ingressos no banco cifrado; o token de acesso e o passe só na memória | O arquivo do banco não contém o texto do QR, e nenhuma tabela guarda quem entrou |
+| Armazenamento | Renovação do login, nome, e-mail, se a conta é da portaria e a chave do banco no cofre; ingressos no banco cifrado; o token de acesso, o passe e as leituras sem resposta só na memória | O arquivo do banco não contém o texto do QR, e nenhuma tabela guarda quem entrou |
 | Criptografia | Nada escrito à mão: AES do Keystore e do Keychain, cifra do SQLite3MultipleCiphers | O `PRAGMA cipher` conferido na partida |
 | Privacidade | Log nunca leva token, e-mail, Pix ou QR, e não existe na versão final. Nenhum pacote de análise ou propaganda | Um interceptador nos testes procura esses textos no log |
 | Plataforma | O link que abre o app só navega: nunca compra, reserva ou sai da conta sozinho | Rota com `:id` inválido vai para Eventos |
@@ -381,6 +383,8 @@ Os grupos são os do [OWASP MASVS](https://mas.owasp.org/MASVS/), a lista que o 
 **Um risco aceito.** Sem o `taskAffinity=""` (§7), outro app instalado no celular poderia abrir uma tela por cima da nossa, no lugar dela, e tentar enganar a pessoa. O Android corrigiu isso no próprio sistema [a partir do 11](https://developer.android.com/privacy-and-security/risks/strandhogg), e o risco fica nos aparelhos do 7 ao 10. Com a linha, o login se perde na volta. E o nosso app nunca pede senha: uma tela que pedisse já seria estranha.
 
 **O papel no app é conforto.** Mostrar a aba Portaria depende do token; ler um ingresso depende do servidor, que confere o papel de novo.
+
+**A câmera só liga na tela da leitura**, e a permissão é pedida ali, na primeira vez. Nenhuma imagem é gravada nem sai do aparelho: o que vai ao servidor é o texto do QR.
 
 ## 14. Ciclo de vida e ambientes
 
@@ -407,7 +411,7 @@ São dois apps do mesmo código (*flavors*), para caberem juntos no celular:
 
 **No celular ligado ao PC**, a stack roda no computador e o celular a alcança com `adb reverse tcp:8040 tcp:8040`. O endereço precisa ser `http://localhost:8040` dos dois lados, porque é o emissor que o Keycloak escreve no token, e o servidor recusa outro.
 
-**A demonstração troca só três peças:** o `http.Client` de dentro (§6), o serviço de login e a câmera da portaria, porque ninguém aponta o celular para ele mesmo. Tela, regra, repositório, repetição de pedido, leitura do SSE e banco são os mesmos. Um botão na aba Conta corta a internet dela: nem o servidor de mentira responde mais, inclusive depois de fechar e abrir o app, até alguém ligar de novo. O `DemoHttpClient` responde às mesmas rotas, com os mesmos JSON que a API de verdade devolveu, e simula a fila andando, alguém pegando o seu assento, o Pix aprovado e o ingresso já usado. O teste de contrato compara os dois formatos, para a demonstração não virar ficção.
+**A demonstração troca só três peças:** o `http.Client` de dentro (§6), o serviço de login e a câmera da portaria, porque ninguém aponta o celular para ele mesmo. Tela, regra, repositório, repetição de pedido, leitura do SSE e banco são os mesmos. Um botão na aba Conta corta a internet dela: nem o servidor de mentira responde mais, inclusive depois de fechar e abrir o app, até alguém ligar de novo. Outro troca a cliente por quem trabalha na portaria: os ingressos que ela tem para o evento são os primeiros a ser lidos, e na carteira dela aparecem como usados. O `DemoHttpClient` responde às mesmas rotas, com os mesmos JSON que a API de verdade devolveu, e simula a fila andando, alguém pegando o seu assento, o Pix aprovado e o ingresso já usado. O teste de contrato compara os dois formatos, para a demonstração não virar ficção.
 
 ## 15. O que o backend precisa
 
@@ -454,5 +458,6 @@ E, antes de tudo isso, um servidor de verdade: domínio com HTTPS, o Keycloak ex
 | O login de verdade não roda no CI, porque a stack inteira não cabe ao lado do emulador | Conferir no PC, no fim de cada marco que mexe nele. As jornadas do CI usam a demonstração |
 | O login com o Keycloak nunca foi feito num iPhone: a demonstração entra sem abrir página | A janela do sistema, a volta para o app e a troca do código são provadas no simulador a cada push, com uma página de mentira no lugar do Keycloak (TA4.7). Falta fazer com o de verdade, no primeiro iPhone que aparecer. Até lá, não dizer que funciona com ele |
 | Ninguém tocou ainda em "Permitir" num iPhone, nem abriu o app por um aviso: as duas coisas são do sistema, e de dentro do app não se alcançam | O teste do simulador agenda um aviso silencioso, que dispensa a permissão, e confere a hora e o texto. A janela da permissão sai na foto. O resto fica para o primeiro iPhone que aparecer, e até lá não dizer que funciona nele |
+| A câmera da portaria nunca leu a tela de outro celular: o emulador lê cartazes numa sala de mentira e não tem lanterna, e o simulador do iPhone nem câmera tem | O caminho inteiro, da câmera ao servidor, se confere no emulador ([04 §6](04-code-standards.md#6-testes)). Faltam o brilho, o reflexo, o foco e a lanterna, no primeiro celular que aparecer. Até lá, não dizer que lê num iPhone |
 | "Criar conta" com alguém já dentro do site, no mesmo navegador do Android: o Keycloak recusa e diz que há outro usuário autenticado | Sair do site naquele navegador, ou usar "Entrar", que deixa recomeçar com outra conta. No iPhone não acontece, porque a janela não guarda sessão |
 | A demonstração se afastar da API | As respostas dela são gravadas da stack de verdade e comparadas no teste de contrato |
