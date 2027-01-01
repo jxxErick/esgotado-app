@@ -1,6 +1,6 @@
 # Esgotado no celular — Plano de tarefas
 
-> **Versão:** 0.1 · **Data:** 24/12/2026 · **Status:** marcos A0 (24/12/2026), A1 (25/12/2026), A2 (26/12/2026), A3 (27/12/2026), A4 (29/12/2026), A5 (30/12/2026) e A6 (01/01/2027) prontos; do A3 falta medir o mapa num celular de verdade
+> **Versão:** 0.1 · **Data:** 24/12/2026 · **Status:** marcos A0 (24/12/2026), A1 (25/12/2026), A2 (26/12/2026), A3 (27/12/2026), A4 (29/12/2026), A5 (30/12/2026), A6 e A7 (01/01/2027) prontos; do A3 falta medir o mapa num celular de verdade
 > **Base:** [01-requirements.md](01-requirements.md) · [02-screens.md](02-screens.md) · [03-architecture.md](03-architecture.md) · [04-code-standards.md](04-code-standards.md)
 >
 > Legenda: `[ ]` a fazer · `[~]` em andamento · `[x]` feito · **(RFMxx)** = requisito atendido
@@ -117,10 +117,20 @@ Falta um celular de verdade: há fabricantes que matam o alarme de quem fechou o
 ## Marco A7 — Portaria
 *Pronto quando:* com a conta da portaria, leio um ingresso do app em outro celular: verde na primeira, vermelho na segunda.
 
-- [ ] **TA7.1** Evento e nome do portão, lembrados pelo aparelho **(RFM20)**
-- [ ] **TA7.2** Câmera, lanterna, uma leitura por vez e as cinco respostas, com vibração **(RFM21)**
-- [ ] **TA7.3** Leitura sem resposta e o CONFIRA, com teste para dois aparelhos com o mesmo nome de portão
-- [ ] **TA7.4** Jornada 4: a portaria
+- [x] **TA7.1** Evento e nome do portão, lembrados pelo aparelho **(RFM20)**
+- [x] **TA7.2** Câmera, lanterna, uma leitura por vez e as cinco respostas, com vibração **(RFM21)**
+- [x] **TA7.3** Leitura sem resposta e o CONFIRA, com teste para dois aparelhos com o mesmo nome de portão
+- [x] **TA7.4** Jornada 4: a portaria
+
+Conferido no emulador com o Android 15, a stack local e a câmera do app, que leu na parede de uma sala de mentira o QR de ingressos comprados na hora ([04 §6](04-code-standards.md#6-testes)). A meia deu VÁLIDO e pediu o documento. O mesmo ingresso de novo deu JÁ USADO, com a hora e o portão. O de outro evento e um QR qualquer deram INVÁLIDO, cada um com o seu motivo. Com a resposta do servidor perdida no caminho, a tela disse SEM RESPOSTA depois de 8 segundos e, na segunda leitura, CONFIRA.
+
+Também se viu ali: negar a câmera, liberar nos ajustes e voltar com ela já ligada; ler com o celular deitado; a câmera desligar quando o app sai da frente; o evento e o portão lembrados depois de sair da conta e de fechar o app; e a conta perder o papel no meio do trabalho, que fecha a leitura e diz por quê. No TalkBack, cada resposta é dita sozinha, na ordem em que aparece.
+
+O emulador mostrou dois defeitos que os testes não mostravam, já corrigidos. O Android tomava a vibração curta do VÁLIDO por toque de tecla, e ela sumia em quem desligou a do teclado; agora ela toca até com o celular no silencioso. E dois botões lado a lado ficavam de alturas diferentes quando o nome de um deles pedia duas linhas.
+
+Uma foto do CI levou a mais um, que vinha do A5. Com os três botões do sistema no pé da tela, o Android 15 em diante os mantinha escuros sobre as cores, por mais que o app os pedisse claros. Ele só obedece à janela que diz também a cor da barra, e o Flutter deixou de dizer. Agora o app diz, e o roteiro das fotos pergunta ao sistema no que deu. Nas fotos eles continuam cinza, porque no emulador quem os desenha é a tela inicial, sem consultar o app.
+
+Falta a cena da frase lá em cima com dois celulares de verdade: um cartaz não tem o brilho nem o reflexo de uma tela, e a câmera do emulador não tem lanterna. Do iPhone, o que falta está no [03 §17](03-architecture.md#17-riscos-e-limites).
 
 ## Marco A8 — Acabamento
 *Pronto quando:* quem abre o repositório vê as telas dos dois sistemas, os números medidos e baixa a demonstração.
