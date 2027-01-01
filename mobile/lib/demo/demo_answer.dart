@@ -8,16 +8,21 @@ class const DemoAnswer(
   /// Null when there is nothing to say.
   final String? type,
   final Stream<List<int>> body = const Stream.empty(),
+
+  /// It does not get to the phone: the connection drops on the way back.
+  final bool isLost = false,
 }) {
   /// An object, or a list of them.
   factory json(
     Object json, {
     int status = HttpStatus.ok,
     String type = 'application/json',
+    bool isLost = false,
   }) => DemoAnswer(
     status,
     type: type,
     body: Stream.value(utf8.encode(jsonEncode(json))),
+    isLost: isLost,
   );
 
   factory problem(

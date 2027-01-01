@@ -42,7 +42,7 @@ void main() {
   });
 
   group('the demo', () {
-    soldoutApiContract(DemoHttpClient.new, code: DemoLogin.code);
+    soldoutApiContract(DemoHttpClient.new, code: DemoLogin.customer.code);
 
     for (final real in Recording.all) {
       test('answers like the real API: ${real.name}', () async {
@@ -145,7 +145,7 @@ class _TheSameInTheDemo._(
       name,
       value.replaceAll(
         RegExp(r'^refresh_token-[1-9]$'),
-        DemoLogin.refreshToken,
+        DemoLogin.customer.refreshToken,
       ),
     ),
   );

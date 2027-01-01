@@ -1,8 +1,9 @@
 import 'package:soldout/demo/demo_coupon.dart';
 import 'package:soldout/demo/demo_event.dart';
-import 'package:soldout/demo/demo_login.dart';
+import 'package:soldout/demo/demo_gate.dart';
 import 'package:soldout/demo/demo_price.dart';
 import 'package:soldout/demo/demo_seats.dart';
+import 'package:soldout/demo/demo_ticket.dart';
 
 /// Seats that the person of the demo bought, or is about to.
 class DemoOrder({
@@ -16,10 +17,10 @@ class DemoOrder({
   required final String method,
   required final DateTime createdAt,
   required final DateTime expiresAt,
-  final bool hasCoupon = false,
 
-  /// The oldest orders are from before the tickets went by e-mail.
-  final String? ticketEmail = DemoLogin.email,
+  /// Null in the oldest ones, from before the tickets went by e-mail.
+  required final String? ticketEmail,
+  final bool hasCoupon = false,
 
   /// When the app opened again, for an order from before it closed.
   final DateTime? _reopenedAt,
@@ -72,28 +73,34 @@ class DemoOrder({
     ],
   };
 
-  /// One for each seat, if they were paid for. Nobody is at the door of the
-  /// demo, so they are never used.
-  List<Map<String, Object?>> toTicketsJson(DateTime today) => [
+  /// One for each seat, if they were paid for.
+  List<DemoTicket> get issued => [
     if (status == 'CONFIRMED')
       for (final (index, MapEntry(key: seat, value: type))
           in tickets.entries.indexed)
-        {
-          'ticketId': _idWith('fffb', part: index + 1),
-          'orderId': id,
-          'eventId': event.id,
-          'eventTitle': event.title,
-          'venueName': event.venue.name,
-          'city': event.venue.city,
-          'startsAt': event.startsAt(today).toIso8601String(),
-          'sectorName': seat.sector,
-          'row': seat.row,
-          'number': seat.number,
-          'ticketType': type,
-          'code': _codeOf(seat),
-          'status': 'VALID',
-          'checkedInAt': null,
-        },
+        DemoTicket(
+          id: _idWith('fffb', part: index + 1),
+          event: event,
+          seat: seat,
+          type: type,
+        ),
+  ];
+
+  /// They are used once the gate has an entry of them.
+  List<Map<String, Object?>> toTicketsJson(
+    DateTime today, {
+    required DemoEntry? Function(DemoTicket ticket) entryOf,
+  }) => [
+    for (final ticket in issued)
+      {
+        ...ticket.toJson(today),
+        'orderId': id,
+        'venueName': event.venue.name,
+        'city': event.venue.city,
+        'code': ticket.code,
+        'status': entryOf(ticket) == null ? 'VALID' : 'USED',
+        'checkedInAt': entryOf(ticket)?.at.toIso8601String(),
+      },
   ];
 
   /// What it takes to have it again when the app opens.
@@ -151,13 +158,6 @@ class DemoOrder({
         '4${'${amount.length}'.padLeft(2, '0')}$amount'
         '5802BR5918ESGOTADO INGRESSOS6009SAO PAULO62070503***63040000';
   }
-
-  /// As long as a real one, to be as hard to read. Whoever points a camera at
-  /// it gets words, and a gate would not take them.
-  static String _codeOf(DemoSeat seat) =>
-      'Este ingresso é da demonstração do Esgotado, e não abre nenhuma porta. '
-              '${seat.sector}, fileira ${seat.row}, assento ${seat.number}.'
-          .padRight(221);
 
   String _idWith(String kind, {int part = 0}) =>
       'de30$kind-${'$part'.padLeft(4, '0')}-4000-8000-'

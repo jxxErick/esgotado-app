@@ -4,13 +4,20 @@ import 'package:clock/clock.dart';
 import 'package:soldout/demo/demo_answer.dart';
 import 'package:soldout/demo/demo_coupon.dart';
 import 'package:soldout/demo/demo_event.dart';
+import 'package:soldout/demo/demo_gate.dart';
 import 'package:soldout/demo/demo_holds.dart';
 import 'package:soldout/demo/demo_order.dart';
 import 'package:soldout/demo/demo_seats.dart';
+import 'package:soldout/demo/demo_ticket.dart';
 
 /// What the person buys in the demo, by the rules of the API: one order for
 /// each hold, which ends with it unless the money comes before.
-class DemoOrders(final DemoHolds _holds) {
+class DemoOrders(
+  final DemoHolds _holds, {
+
+  /// Where the tickets would go.
+  required final String _email,
+}) {
   /// The oldest first.
   final _orders = <DemoOrder>[];
 
@@ -111,6 +118,7 @@ class DemoOrders(final DemoHolds _holds) {
         method: method,
         createdAt: clock.now().toUtc(),
         expiresAt: hold.expiresAt,
+        ticketEmail: _email,
         hasCoupon: coupon != null,
       );
       if (order.tickets.length < hold.seats.length) return DemoAnswer.refused();
@@ -130,8 +138,13 @@ class DemoOrders(final DemoHolds _holds) {
     null => DemoAnswer.notFound('Pedido não encontrado.'),
   };
 
-  DemoAnswer tickets() => DemoAnswer.json([
-    for (final order in _orders) ...order.toTicketsJson(clock.now()),
+  Iterable<DemoTicket> get issued => _orders.expand((order) => order.issued);
+
+  DemoAnswer tickets({
+    required DemoEntry? Function(DemoTicket ticket) entryOf,
+  }) => DemoAnswer.json([
+    for (final order in _orders)
+      ...order.toTicketsJson(clock.now(), entryOf: entryOf),
   ]);
 
   DemoAnswer paymentOf(String orderId) =>

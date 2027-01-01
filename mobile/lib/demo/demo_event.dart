@@ -72,6 +72,14 @@ class const DemoEvent({
     'waitingRoomEnabled': waitingRoomEnabled,
   };
 
+  Map<String, Object?> toGateJson(DateTime today) => {
+    'eventId': id,
+    'title': title,
+    'venueName': venue.name,
+    'city': venue.city,
+    'startsAt': startsAt(today).toIso8601String(),
+  };
+
   Map<String, Object?> toDetailsJson(DateTime today) => {
     'id': id,
     'title': title,

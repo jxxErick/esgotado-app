@@ -5,14 +5,13 @@ import 'dart:io';
 import 'package:clock/clock.dart';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
+import 'package:soldout/demo/demo_account.dart';
 import 'package:soldout/demo/demo_answer.dart';
 import 'package:soldout/demo/demo_event.dart';
 import 'package:soldout/demo/demo_events.dart';
-import 'package:soldout/demo/demo_holds.dart';
-import 'package:soldout/demo/demo_lines.dart';
+import 'package:soldout/demo/demo_gate.dart';
 import 'package:soldout/demo/demo_login.dart';
 import 'package:soldout/demo/demo_memory.dart';
-import 'package:soldout/demo/demo_orders.dart';
 import 'package:soldout/demo/demo_seats.dart';
 
 /// The server of the demo, which lives inside the app: the routes and the JSON
@@ -30,19 +29,22 @@ class DemoHttpClient({
   this {
     final memory = _memory?.read();
     if (memory case {'hasInternet': false}) _internet?.value = false;
-    if (memory case {'lines': final Map<String, Object?> lines}) {
-      _lines.recall(lines);
-    }
     _internet?.addListener(_remember);
     if (memory case {
-      'holds': final List<Object?> holds,
-      'orders': final List<Object?> orders,
+      'accounts': final Map<String, Object?> accounts,
+      'gate': final Map<String, Object?> entries,
     }) {
-      _holds.recall(holds, seatsOf: _seatsIn);
-      _orders.recall(orders, seatsOf: _seatsIn);
+      for (final account in _accounts) {
+        account.recall(accounts[account.who.username], seatsOf: _seatsIn);
+      }
+      _gate.recall(entries);
     } else {
+      final buyer = _accountOf(.customer);
       for (final event in demoEvents.where((it) => it.bought.isNotEmpty)) {
-        _orders.remember(event, _seatsOf(event).withIds(event.boughtSeatIds));
+        buyer.orders.remember(
+          event,
+          _seatsOf(event).withIds(event.boughtSeatIds),
+        );
       }
     }
   }
@@ -63,13 +65,19 @@ class DemoHttpClient({
     for (final event in demoEvents) event.id: event,
   };
   final _seats = <String, DemoSeats>{};
-  final _lines = DemoLines();
-  final _holds = DemoHolds();
-  late final _orders = DemoOrders(_holds);
+  final List<DemoAccount> _accounts = [
+    for (final who in DemoLogin.values) DemoAccount(who),
+  ];
+  late final _gate = DemoGate(
+    issued: () => _accounts.expand((account) => account.orders.issued),
+    seatsOf: _seatsOf,
+  );
 
   /// For whoever does not want to wait to see how a line ends.
   void hurryLines() {
-    _lines.hurry();
+    for (final account in _accounts) {
+      account.lines.hurry();
+    }
     _remember();
   }
 
@@ -80,6 +88,8 @@ class DemoHttpClient({
     }
     final http.BaseRequest(:method, :url) = request;
     _catchUp();
+    final token = request.headers[HttpHeaders.authorizationHeader];
+    final me = _accountOf(.ofToken(token));
     final answer = switch ((method, url.pathSegments)) {
       ('GET', ['api', 'catalog', 'events']) => _showcase(url.queryParameters),
       ('GET', ['api', 'catalog', 'events', final id]) => _of(
@@ -99,38 +109,49 @@ class DemoHttpClient({
         [
               'api',
               'booking',
-              'waiting-room' || 'holds' || 'orders' || 'tickets',
+              'waiting-room' || 'holds' || 'orders' || 'tickets' || 'check-ins',
               ...,
             ] ||
             ['api', 'payments', ...],
       )
-          when !request.headers.containsKey(HttpHeaders.authorizationHeader) =>
+          when token == null =>
         _nobody,
       ('POST', ['api', 'booking', 'waiting-room', final id, 'join']) => _of(
         id,
-        _lines.join,
+        me.lines.join,
       ),
       ('GET', ['api', 'booking', 'waiting-room', final id]) => _of(
         id,
-        _lines.find,
+        me.lines.find,
       ),
       ('POST', ['api', 'booking', 'holds']) => _hold(
         jsonDecode(await request.finalize().bytesToString()),
+        by: me,
         key: request.headers['Idempotency-Key'],
         pass: request.headers['X-Queue-Pass'],
       ),
-      ('GET', ['api', 'booking', 'holds', final id]) => _holds.find(
+      ('GET', ['api', 'booking', 'holds', final id]) => me.holds.find(
         id,
         coupon: url.queryParameters['coupon'],
       ),
-      ('DELETE', ['api', 'booking', 'holds', final id]) => _holds.release(id),
-      ('POST', ['api', 'booking', 'orders']) => _orders.place(
+      ('DELETE', ['api', 'booking', 'holds', final id]) => me.holds.release(id),
+      ('POST', ['api', 'booking', 'orders']) => me.orders.place(
         jsonDecode(await request.finalize().bytesToString()),
       ),
-      ('GET', ['api', 'booking', 'orders']) => _orders.all(),
-      ('GET', ['api', 'booking', 'orders', final id]) => _orders.find(id),
-      ('GET', ['api', 'booking', 'tickets']) => _orders.tickets(),
-      ('GET', ['api', 'payments', 'orders', final id]) => _orders.paymentOf(id),
+      ('GET', ['api', 'booking', 'orders']) => me.orders.all(),
+      ('GET', ['api', 'booking', 'orders', final id]) => me.orders.find(id),
+      ('GET', ['api', 'booking', 'tickets']) => me.orders.tickets(
+        entryOf: _gate.entryOf,
+      ),
+      ('GET', ['api', 'payments', 'orders', final id]) => me.orders.paymentOf(
+        id,
+      ),
+      (_, ['api', 'booking', 'check-ins', ...]) when me.who != .gate =>
+        _notTheirs,
+      ('GET', ['api', 'booking', 'check-ins', 'events']) => _gateEvents(),
+      ('POST', ['api', 'booking', 'check-ins']) => _checkIn(
+        jsonDecode(await request.finalize().bytesToString()),
+      ),
       ('POST', ['auth', 'realms', 'soldout', ..., 'token']) => _login(
         Uri.splitQueryString(await request.finalize().bytesToString()),
       ),
@@ -139,6 +160,9 @@ class DemoHttpClient({
       _ => DemoAnswer.notFound('Esse endereço não existe.'),
     };
     _remember();
+    if (answer.isLost) {
+      throw http.ClientException('The connection was closed', url);
+    }
     return http.StreamedResponse(
       answer.body,
       answer.status,
@@ -151,11 +175,15 @@ class DemoHttpClient({
   }
 
   void _remember() => _memory?.write({
-    'lines': _lines.toMemory(),
-    'holds': _holds.toMemory(),
-    'orders': _orders.toMemory(),
+    'accounts': {
+      for (final account in _accounts) account.who.username: account.toMemory(),
+    },
+    'gate': _gate.toMemory(),
     'hasInternet': _internet?.value ?? true,
   });
+
+  DemoAccount _accountOf(DemoLogin who) =>
+      _accounts.firstWhere((account) => account.who == who);
 
   DemoAnswer _showcase(Map<String, String> query) {
     final text = (query['q'] ?? '').trim();
@@ -172,9 +200,9 @@ class DemoHttpClient({
 
     final today = clock.now();
     final found = [
-      for (final event in demoEvents)
+      for (final event in _soonestFirst(today))
         if (event.isFoundBy(text: text, city: city, category: category)) event,
-    ]..sort((a, b) => a.startsAt(today).compareTo(b.startsAt(today)));
+    ];
     return DemoAnswer.json({
       'events': [
         for (final event in found.skip(page * size).take(size))
@@ -186,6 +214,31 @@ class DemoHttpClient({
       'totalPages': (found.length / size).ceil(),
     });
   }
+
+  static List<DemoEvent> _soonestFirst(DateTime today) =>
+      [...demoEvents]
+        ..sort((a, b) => a.startsAt(today).compareTo(b.startsAt(today)));
+
+  /// Nothing in the demo is over, so the gate could work at all of them.
+  DemoAnswer _gateEvents() {
+    final today = clock.now();
+    return DemoAnswer.json([
+      for (final event in _soonestFirst(today)) event.toGateJson(today),
+    ]);
+  }
+
+  DemoAnswer _checkIn(Object? body) => switch (body) {
+    {
+      'eventId': final String eventId,
+      'gate': final String gate,
+      'code': final String code,
+    } =>
+      switch (_events[eventId]) {
+        final event? => _gate.checkIn(code, event: event, gate: gate),
+        null => DemoAnswer.notFound('Não há vendas abertas para esse evento.'),
+      },
+    _ => DemoAnswer.refused(),
+  };
 
   DemoAnswer _of(String eventId, DemoAnswer Function(DemoEvent event) answer) =>
       switch (_events[eventId]) {
@@ -222,14 +275,15 @@ class DemoHttpClient({
     }),
   );
 
-  /// What was bound to happen since somebody last asked.
   void _catchUp() {
-    _orders.settle();
-    _holds.endLate();
+    for (final account in _accounts) {
+      account.catchUp();
+    }
   }
 
   DemoAnswer _hold(
     Object? body, {
+    required DemoAccount by,
     required String? key,
     required String? pass,
   }) => switch (body) {
@@ -239,29 +293,37 @@ class DemoHttpClient({
         eventId,
         // The key comes first: what was held once does not take another pass.
         (event) =>
-            _holds.again(key) ??
-            _lines.stop(event, pass: pass) ??
-            _holds.hold(_seatsOf(event), seatIds.cast(), key: key),
+            by.holds.again(key) ??
+            by.lines.stop(event, pass: pass) ??
+            by.holds.hold(_seatsOf(event), seatIds.cast(), key: key),
       ),
     _ => DemoAnswer.refused(),
   };
 
-  DemoAnswer _login(Map<String, String> form) => switch (form) {
-    {'grant_type': 'authorization_code'} => DemoAnswer.json(
-      DemoLogin.toJson(isRenewal: false),
-    ),
-    {'grant_type': 'refresh_token', 'refresh_token': DemoLogin.refreshToken} =>
-      DemoAnswer.json(DemoLogin.toJson(isRenewal: true)),
-    _ => DemoAnswer.json(status: HttpStatus.badRequest, {
-      'error': 'invalid_grant',
-      'error_description': 'Invalid refresh token',
-    }),
-  };
+  DemoAnswer _login(Map<String, String> form) {
+    final isRenewal = form['grant_type'] == 'refresh_token';
+    final who = isRenewal
+        ? DemoLogin.withRefreshToken(form['refresh_token'])
+        : DemoLogin.withCode(form['code']);
+    return who == null
+        ? DemoAnswer.json(status: HttpStatus.badRequest, {
+            'error': 'invalid_grant',
+            'error_description': 'Invalid refresh token',
+          })
+        : DemoAnswer.json(who.toJson(isRenewal: isRenewal));
+  }
 
   DemoAnswer get _nobody => DemoAnswer.problem(
     HttpStatus.unauthorized,
     type: 'unauthenticated',
     title: 'Não autenticado',
     detail: 'Entre na sua conta para continuar.',
+  );
+
+  DemoAnswer get _notTheirs => DemoAnswer.problem(
+    HttpStatus.forbidden,
+    type: 'forbidden',
+    title: 'Acesso negado',
+    detail: 'Sua conta não tem permissão para isso.',
   );
 }

@@ -7,7 +7,7 @@ import 'package:soldout/domain/models/sign_in_page.dart';
 class const DemoLoginPageService() implements LoginPageService {
   @override
   Future<Result<LoginCode?>> open(SignInPage page) async =>
-      const Ok(DemoLogin.code);
+      Ok(DemoLogin.customer.code);
 
   @override
   Future<Result<LoginCode?>> resume() async => const Ok(null);

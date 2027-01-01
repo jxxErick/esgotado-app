@@ -44,7 +44,7 @@ class const DemoTurn({
 
   bool get isLost => !clock.now().isBefore(passExpiresAt);
 
-  /// It has nothing of the person in it: there is only one in the demo.
+  /// It has nothing of the person in it: each one has only their own lines.
   String get pass => 'demo.${at.millisecondsSinceEpoch}';
 
   /// How many go in until the turn, the one of the person included.

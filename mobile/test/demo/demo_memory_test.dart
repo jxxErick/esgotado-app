@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:soldout/demo/demo_events.dart';
 import 'package:soldout/demo/demo_http_client.dart';
+import 'package:soldout/demo/demo_login.dart';
 import 'package:soldout/demo/demo_memory.dart';
 import 'package:soldout/demo/demo_seats.dart';
 
@@ -39,13 +40,18 @@ void main() {
     open();
   });
 
-  Future<Object?> ask(String method, String path, {Object? body}) async {
+  Future<Object?> ask(
+    String method,
+    String path, {
+    Object? body,
+    DemoLogin by = .customer,
+  }) async {
     final request = http.Request(
       method,
       Uri.https('esgotado.invalid', '/api/$path'),
     );
     request.headers.addAll({
-      'Authorization': 'Bearer of-the-demo',
+      'Authorization': 'Bearer ${by.toJson(isRenewal: false)['access_token']}',
       'Idempotency-Key': '${jsonEncode(body)} at $elapsed',
     });
     if (body != null) request.body = jsonEncode(body);
@@ -84,6 +90,25 @@ void main() {
               ],
               'paymentMethod': 'PIX',
               'couponCode': 'ROCK10',
+            },
+          ))!
+          as Map<String, Object?>;
+
+  /// What the QR of the first ticket of the person says.
+  Future<Object?> theirTicket() async {
+    final tickets = (await ask('GET', 'booking/tickets'))! as List;
+    return (tickets.first as Map)['code'];
+  }
+
+  Future<Map<String, Object?>> checkIn(Object? code) async =>
+      (await ask(
+            'POST',
+            'booking/check-ins',
+            by: .gate,
+            body: {
+              'eventId': demoEvents.firstWhere((it) => it.bought.isNotEmpty).id,
+              'gate': 'Portão A',
+              'code': code,
             },
           ))!
           as Map<String, Object?>;
@@ -158,6 +183,17 @@ void main() {
     expect(await ask('GET', path), turn);
   });
 
+  test('a ticket that was read is still used', () async {
+    final code = await theirTicket();
+    final entry = await checkIn(code);
+    expect(entry, containsPair('result', 'VALID'));
+
+    open();
+    elapsed = const Duration(minutes: 1);
+
+    expect(await checkIn(code), {...entry, 'result': 'ALREADY_USED'});
+  });
+
   test('who took the internet away finds it gone', () {
     final internet = ValueNotifier(true);
     now(() => DemoHttpClient(memory: DemoMemory(file), internet: internet));
@@ -201,6 +237,7 @@ void main() {
     ('of something else', '[1, 2, 3]'),
     ('of an event that is gone', _ofAnotherVersion),
     ('of a line that makes no sense', _ofNoLine),
+    ('of an entry that makes no sense', _ofNoEntry),
   ]) {
     test('a memory $what does not stop the app', () async {
       file.writeAsStringSync(text);
@@ -219,10 +256,15 @@ Map<String, String> _statusesIn(Map<String, Object?> map) => {
 };
 
 const _ofNoLine =
-    '{"lines": {"e": {"at": "?", "paceInMilliseconds": 60000}, '
-    '"f": {"at": "2027-01-10T13:10:00.000Z", "paceInMilliseconds": 0}}}';
+    '{"gate": {}, "accounts": {"cliente": {"holds": [], "orders": [], '
+    '"lines": {"e": {"at": "?", "paceInMilliseconds": 60000}, '
+    '"f": {"at": "2027-01-10T13:10:00.000Z", "paceInMilliseconds": 0}}}}}';
+
+const _ofNoEntry =
+    '{"accounts": {}, "gate": {"a": 1, "b": {"at": "?", "gate": "Portão A"}}}';
 
 const _ofAnotherVersion =
-    '{"orders": [], "holds": [{"number": 1, "key": "k", "eventId": "gone", '
+    '{"gate": {}, "accounts": {"cliente": {"lines": {}, "orders": [], '
+    '"holds": [{"number": 1, "key": "k", "eventId": "gone", '
     '"expiresAt": "2027-01-10T13:10:00.000Z", "seatIds": [], '
-    '"status": "ACTIVE", "hasOrder": false}]}';
+    '"status": "ACTIVE", "hasOrder": false}]}}}';

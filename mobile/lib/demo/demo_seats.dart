@@ -25,6 +25,10 @@ class DemoSeat({
 /// has a draw of its own, always the same.
 class DemoSeats(final DemoEvent event) {
   this {
+    ofOthers = [
+      for (final seat in _all)
+        if (!seat.isFree && !event.boughtSeatIds.contains(seat.id)) seat,
+    ].take(3).toList();
     if (event.isSoldOut) return;
     while (_holds.length < _fewestHolds) {
       _holds.add(_pick());
@@ -41,6 +45,9 @@ class DemoSeats(final DemoEvent event) {
     for (var sector = 0; sector < event.venue.sectors.length; sector++)
       _rowsOf(sector),
   ];
+
+  /// Some that somebody else had since before the demo, always the same ones.
+  late final List<DemoSeat> ofOthers;
 
   /// The seats that somebody else has picked and not paid for yet.
   final _holds = <List<DemoSeat>>[];
