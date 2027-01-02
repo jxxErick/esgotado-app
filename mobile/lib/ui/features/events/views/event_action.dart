@@ -5,6 +5,7 @@ import 'package:soldout/ui/core/date_words.dart';
 import 'package:soldout/ui/core/theme/app_metrics.dart';
 import 'package:soldout/ui/core/theme/app_text.dart';
 import 'package:soldout/ui/core/widgets/action_button.dart';
+import 'package:soldout/ui/core/widgets/said_once.dart';
 
 /// The only thing to do on the page. It changes with the situation.
 class const EventAction({
@@ -38,9 +39,10 @@ class const EventAction({
           working: isSigningIn ? 'Entrando…' : null,
           onPressed: act,
         ),
-        Semantics(
+        SaidOnce(
           // Someone may take the last seat while the person reads the page.
-          liveRegion: true,
+          news: (situation, pending?.kind),
+          opening: label,
           child: Text(
             support,
             style: AppText.supportOf(context),

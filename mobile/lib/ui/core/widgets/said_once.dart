@@ -15,6 +15,10 @@ class const SaidOnce({
   /// It comes in the place of something else, and that is news too.
   final bool isSaidAtFirst = false,
 
+  /// Said before the words of the [child], which alone would not tell it all:
+  /// the eyes see it change somewhere else.
+  final String? opening,
+
   /// It is what came of a touch of the person. Of two that come together a
   /// reader only tells the last one, so this one lets the other go first.
   final bool isAnswer = false,
@@ -120,7 +124,11 @@ class _SaidOnceState extends State<SaidOnce> {
   Widget build(BuildContext context) => Semantics(
     container: true,
     liveRegion: _isNew,
-    label: _isNew && _isLate ? _change : null,
+    label: switch (widget.opening) {
+      _ when !_isNew => null,
+      final opening? => opening,
+      null => _isLate ? _change : null,
+    },
     child: widget.child,
   );
 }

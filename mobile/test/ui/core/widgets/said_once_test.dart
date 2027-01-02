@@ -39,6 +39,23 @@ void main() {
     expect(ListeningReader(tester).heard(), ['ROCK10']);
   });
 
+  testWidgets('words that need others to be understood open with them', (
+    tester,
+  ) async {
+    Widget wordsWith(String support, {required String label}) =>
+        SaidOnce(news: label, opening: label, child: Text(support));
+    await pumpScreen(tester, wordsWith('Até 4 por pedido', label: 'Escolher'));
+    final reader = ListeningReader(tester);
+
+    await pumpScreen(tester, wordsWith('Talvez amanhã', label: 'Esgotado'));
+    expect(reader.heard(), ['Esgotado\nTalvez amanhã']);
+
+    // Who goes through the page hears the others where they are.
+    await wait(tester);
+    expect(find.semantics.byLabel('Talvez amanhã'), findsOne);
+    expect(reader.heard(), isEmpty);
+  });
+
   testWidgets('what changes is news, but not for long', (tester) async {
     await show(tester, null);
     final reader = ListeningReader(tester);

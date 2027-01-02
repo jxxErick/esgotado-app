@@ -32,6 +32,7 @@ import '../../../../fakes/some_pending.dart';
 import '../../../../fakes/some_seats.dart';
 import '../../../../fakes/some_spots.dart';
 import '../../../for_everyone.dart';
+import '../../../listening_reader.dart';
 
 const _notFound = ServerFailure(
   status: 404,
@@ -494,6 +495,36 @@ void main() {
 
       expect(isOff(tester), isFalse);
       expect(find.text('1 livre'), findsOneWidget);
+    });
+
+    testWidgets('is said when it changes, and not on arrival', (tester) async {
+      await open(tester);
+      final reader = ListeningReader(tester);
+      expect(reader.heard(), isEmpty);
+
+      seats.say(LiveSeats(isLive: true, map: someSeats(box: 0, stalls: 0)));
+      await tester.pump();
+      await tester.pump();
+      expect(reader.heard(), [
+        'Esgotado\nSe alguém desistir, o lugar volta a aparecer aqui.',
+      ]);
+
+      await tester.pump(const Duration(seconds: 2));
+      seats.say(LiveSeats(isLive: true, map: someSeats(box: 1, stalls: 0)));
+      await tester.pump();
+      await tester.pump();
+      expect(reader.heard(), ['Escolher assentos\nAté 4 por pedido']);
+    });
+
+    testWidgets('is said when what was halfway is over', (tester) async {
+      pending.items = [halfway(.hold)];
+      await open(tester);
+      final reader = ListeningReader(tester);
+
+      await pending.forget();
+      await tester.pump();
+
+      expect(reader.heard(), ['Escolher assentos\nAté 4 por pedido']);
     });
 
     testWidgets('after it began, nothing', (tester) async {

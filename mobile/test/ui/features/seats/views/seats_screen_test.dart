@@ -43,6 +43,7 @@ import '../../../../fakes/some_pending.dart';
 import '../../../../fakes/some_seats.dart';
 import '../../../../fakes/some_spots.dart';
 import '../../../for_everyone.dart';
+import '../../../listening_reader.dart';
 
 const _hasAnother = ServerFailure(
   status: 409,
@@ -839,6 +840,22 @@ void main() {
 
     expect(find.text('Esgotado'), findsNothing);
     expect(find.text('Escolha seus assentos'), findsOneWidget);
+  });
+
+  testWidgets('says when the last seat goes, and when one is back', (
+    tester,
+  ) async {
+    await open(tester);
+    final reader = ListeningReader(tester);
+
+    await hear(tester, live(someSeats(box: 0, stalls: 0)));
+    expect(reader.heard(), [
+      'Esgotado\nSe alguém desistir, o lugar volta a aparecer aqui.',
+    ]);
+
+    await tester.pump(const Duration(seconds: 2));
+    await hear(tester, live(mapOf()));
+    expect(reader.heard(), ['Escolha seus assentos\nAté 4 por pedido']);
   });
 
   testWidgets('after it began, there is nothing to choose', (tester) async {

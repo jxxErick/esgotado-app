@@ -5,15 +5,12 @@ import 'package:soldout/domain/models/event_situation.dart';
 import 'package:soldout/domain/models/hold.dart';
 import 'package:soldout/domain/models/line_spot.dart';
 import 'package:soldout/domain/models/seat_view.dart';
-import 'package:soldout/ui/core/date_words.dart';
-import 'package:soldout/ui/core/money_words.dart';
-import 'package:soldout/ui/core/seat_words.dart';
 import 'package:soldout/ui/core/theme/app_metrics.dart';
 import 'package:soldout/ui/core/theme/app_text.dart';
 import 'package:soldout/ui/core/widgets/action_button.dart';
 import 'package:soldout/ui/core/widgets/link_button.dart';
-import 'package:soldout/ui/core/widgets/said_once.dart';
 import 'package:soldout/ui/features/seats/view_models/seats_view_model.dart';
+import 'package:soldout/ui/features/seats/views/choice_words.dart';
 import 'package:soldout/ui/features/seats/views/seat_legend.dart';
 import 'package:soldout/ui/features/seats/views/seat_view_link.dart';
 
@@ -63,7 +60,11 @@ class const SeatsAction({
   }
 
   Widget _choice(BuildContext context) {
-    final words = _words(context);
+    final words = ChoiceWords(
+      state: viewModel.state,
+      situation: situation,
+      hold: _hold,
+    );
     final otherWay = SeatViewLink(view: view, onShow: onShow);
     final column = Column(
       crossAxisAlignment: .start,
@@ -89,41 +90,6 @@ class const SeatsAction({
                 otherWay,
               ],
             ),
-    );
-  }
-
-  Widget _words(BuildContext context) {
-    final state = viewModel.state;
-    final sector = state.sector?.name;
-    final hold = _hold;
-    final (title, detail) = switch (situation) {
-      _ when hold != null => (hold.seats.wordsIn(sector), hold.deadlineWords),
-      .open when state.chosen.isEmpty => (
-        'Escolha seus assentos',
-        'Até ${state.event?.maxSeatsPerOrder} por pedido',
-      ),
-      .open => (state.chosen.wordsIn(sector), state.total?.words),
-      .hasLine => (
-        switch (state.spot) {
-          PlaceInLine(:final turnAt) =>
-            'Sua vez por volta das ${turnAt.hourWords}',
-          _ => null,
-        },
-        'Você escolhe os assentos na sua vez.',
-      ),
-      .soldOut => (null, 'Se alguém desistir, o lugar volta a aparecer aqui.'),
-      .over => (null, 'Este evento já começou.'),
-    };
-    return SaidOnce(
-      // The rest changes under the finger of the person, who knows of it.
-      news: hold?.id,
-      child: Column(
-        crossAxisAlignment: .start,
-        children: [
-          if (title != null) Text(title, style: AppText.bodyOf(context).strong),
-          if (detail != null) Text(detail, style: AppText.supportOf(context)),
-        ],
-      ),
     );
   }
 
