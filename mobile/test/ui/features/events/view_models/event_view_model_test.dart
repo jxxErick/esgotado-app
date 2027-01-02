@@ -69,6 +69,25 @@ void main() {
     expect(freeInTheBox(), 2);
   });
 
+  test('has the poster that the list knew, until the event comes', () async {
+    expect(viewModel.state.poster, isNull);
+
+    final listed = someEvent(1, title: 'Noite do Roque');
+    events.listedBefore = listed;
+    viewModel = open();
+    expect(viewModel.state.poster, (
+      title: 'Noite do Roque',
+      startsAt: listed.startsAt,
+    ));
+    expect(viewModel.state.isWaiting, isTrue);
+
+    await viewModel.load.execute();
+    expect(viewModel.state.poster, (
+      title: 'Noite do Rock',
+      startsAt: someDetails().startsAt,
+    ));
+  });
+
   test('does not wait for the event to ask for the seats', () async {
     events.delay = Completer<void>().future;
 

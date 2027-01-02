@@ -1,6 +1,6 @@
 import 'dart:math';
 
-import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:soldout/ui/core/poster_lines.dart';
 import 'package:soldout/ui/core/theme/app_text.dart';
 import 'package:soldout/ui/core/widgets/lettering.dart';
@@ -12,6 +12,9 @@ class const PosterTitle(
   /// On a page each line has a size of its own, and fills the width. In a list
   /// they all have the same.
   final bool isPage = false,
+
+  /// It is what the page is called, as the title of the bar is in the others.
+  final bool isPageName = false,
   super.key,
 }) extends StatelessWidget {
   /// A larger letter gives a better measure.
@@ -38,20 +41,30 @@ class const PosterTitle(
       final lines = isPage
           ? poster.filled(words, height: height)
           : poster.even(words);
-      if (lines == null) return _tooLong();
       return Semantics(
         container: true,
         header: true,
+        namesRoute: isPageName && !_isApple(context) ? true : null,
         label: title,
         excludeSemantics: true,
-        child: Column(
-          mainAxisSize: .min,
-          crossAxisAlignment: .start,
-          children: [for (final line in lines) _line(line)],
-        ),
+        child: lines == null
+            ? _tooLong()
+            : Column(
+                mainAxisSize: .min,
+                crossAxisAlignment: .start,
+                children: [for (final line in lines) _line(line)],
+              ),
       );
     },
   );
+
+  /// Android says the name of a page that opens. An iPhone goes straight to
+  /// what is on it. A bar of Material does the same.
+  static bool _isApple(BuildContext context) =>
+      switch (Theme.of(context).platform) {
+        .iOS || .macOS => true,
+        _ => false,
+      };
 
   static Widget _line(PosterLine line) => Padding(
     padding: .only(
@@ -72,7 +85,6 @@ class const PosterTitle(
   Widget _tooLong() => Lettering(
     title,
     style: AppText.poster.copyWith(fontSize: PosterLines.smallest, height: 1),
-    isTitle: true,
   );
 
   static double _heightOf(String line) =>

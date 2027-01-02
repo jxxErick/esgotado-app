@@ -125,6 +125,31 @@ Future<void> main() async {
     }
   });
 
+  testWidgets('may be the name of the page, where there is such a thing', (
+    tester,
+  ) async {
+    for (final title in [_usual, _tooLong]) {
+      for (final (platform, isPageName, names) in const [
+        (TargetPlatform.android, true, true),
+        (TargetPlatform.android, false, false),
+        (TargetPlatform.iOS, true, false),
+      ]) {
+        await pumpScreen(
+          tester,
+          Scaffold(
+            body: PosterTitle(title, isPage: true, isPageName: isPageName),
+          ),
+          platform: platform,
+        );
+
+        expect(
+          find.semantics.byLabel(title),
+          isSemantics(isHeader: true, namesRoute: names),
+        );
+      }
+    }
+  });
+
   testWidgets('spaces in excess do not count', (tester) async {
     await pump(tester, const PosterTitle('  Noite   do Rock ', isPage: true));
 

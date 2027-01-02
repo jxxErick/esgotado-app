@@ -29,6 +29,7 @@ class CachedEventRepository({
   static const _largestPage = 50;
 
   final _seen = <String, EventDetails>{};
+  final _listed = <String, Event>{};
 
   @override
   Future<Result<Showcase>> find(EventFilter filter, {int page = 0}) async {
@@ -44,7 +45,7 @@ class CachedEventRepository({
       case Ok(:final value):
         final showcase = Showcase(
           filter: filter,
-          events: [for (final event in value.events) _eventOf(event)],
+          events: _list([for (final event in value.events) _eventOf(event)]),
           listedAt: _clock.now(),
           hasMore: value.page + 1 < value.totalPages,
         );
@@ -65,7 +66,7 @@ class CachedEventRepository({
     if (ahead.isEmpty) return null;
     return Showcase(
       filter: filter,
-      events: [for (final event in ahead) _eventFrom(event)],
+      events: _list([for (final event in ahead) _eventFrom(event)]),
       listedAt: ahead.first.listedAt,
     );
   }
@@ -79,6 +80,16 @@ class CachedEventRepository({
 
   @override
   EventDetails? seen(String eventId) => _seen[eventId];
+
+  @override
+  Event? listed(String eventId) => _listed[eventId];
+
+  List<Event> _list(List<Event> events) {
+    for (final event in events) {
+      _listed[event.id] = event;
+    }
+    return events;
+  }
 
   @override
   Future<Result<List<String>>> cities() async =>

@@ -1,15 +1,15 @@
 import 'package:flutter/widgets.dart';
-import 'package:soldout/domain/models/event_details.dart';
 import 'package:soldout/ui/core/theme/app_colors.dart';
 import 'package:soldout/ui/core/theme/app_metrics.dart';
 import 'package:soldout/ui/core/widgets/poster_date.dart';
 import 'package:soldout/ui/core/widgets/poster_title.dart';
+import 'package:soldout/ui/core/widgets/said_once.dart';
 import 'package:soldout/ui/core/widgets/ticket_paper.dart';
 
 /// The top half of the page: what is on, and when.
 class const EventPoster({
-  /// Until it comes, the paper is already there.
-  required final EventDetails? event,
+  /// Until they are known, the paper is already there.
+  required final ({String title, DateTime startsAt})? words,
   required final DateTime now,
   required final EdgeInsets margins,
 
@@ -35,22 +35,26 @@ class const EventPoster({
         child: ColoredBox(color: AppColors.vermilion),
       ),
       PosterPaper(
-        child: switch (event) {
-          null => const SizedBox(width: .infinity, height: _blankHeight),
-          final event => _words(event),
-        },
+        // Who came from a notice, and not from the list, gets here before them.
+        child: SaidOnce(
+          news: words?.title,
+          child: switch (words) {
+            null => const SizedBox(width: .infinity, height: _blankHeight),
+            (:final title, :final startsAt) => _printed(title, startsAt),
+          },
+        ),
       ),
     ],
   );
 
-  Widget _words(EventDetails event) => Padding(
+  Widget _printed(String title, DateTime startsAt) => Padding(
     padding: margins.copyWith(top: AppSpacing.xs, bottom: AppSpacing.xl),
     child: Column(
       crossAxisAlignment: .stretch,
       spacing: AppSpacing.xl,
       children: [
-        PosterTitle(event.title, isPage: true, key: titleKey),
-        PosterDate(event.startsAt, now: now),
+        PosterTitle(title, isPage: true, isPageName: true, key: titleKey),
+        PosterDate(startsAt, now: now),
       ],
     ),
   );

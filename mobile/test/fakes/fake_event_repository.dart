@@ -52,12 +52,16 @@ class FakeEventRepository({
 
   /// What came before the test.
   EventDetails? seenBefore;
+  Event? listedBefore;
 
   @override
   Future<Result<EventDetails>> details(String eventId) => _answer(event);
 
   @override
   EventDetails? seen(String eventId) => seenBefore;
+
+  @override
+  Event? listed(String eventId) => listedBefore;
 
   @override
   Future<Result<List<String>>> cities() =>

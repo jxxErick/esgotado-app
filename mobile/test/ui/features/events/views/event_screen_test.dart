@@ -14,7 +14,9 @@ import 'package:soldout/ui/core/widgets/action_button.dart';
 import 'package:soldout/ui/core/widgets/adaptive_bar.dart';
 import 'package:soldout/ui/core/widgets/blank_lines.dart';
 import 'package:soldout/ui/core/widgets/long_wait_note.dart';
+import 'package:soldout/ui/core/widgets/poster_date.dart';
 import 'package:soldout/ui/core/widgets/poster_title.dart';
+import 'package:soldout/ui/core/widgets/said_once.dart';
 import 'package:soldout/ui/core/widgets/side_area.dart';
 import 'package:soldout/ui/features/events/view_models/event_view_model.dart';
 import 'package:soldout/ui/features/events/views/event_screen.dart';
@@ -577,6 +579,53 @@ void main() {
       expect(find.byType(LongWaitNote), findsNothing);
       await tester.pump(const Duration(seconds: 4));
       expect(find.byType(LongWaitNote), findsOneWidget);
+    });
+
+    testWidgets('the poster has what the list knew', (tester) async {
+      events
+        ..delay = never()
+        ..listedBefore = someEvent(1, title: 'Noite do Rock');
+      await pumpScreen(tester, screenOf(), isMoving: true);
+
+      expect(find.byType(PosterTitle), findsOneWidget);
+      expect(find.byType(PosterDate), findsOneWidget);
+      expect(find.byType(BlankLines), findsOneWidget);
+      // A page with no name is opened in silence.
+      expect(
+        find.semantics.byLabel('Noite do Rock'),
+        isSemantics(namesRoute: true),
+      );
+    });
+
+    testWidgets('a name that comes after the page is said', (tester) async {
+      final answer = Completer<void>();
+      events.delay = answer.future;
+      await pumpScreen(tester, screenOf(), isMoving: true);
+      final news = find.ancestor(
+        of: find.byType(PosterTitle),
+        matching: find.byType(SaidOnce),
+      );
+      expect(find.byType(PosterTitle), findsNothing);
+
+      answer.complete();
+      await tester.pump();
+      await tester.pump();
+      expect(tester.getSemantics(news), isSemantics(isLiveRegion: true));
+
+      // Once is enough.
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump();
+      expect(tester.getSemantics(news), isSemantics(isLiveRegion: false));
+    });
+
+    testWidgets('with no internet, it still tells what it is', (tester) async {
+      events
+        ..failure = const OfflineFailure()
+        ..listedBefore = someEvent(1, title: 'Noite do Rock');
+      await open(tester);
+
+      expect(find.byType(PosterTitle), findsNothing);
+      expect(find.text('Noite do Rock'), findsOneWidget);
     });
 
     testWidgets('with no internet, tries again when asked', (tester) async {

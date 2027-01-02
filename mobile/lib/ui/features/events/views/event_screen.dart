@@ -81,10 +81,10 @@ class _EventScreenState extends State<EventScreen> {
     final sectors = event == null ? null : _sectors(event);
     return ActionScaffold(
       bar: AdaptiveBar(
-        title: event?.title ?? '',
+        title: _viewModel.state.poster?.title ?? '',
         // The top of the screen has one color, from side to side.
         paper: failure == null || isBesideList ? AppColors.vermilion : null,
-        showsTitle: _isTitleGone,
+        showsTitle: _isTitleGone || failure != null,
         onBack: widget.onBack,
         isEnd: isBesideList,
         actions: [
@@ -121,7 +121,7 @@ class _EventScreenState extends State<EventScreen> {
         padding: .zero,
         children: [
           EventPoster(
-            event: event,
+            words: _viewModel.state.poster,
             now: _viewModel.now,
             margins: margins,
             titleKey: _title,

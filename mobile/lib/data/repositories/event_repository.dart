@@ -1,3 +1,4 @@
+import 'package:soldout/domain/models/event.dart';
 import 'package:soldout/domain/models/event_details.dart';
 import 'package:soldout/domain/models/event_filter.dart';
 import 'package:soldout/domain/models/result.dart';
@@ -17,6 +18,10 @@ abstract interface class EventRepository {
   /// The last answer to [details] since the app opened, to show while the next
   /// one is on its way.
   EventDetails? seen(String eventId);
+
+  /// What a list told about it since the app opened: enough for its poster,
+  /// before the rest comes.
+  Event? listed(String eventId);
 
   /// Where the next events are, in alphabetical order.
   Future<Result<List<String>>> cities();

@@ -24,7 +24,7 @@ class EventViewModel({
   required final FollowLineUseCase _followLine,
   required final ServerClock _clock,
 }) extends StateNotifier<EventState> {
-  this : super(const EventState());
+  this : super(EventState(listed: _events.listed(_eventId)));
 
   late final load = Command0<EventDetails>(_load);
 

@@ -131,6 +131,28 @@ void main() {
     expect(showcase.hasMore, isTrue);
   });
 
+  test('remembers what a list told about each event', () async {
+    answer = () => page([event(1)], pages: 2);
+    final catalog = events();
+    expect(catalog.listed('e1'), isNull);
+
+    final first = valueOf(await catalog.find(const EventFilter()));
+    answer = () => page([event(2)], page: 1, pages: 2);
+    final next = valueOf(await catalog.find(const EventFilter(), page: 1));
+
+    expect(catalog.listed('e1'), first.events.single);
+    expect(catalog.listed('e2'), next.events.single);
+    expect(catalog.listed('e3'), isNull);
+
+    // So does the one that the phone kept.
+    final later = events();
+    final saved = await withClock(
+      Clock.fixed(today),
+      () => later.saved(const EventFilter()),
+    );
+    expect(later.listed('e1'), saved?.events.single);
+  });
+
   test('the last page is the last', () async {
     answer = () => page([event(1)], page: 2, pages: 3);
 
