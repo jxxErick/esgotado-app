@@ -199,16 +199,11 @@ Future<void> main() async {
 
     expect(
       tester.getSemantics(find.text('Fileira B')),
-      isSemantics(
-        label: 'Fileira B\n3 livres',
-        isButton: true,
-        hasExpandedState: true,
-        isExpanded: true,
-      ),
+      isSemantics(label: 'Fileira B\n3 livres\nexpandido', isButton: true),
     );
     expect(
       tester.getSemantics(find.text('Fileira C')),
-      isSemantics(hasExpandedState: true, isExpanded: false),
+      isSemantics(label: 'Fileira C\n5 livres\nrecolhido', isButton: true),
     );
     // Nothing happens to this one.
     expect(

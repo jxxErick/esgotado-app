@@ -6,6 +6,7 @@ import 'package:soldout/domain/models/seat_situation.dart';
 import 'package:soldout/ui/core/money_words.dart';
 import 'package:soldout/ui/core/theme/app_metrics.dart';
 import 'package:soldout/ui/core/widgets/list_row.dart';
+import 'package:soldout/ui/core/widgets/says_if_open.dart';
 import 'package:soldout/ui/features/seats/views/seat_number.dart';
 
 /// A row of seats: how many are left and, when it is open, which ones.
@@ -53,24 +54,22 @@ class _SeatRowTileState extends State<SeatRowTile> {
     return Column(
       crossAxisAlignment: .stretch,
       children: [
-        MergeSemantics(
-          child: Semantics(
-            expanded: canOpen ? shown != null : null,
-            child: ListRow(
-              label: 'Fileira ${widget.row.label}',
-              value: switch (widget.row.available) {
-                0 => 'nenhum livre',
-                1 => '1 livre',
-                final count => '$count livres',
-              },
-              icon: switch (shown) {
-                _ when !canOpen => null,
-                null => .options,
-                _ => .fold,
-              },
-              keepsIconPlace: true,
-              onTap: canOpen ? _toggle : null,
-            ),
+        SaysIfOpen(
+          isOpen: canOpen ? shown != null : null,
+          child: ListRow(
+            label: 'Fileira ${widget.row.label}',
+            value: switch (widget.row.available) {
+              0 => 'nenhum livre',
+              1 => '1 livre',
+              final count => '$count livres',
+            },
+            icon: switch (shown) {
+              _ when !canOpen => null,
+              null => .options,
+              _ => .fold,
+            },
+            keepsIconPlace: true,
+            onTap: canOpen ? _toggle : null,
           ),
         ),
         if (shown != null)

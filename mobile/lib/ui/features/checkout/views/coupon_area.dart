@@ -10,6 +10,7 @@ import 'package:soldout/ui/core/widgets/adaptive_icon.dart';
 import 'package:soldout/ui/core/widgets/labeled_field.dart';
 import 'package:soldout/ui/core/widgets/link_button.dart';
 import 'package:soldout/ui/core/widgets/said_once.dart';
+import 'package:soldout/ui/core/widgets/says_if_open.dart';
 
 /// Few people have one, so it is out of the way until somebody asks for it.
 class const CouponArea({
@@ -47,15 +48,13 @@ class const CouponArea({
     (null, null) => Align(alignment: .centerLeft, child: _fold(isOpen: false)),
   };
 
-  Widget _fold({required bool isOpen}) => MergeSemantics(
-    child: Semantics(
-      expanded: isOpen,
-      child: LinkButton(
-        label: 'Tenho um cupom',
-        icon: isOpen ? .fold : .options,
-        isOff: isLocked || isChecking,
-        onPressed: isOpen ? onRemove : () => onTyped(''),
-      ),
+  Widget _fold({required bool isOpen}) => SaysIfOpen(
+    isOpen: isOpen,
+    child: LinkButton(
+      label: 'Tenho um cupom',
+      icon: isOpen ? .fold : .options,
+      isOff: isLocked || isChecking,
+      onPressed: isOpen ? onRemove : () => onTyped(''),
     ),
   );
 

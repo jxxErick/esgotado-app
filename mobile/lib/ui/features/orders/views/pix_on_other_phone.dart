@@ -4,6 +4,7 @@ import 'package:soldout/ui/core/theme/app_metrics.dart';
 import 'package:soldout/ui/core/widgets/list_row.dart';
 import 'package:soldout/ui/core/widgets/qr_drawing.dart';
 import 'package:soldout/ui/core/widgets/ruled_list.dart';
+import 'package:soldout/ui/core/widgets/says_if_open.dart';
 
 /// Nobody reads a code with the phone that shows it, so it is folded. On a
 /// tablet it comes open: the app of the bank is usually on the phone.
@@ -30,15 +31,13 @@ class _PixOnOtherPhoneState extends State<PixOnOtherPhone> {
         Column(
           crossAxisAlignment: .stretch,
           children: [
-            MergeSemantics(
-              child: Semantics(
-                expanded: isOpen,
-                child: ListRow(
-                  label: 'Pagar com outro aparelho',
-                  value: 'QR',
-                  icon: isOpen ? .fold : .options,
-                  onTap: () => setState(() => _isOpen = !isOpen),
-                ),
+            SaysIfOpen(
+              isOpen: isOpen,
+              child: ListRow(
+                label: 'Pagar com outro aparelho',
+                value: 'QR',
+                icon: isOpen ? .fold : .options,
+                onTap: () => setState(() => _isOpen = !isOpen),
               ),
             ),
             if (isOpen)
