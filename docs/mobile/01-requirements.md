@@ -79,7 +79,7 @@
 
 | ID | Requisito | Como se prova |
 |---|---|---|
-| RNFM01 | **Aparelhos:** Android 7.0 (API 24) e iOS 15 para cima, o mínimo do Flutter 3.50. O celular em pé é o caso principal; deitado e em tablet também funciona, com duas colunas a partir de 600 dp | O CI compila os dois e roda as jornadas no emulador e no simulador; testes de tela em 360, 600 e 840 dp |
+| RNFM01 | **Aparelhos:** Android 7.0 (API 24) e iOS 15 para cima, o mínimo do Flutter 3.50. O celular em pé é o caso principal; deitado e em tablet também funciona, em mais de uma coluna ([telas, §11](02-screens.md#11-telas-largas)) | O CI compila os dois e roda as jornadas no emulador e no simulador; testes de tela em 360, 600 e 840 dp |
 | RNFM02 | **Arquitetura verificável:** pasta, nome e dependência entre camadas conferidos no build | `architecture_test.dart` em todo `flutter test` |
 | RNFM03 | **Sem internet:** os ingressos abrem em modo avião. O resto diz o que não deu para fazer e não perde o que a pessoa escolheu | Teste de cada tela sem rede, e a jornada da carteira com a rede cortada |
 | RNFM04 | **Segurança:** login no Keychain e no Keystore; ingressos em banco cifrado; só HTTPS fora do desenvolvimento; nenhum segredo dentro do app; nada pessoal em log | Testes de cada regra e a lista da [arquitetura, §13](03-architecture.md#13-segurança) |

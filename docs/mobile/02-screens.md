@@ -397,13 +397,24 @@ Com "reduzir movimento" ligado, tudo vira troca suave de 200 ms, e o canhoto já
 
 ## 11. Telas largas
 
-| Largura | O que muda |
-|---|---|
-| Até 599 dp | Uma coluna, abas embaixo |
-| 600 a 839 dp | Trilho do lado no lugar das abas. Eventos em duas colunas. T3, T4 e T7 com a ação numa coluna à direita |
-| 840 dp em diante | Igual, com a lista de eventos de um lado e o evento aberto do outro |
+Vale o tamanho da janela, e não o nome do aparelho: metade de um tablet pode ser tão estreita quanto um celular.
 
-Celular deitado segue a mesma regra pela largura. A leitura da portaria, deitada, põe a câmera à esquerda e a resposta à direita.
+| Tamanho da janela | O que muda |
+|---|---|
+| Até 599 dp de largura | Uma coluna, abas embaixo |
+| 600 dp de largura em diante | Trilho do lado no lugar das abas. Os eventos vão para colunas, quantas couberem com 300 dp cada: duas num tablet em pé, três num deitado |
+| 600 dp em diante, e mais larga que alta | T3, T4, T7 e T8 com a ação numa coluna à direita, da altura da tela |
+| 840 dp de largura e 480 de altura em diante | O evento aberto de um lado, e a lista de eventos do outro |
+
+**Em pé, a ação continua embaixo, mesmo no tablet.** Ali sobra altura, e é da largura que o mapa precisa: numa tela de 600 dp, uma coluna do lado tiraria quase metade dos assentos da vista.
+
+**Quem mais ganha com a coluna é o celular deitado.** Com 412 dp de altura, a área de baixo do mapa deixava uma única fileira à vista.
+
+**Na coluna vai tudo o que ajuda a decidir:** os setores com preço (T3), a miniatura, a legenda e o que foi escolhido (T4), a conta (T7), o resumo do pedido (T8). O botão fica parado no pé dela, e o que não couber rola por cima.
+
+**O evento ao lado da lista** abre por cima das abas, como no celular: o trilho sai, e a lista entra no lugar dele com os mesmos filtros. Tocar em outro evento troca só o lado do evento. O X fecha o evento, e a lista volta a ocupar a tela inteira. O leitor de tela lê o evento primeiro. O celular deitado passa dos 840 dp, mas não tem altura para os dois; é dele que o limite de 480 fala.
+
+A leitura da portaria, deitada, põe a câmera à esquerda e a resposta à direita.
 
 ## 12. Como o app fala
 
