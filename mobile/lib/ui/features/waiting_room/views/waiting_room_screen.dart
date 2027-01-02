@@ -15,6 +15,7 @@ import 'package:soldout/ui/core/widgets/alert_note.dart';
 import 'package:soldout/ui/core/widgets/attention.dart';
 import 'package:soldout/ui/core/widgets/failure_page.dart';
 import 'package:soldout/ui/core/widgets/page_margins.dart';
+import 'package:soldout/ui/core/widgets/passing_notice.dart';
 import 'package:soldout/ui/core/widgets/sign_in_first.dart';
 import 'package:soldout/ui/features/waiting_room/view_models/waiting_room_state.dart';
 import 'package:soldout/ui/features/waiting_room/view_models/waiting_room_view_model.dart';
@@ -168,6 +169,8 @@ class _WaitingRoomScreenState extends State<WaitingRoomScreen> {
     if (_state.spot is! QueuePass) return;
     _viewModel.removeListener(_onNews);
     unawaited(HapticFeedback.successNotification());
+    // The page changes by itself, and this tells why.
+    showPassingNotice(context, 'Chegou a sua vez. Escolha seus assentos.');
     widget.onTurn();
   }
 }

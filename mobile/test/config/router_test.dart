@@ -431,6 +431,10 @@ void main() {
       await settleForReal(tester);
       expect(find.byType(WaitingRoomScreen), findsNothing);
       expect(find.text('Seu passe vale por mais'), findsOneWidget);
+      expect(
+        find.text('Chegou a sua vez. Escolha seus assentos.'),
+        findsOneWidget,
+      );
 
       await tester.tap(find.byTooltip('Voltar'));
       await settleForReal(tester);

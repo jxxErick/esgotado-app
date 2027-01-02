@@ -191,7 +191,7 @@ A escolha vale também para as próximas filas, e a mesma chave está na aba Con
 |---|---|
 | Entrando | "Entrando na fila…" no lugar do número, e no canhoto "A hora da sua vez aparece aqui." |
 | Falta pouco (até 2 min) | Sem oferta de aviso: "Falta pouco. Fique por aqui." O leitor de tela diz isso com o lugar, uma vez, e se cala até a vez chegar |
-| Chegou a vez, tela aberta | Vibra e o mapa abre sozinho |
+| Chegou a vez, tela aberta | Vibra, e o mapa abre sozinho com "Chegou a sua vez. Escolha seus assentos." |
 | Chegou a vez, app fechado | O aviso, com até que horas o passe vale |
 | Chegou a vez, em outra tela | A barra de pendência muda e vibra |
 | A pessoa disse não à permissão | "Os avisos estão bloqueados neste aparelho. Volte às 10:20, ou deixe o app aberto nesta tela." e "Abrir os ajustes" |

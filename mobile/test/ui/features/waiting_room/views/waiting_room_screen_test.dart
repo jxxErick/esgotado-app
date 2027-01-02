@@ -566,15 +566,18 @@ Future<void> main() async {
   testWidgets('the turn is felt in the hand, and opens the seats, once', (
     tester,
   ) async {
+    final itCame = find.text('Chegou a sua vez. Escolha seus assentos.');
     line.answers = [Ok(near), Ok(somePass())];
     await show(tester);
     expect(asked, isEmpty);
     expect(vibrations, isEmpty);
+    expect(itCame, findsNothing);
 
     await tester.pump(const Duration(seconds: 30));
     await tester.pump();
 
     expect(asked, ['turn']);
+    expect(itCame, findsOneWidget);
     expect(vibrations, ['HapticFeedbackType.successNotification']);
     await tester.pump(const Duration(minutes: 1));
     expect(asked, ['turn']);
