@@ -96,6 +96,25 @@ void main() {
     );
 
     test(
+      'what is written is known at once, and until it is cleared',
+      () => afterOpening((time) {
+        viewModel.search('rock');
+        expect(viewModel.state.typed, 'rock');
+        expect(viewModel.state.filter.text, isEmpty);
+
+        time.elapse(const Duration(seconds: 1));
+        expect(viewModel.state.typed, 'rock');
+
+        viewModel
+          ..search('rock de')
+          ..clearFilters();
+        time.elapse(const Duration(seconds: 1));
+        expect(viewModel.state.typed, isEmpty);
+        expect(viewModel.state.filter.text, isEmpty);
+      }),
+    );
+
+    test(
       'a letter that comes and goes asks for nothing',
       () => afterOpening((time) {
         viewModel

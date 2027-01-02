@@ -1,13 +1,14 @@
 import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
-import 'package:soldout/domain/models/event_category.dart';
+import 'package:soldout/domain/models/event_filter.dart';
 import 'package:soldout/domain/models/failure.dart';
 import 'package:soldout/ui/core/theme/app_metrics.dart';
 import 'package:soldout/ui/core/widgets/floating_header.dart';
 import 'package:soldout/ui/core/widgets/page_margins.dart';
 import 'package:soldout/ui/core/widgets/paper_sheet.dart';
 import 'package:soldout/ui/core/widgets/pull_to_refresh.dart';
+import 'package:soldout/ui/features/events/view_models/events_state.dart';
 import 'package:soldout/ui/features/events/view_models/events_view_model.dart';
 import 'package:soldout/ui/features/events/views/city_sheet.dart';
 import 'package:soldout/ui/features/events/views/events_header.dart';
@@ -30,10 +31,22 @@ class _EventsScreenState extends State<EventsScreen> {
 
   final _search = TextEditingController();
 
+  /// What the list on the screen was asked for.
+  late EventFilter _filter;
+
   EventsViewModel get _viewModel => widget.viewModel;
 
   @override
+  void initState() {
+    super.initState();
+    _search.text = _viewModel.state.typed;
+    _filter = _viewModel.state.filter;
+    _viewModel.addListener(_onNews);
+  }
+
+  @override
   void dispose() {
+    _viewModel.removeListener(_onNews);
     _search.dispose();
     super.dispose();
   }
@@ -74,7 +87,7 @@ class _EventsScreenState extends State<EventsScreen> {
           margins: margins,
           canSearch: !_isOffline,
           onSearch: _viewModel.search,
-          onChooseCategory: _chooseCategory,
+          onChooseCategory: _viewModel.chooseCategory,
           onChooseCity: _askForCity,
         ),
       ),
@@ -87,7 +100,7 @@ class _EventsScreenState extends State<EventsScreen> {
           viewModel: _viewModel,
           onOpenEvent: widget.onOpenEvent,
           onSeeTickets: widget.onSeeTickets,
-          onClearFilters: _clearFilters,
+          onClearFilters: _viewModel.clearFilters,
         ),
       ),
     ],
@@ -113,15 +126,13 @@ class _EventsScreenState extends State<EventsScreen> {
     return false;
   }
 
-  void _chooseCategory(EventCategory? category) {
-    _toTheTop();
-    _viewModel.chooseCategory(category);
-  }
-
-  void _clearFilters() {
-    _search.clear();
-    _toTheTop();
-    _viewModel.clearFilters();
+  void _onNews() {
+    final EventsState(:typed, :filter) = _viewModel.state;
+    if (typed != _search.text) _search.text = typed;
+    if (filter != _filter) {
+      _filter = filter;
+      _toTheTop();
+    }
   }
 
   void _askForCity() {
@@ -129,13 +140,8 @@ class _EventsScreenState extends State<EventsScreen> {
     unawaited(
       showPaperSheet<void>(
         context,
-        sheet: (_) => CitySheet(
-          viewModel: _viewModel,
-          onChoose: (city) {
-            _toTheTop();
-            _viewModel.chooseCity(city);
-          },
-        ),
+        sheet: (_) =>
+            CitySheet(viewModel: _viewModel, onChoose: _viewModel.chooseCity),
       ),
     );
   }

@@ -8,6 +8,8 @@ part 'events_state.freezed.dart';
 /// The list of events, and what it was asked for.
 @freezed
 class const EventsState({
+  /// What is in the field of the search, also while it is being written.
+  final String typed = '',
   final EventFilter filter = const EventFilter(),
 
   /// The last list that there was. It may still be the answer to the filter of

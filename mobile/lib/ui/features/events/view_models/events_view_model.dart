@@ -31,7 +31,7 @@ class EventsViewModel({
   late final loadMore = Command0<void>(_loadMore);
   late final loadCities = Command0<List<String>>(_events.cities);
 
-  Timer? _typed;
+  Timer? _nextLetter;
 
   DateTime get now => _clock.now();
 
@@ -49,8 +49,12 @@ class EventsViewModel({
   }
 
   void search(String text) {
-    _typed?.cancel();
-    _typed = Timer(_typing, () => _choose(state.filter.copyWith(text: text)));
+    state = state.copyWith(typed: text);
+    _nextLetter?.cancel();
+    _nextLetter = Timer(
+      _typing,
+      () => _choose(state.filter.copyWith(text: text)),
+    );
   }
 
   /// Without a [category], all of them.
@@ -64,7 +68,8 @@ class EventsViewModel({
   }
 
   void clearFilters() {
-    _typed?.cancel();
+    _nextLetter?.cancel();
+    state = state.copyWith(typed: '');
     unawaited(_settings.rememberCity(''));
     _choose(const EventFilter());
   }
@@ -76,7 +81,7 @@ class EventsViewModel({
 
   @override
   void dispose() {
-    _typed?.cancel();
+    _nextLetter?.cancel();
     for (final command in [open, refresh, loadMore, loadCities]) {
       command.dispose();
     }
@@ -102,7 +107,11 @@ class EventsViewModel({
     if (filter != state.filter) return answer;
     switch (answer) {
       case Ok(:final value):
-        state = EventsState(filter: filter, showcase: value);
+        state = EventsState(
+          typed: state.typed,
+          filter: filter,
+          showcase: value,
+        );
       case Failed(:final failure):
         await _makeDoWith(failure);
     }

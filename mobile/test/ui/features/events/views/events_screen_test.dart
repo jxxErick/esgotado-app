@@ -430,6 +430,20 @@ void main() {
       expect(scroll.position.pixels, 0);
     });
 
+    testWidgets('and with another search', (tester) async {
+      await open(tester, catalog(long));
+      await goDown(tester, 1500);
+      await goDown(tester, -200);
+
+      await tester.enterText(find.byType(TextField), 'noite 1');
+      await tester.pumpAndSettle(const Duration(milliseconds: 300));
+
+      final scroll = tester.state<ScrollableState>(
+        find.byType(Scrollable).first,
+      );
+      expect(scroll.position.pixels, 0);
+    });
+
     testWidgets('takes the filters away, and brings them back', (tester) async {
       await open(tester, catalog(long));
       expect(find.byType(SearchField).hitTestable(), findsOneWidget);
