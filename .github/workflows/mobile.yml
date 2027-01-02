@@ -76,11 +76,16 @@ jobs:
           cache: true
       - run: flutter pub get --enforce-lockfile
       - run: dart run build_runner build
-      # the one that goes to a phone, plus the kind of processor that the emulator has
+      # one APK for any phone, the old ones of 32 bits too, and for the emulator, which has another kind of processor
       - id: app
-        run: >-
-          flutter build apk --release --flavor demo -t lib/main_demo.dart
-          --target-platform android-arm64,android-x64
+        run: flutter build apk --release --flavor demo -t lib/main_demo.dart
+      # Android goes by the libraries of the plugins: with ours missing next to them, the app would only close
+      - name: See that the whole app is there for each processor
+        run: |
+          libraries=$(unzip -Z1 build/app/outputs/flutter-apk/app-demo-release.apk | grep '^lib/')
+          for processor in $(echo "$libraries" | cut -d/ -f2 | sort -u); do
+            echo "$libraries" | grep -x "lib/$processor/libapp.so"
+          done
       - name: Let the emulator use the processor
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
