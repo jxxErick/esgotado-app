@@ -21,6 +21,7 @@ import 'package:soldout/domain/use_cases/follow_line_use_case.dart';
 import 'package:soldout/ui/core/widgets/passing_notice.dart';
 import 'package:soldout/ui/features/account/view_models/account_view_model.dart';
 import 'package:soldout/ui/features/account/views/account_screen.dart';
+import 'package:soldout/ui/features/account/views/demo_switches.dart';
 import 'package:soldout/ui/features/checkout/view_models/checkout_view_model.dart';
 import 'package:soldout/ui/features/checkout/views/checkout_screen.dart';
 import 'package:soldout/ui/features/events/view_models/event_view_model.dart';
@@ -381,15 +382,7 @@ GoRoute _accountRoute(ScrollController scroll, AppConfig config) => GoRoute(
       ),
       builder: (context, _) => AccountScreen(
         viewModel: context.read(),
-        demoInternet: config.demoInternet,
-        onHurryDemoLines: switch (config.hurryDemoLines) {
-          final hurry? => () => unawaited(_hurryLines(context, hurry)),
-          null => null,
-        },
-        onChangeDemoPerson: switch (config.callDemoGate) {
-          final call? => () => unawaited(_changePerson(context, call)),
-          null => null,
-        },
+        demo: _switchesOf(config, context),
         version: AppConfig.version,
         onSeeOrders: () => unawaited(context.push(_orders)),
         onSeeLicenses: () => context.go('$_account/licencas'),
@@ -459,6 +452,27 @@ void _goOnWith(BuildContext context, PendingItem item) => switch (item.kind) {
 /// A link may open a screen with nothing behind it.
 void _goBack(BuildContext context, {String otherwise = _events}) =>
     context.canPop() ? context.pop() : context.go(otherwise);
+
+DemoSwitches? _switchesOf(AppConfig config, BuildContext context) =>
+    switch (config) {
+      AppConfig(
+        demoInternet: final internet?,
+        demoCrowd: final crowd?,
+        hurryDemoLines: final hurry,
+        callDemoGate: final callGate,
+      ) =>
+        DemoSwitches(
+          internet: internet,
+          crowd: crowd,
+          onHurryLines: hurry == null
+              ? null
+              : () => unawaited(_hurryLines(context, hurry)),
+          onChangePerson: callGate == null
+              ? null
+              : () => unawaited(_changePerson(context, callGate)),
+        ),
+      _ => null,
+    };
 
 /// Whoever is in a line hears of its new pace at once, and not when it would be
 /// time to ask again.

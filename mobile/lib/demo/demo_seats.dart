@@ -37,6 +37,9 @@ class DemoSeats(final DemoEvent event) {
 
   static const _fewestHolds = 4;
 
+  /// How many of a crowd are still on their way to pay.
+  static const _holdsInACrowd = 8;
+
   /// How far from the best seat somebody may want to be, in rows.
   static const _taste = 5;
 
@@ -129,18 +132,41 @@ class DemoSeats(final DemoEvent event) {
 
   /// Somebody somewhere picks some seats, pays for them or gives up on them.
   /// False when there is nothing left to happen.
-  bool change() {
-    if (event.isSoldOut) return false;
+  bool change({bool isCrowded = false}) {
+    if (event.isSoldOut || (!_hasAny && _holds.isEmpty)) return false;
+    if (isCrowded) {
+      _rush();
+      return true;
+    }
     final isPicking =
         _hasPlenty && (_holds.length < _fewestHolds || _random.nextBool());
     if (isPicking || _holds.isEmpty) {
       _holds.add(_pick());
     } else {
-      final hasPaid = _hasPlenty && _random.nextInt(3) == 0;
-      turn(_holds.removeAt(0), hasPaid ? .sold : .available);
+      _settle(hasPaid: _hasPlenty && _random.nextInt(3) == 0);
     }
     return true;
   }
+
+  /// How long a crowd takes from one to the next. With it, even the largest
+  /// place sells out in a minute or so.
+  late final Duration rush =
+      const Duration(seconds: 1) ~/ (1 + _all.length ~/ 130);
+
+  /// Everybody wants a seat, and most of them pay. What somebody gives up is
+  /// there for a moment, for who is fast.
+  void _rush() {
+    if (_hasAny) _holds.add(_pick());
+    if (_holds.length > _holdsInACrowd || !_hasAny) {
+      _settle(hasPaid: _random.nextInt(8) > 0);
+    }
+  }
+
+  /// The first one to pick is the first one to make up their mind.
+  void _settle({required bool hasPaid}) =>
+      turn(_holds.removeAt(0), hasPaid ? .sold : .available);
+
+  bool get _hasAny => _all.any((seat) => seat.isFree);
 
   /// Below a quarter of the seats, everyone gives up: whoever leaves the app
   /// open will not see the event sell out by itself.

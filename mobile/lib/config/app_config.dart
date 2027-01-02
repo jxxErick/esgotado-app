@@ -8,6 +8,10 @@ class AppConfig({
   /// left. The real app has the one of the phone, and this is null.
   final ValueNotifier<bool>? demoInternet,
 
+  /// Everybody in the demo buys at the same time while it is on. In the real
+  /// app, that is up to the event.
+  final ValueNotifier<bool>? demoCrowd,
+
   /// Makes the lines of the demo end soon. A real one goes at its own pace.
   final VoidCallback? hurryDemoLines,
 
@@ -30,12 +34,14 @@ class AppConfig({
   /// The demo calls no server; `.invalid` is an address that never exists.
   factory demo({
     ValueNotifier<bool>? internet,
+    ValueNotifier<bool>? crowd,
     VoidCallback? hurryLines,
     VoidCallback? callTheGate,
     Widget Function(String chargeId)? bank,
   }) => AppConfig(
     site: 'https://esgotado.invalid',
     demoInternet: internet ?? ValueNotifier(true),
+    demoCrowd: crowd ?? ValueNotifier(false),
     hurryDemoLines: hurryLines,
     callDemoGate: callTheGate,
     demoBank: bank,

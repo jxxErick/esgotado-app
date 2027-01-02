@@ -13,6 +13,7 @@ import 'package:soldout/ui/core/widgets/ruled_list.dart';
 import 'package:soldout/ui/core/widgets/tab_page.dart';
 import 'package:soldout/ui/features/account/view_models/account_view_model.dart';
 import 'package:soldout/ui/features/account/views/demo_note.dart';
+import 'package:soldout/ui/features/account/views/demo_switches.dart';
 import 'package:soldout/ui/features/account/views/notice_switches.dart';
 import 'package:soldout/ui/features/account/views/sign_in_area.dart';
 import 'package:soldout/ui/features/account/views/sign_out_area.dart';
@@ -21,14 +22,8 @@ import 'package:soldout/ui/features/account/views/sign_out_area.dart';
 class const AccountScreen({
   required final AccountViewModel viewModel,
 
-  /// The switch for the internet of the demo. The real app has none.
-  required final ValueNotifier<bool>? demoInternet,
-
-  /// Nor a line that goes faster when asked to.
-  required final VoidCallback? onHurryDemoLines,
-
-  /// Nor somebody else to be, at a touch: who buys, or who is at the gate.
-  required final VoidCallback? onChangeDemoPerson,
+  /// Null in the real app.
+  required final DemoSwitches? demo,
   required final String version,
   required final VoidCallback onSeeOrders,
   required final VoidCallback onSeeLicenses,
@@ -56,18 +51,17 @@ class const AccountScreen({
           Text(email, style: AppText.supportOf(context)),
           const SizedBox(height: AppSpacing.xl),
         ],
-        if (demoInternet case final internet?) ...[
+        if (demo case final demo?) ...[
           DemoNote(
-            internet: internet,
-            onHurryLines: viewModel.state.isInLine ? onHurryDemoLines : null,
+            switches: demo,
+            isInLine: viewModel.state.isInLine,
             isAtGate: session?.worksAtGate ?? false,
-            onChangePerson: onChangeDemoPerson,
           ),
           const SizedBox(height: AppSpacing.xl),
         ],
         if (session == null)
           SignInArea(
-            isDemo: demoInternet != null,
+            isDemo: demo != null,
             opened: viewModel.state.opened,
             failure: viewModel.state.failure,
             onOpen: _open,

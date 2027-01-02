@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:clock/clock.dart';
@@ -5,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:soldout/data/services/http/deadline_client.dart';
+import 'package:soldout/demo/demo_events.dart';
 import 'package:soldout/demo/demo_http_client.dart';
 
 import '../fakes/fake_time.dart';
@@ -19,6 +21,25 @@ void main() {
       Uri.https('esgotado.invalid', '/api/booking/events/$id/seats');
   Uri streamOf(Object? id) =>
       Uri.https('esgotado.invalid', '/api/booking/events/$id/seats/stream');
+
+  late FakeTime time;
+  late DemoHttpClient server;
+
+  setUp(() {
+    time = FakeTime();
+    server = DemoHttpClient();
+  });
+
+  /// From now on somebody looks at the map, and hears what changes.
+  StreamSubscription<String> look(Object? id, {List<String>? heard}) =>
+      time.run(
+        () => server
+            .send(http.Request('GET', streamOf(id)))
+            .asStream()
+            .asyncExpand((answer) => answer.stream)
+            .transform(utf8.decoder)
+            .listen((said) => heard?.add(said)),
+      );
 
   Map<String, Object?> jsonOf(http.Response answer) {
     if (jsonDecode(utf8.decode(answer.bodyBytes))
@@ -103,14 +124,6 @@ void main() {
   });
 
   group('the seats', () {
-    late FakeTime time;
-    late DemoHttpClient server;
-
-    setUp(() {
-      time = FakeTime();
-      server = DemoHttpClient();
-    });
-
     /// How many of each kind the server says that there are.
     Future<Map<String, int>> count(Uri seats) async {
       final answer = await server.get(seats);
@@ -145,14 +158,7 @@ void main() {
       await time.pass(const Duration(minutes: 1));
       expect(await count(seatsOf(id)), before);
 
-      final looking = time.run(
-        () => server
-            .send(http.Request('GET', streamOf(id)))
-            .asStream()
-            .asyncExpand((answer) => answer.stream)
-            .transform(utf8.decoder)
-            .listen(heard.add),
-      );
+      final looking = look(id, heard: heard);
       await time.pass(const Duration(minutes: 1));
       expect(heard, hasLength(greaterThan(10)));
       expect(heard, everyElement(startsWith('event:seats-changed\ndata: {')));
@@ -166,13 +172,7 @@ void main() {
 
     test('last for as long as anyone could look', () async {
       final sarau = await idOf('Sarau de Domingo');
-      final looking = time.run(
-        () => server
-            .send(http.Request('GET', streamOf(sarau)))
-            .asStream()
-            .asyncExpand((answer) => answer.stream)
-            .listen((_) {}),
-      );
+      final looking = look(sarau);
       await time.pass(const Duration(minutes: 20));
       await looking.cancel();
 
@@ -182,30 +182,71 @@ void main() {
     test('that are all sold stay so', () async {
       final id = await idOf('Contos da Meia-Noite');
       final heard = <String>[];
-      final looking = time.run(
-        () => server
-            .send(http.Request('GET', streamOf(id)))
-            .asStream()
-            .asyncExpand((answer) => answer.stream)
-            .transform(utf8.decoder)
-            .listen(heard.add),
-      );
+      final looking = look(id, heard: heard);
       await time.pass(const Duration(seconds: 20));
       await looking.cancel();
 
       expect((await count(seatsOf(id))).keys, {'SOLD'});
       expect({...heard}, {':keep-alive\n\n'});
     });
+
+    group('with a crowd', () {
+      late ValueNotifier<bool> crowd;
+
+      setUp(() {
+        crowd = ValueNotifier(true);
+        server = DemoHttpClient(crowd: crowd);
+      });
+
+      for (final event in demoEvents.where((event) => !event.isSoldOut)) {
+        test('${event.title} sells out in a minute or so', () async {
+          final heard = <String>[];
+          final looking = look(event.id, heard: heard);
+          await time.pass(const Duration(seconds: 20));
+          final halfway = (await count(seatsOf(event.id)))['AVAILABLE'];
+          expect(halfway, greaterThan(0));
+
+          await time.pass(const Duration(seconds: 70));
+          expect((await count(seatsOf(event.id))).keys, {'SOLD'});
+
+          // And then nobody is in a hurry anymore.
+          heard.clear();
+          await time.pass(const Duration(seconds: 10));
+          expect(heard, [':keep-alive\n\n', ':keep-alive\n\n']);
+          await looking.cancel();
+        });
+      }
+
+      test('there is peace again once it leaves', () async {
+        final id = await idOf('Noite do Rock');
+        final looking = look(id);
+        await time.pass(const Duration(seconds: 10));
+        crowd.value = false;
+        final before = (await count(seatsOf(id)))['AVAILABLE']!;
+        await time.pass(const Duration(seconds: 30));
+        await looking.cancel();
+
+        final after = (await count(seatsOf(id)))['AVAILABLE']!;
+        expect(after, closeTo(before, 20));
+      });
+
+      test('a full house stays so after it', () async {
+        final id = await idOf('Sarau de Domingo');
+        final looking = look(id);
+        await time.pass(const Duration(seconds: 90));
+        crowd.value = false;
+        await time.pass(const Duration(seconds: 30));
+        await looking.cancel();
+
+        expect((await count(seatsOf(id))).keys, {'SOLD'});
+      });
+    });
   });
 
   group('the seats that the person holds', () {
-    late FakeTime time;
-    late DemoHttpClient server;
     late String event;
 
     setUp(() async {
-      time = FakeTime();
-      server = DemoHttpClient();
       // Whoever wants one of the others has to stand in line for it.
       final [_, sarau, ...] = await eventsOn(DateTime(2027));
       event = '${sarau['id']}';
@@ -259,14 +300,7 @@ void main() {
 
     test('are told at once to whoever is looking', () async {
       final heard = <String>[];
-      time.run(
-        () => server
-            .send(http.Request('GET', streamOf(event)))
-            .asStream()
-            .asyncExpand((answer) => answer.stream)
-            .transform(utf8.decoder)
-            .listen(heard.add),
-      );
+      look(event, heard: heard);
       final [seat, ...] = await freeSeatsIn(event);
 
       await hold(event, [seat]);
@@ -276,13 +310,7 @@ void main() {
     });
 
     test('go back when nobody pays for them in time', () async {
-      final looking = time.run(
-        () => server
-            .send(http.Request('GET', streamOf(event)))
-            .asStream()
-            .asyncExpand((answer) => answer.stream)
-            .listen((_) {}),
-      );
+      final looking = look(event);
       final seats = (await freeSeatsIn(event)).take(2).toList();
       final {'holdId': id, 'status': status} = await hold(event, seats);
       expect(status, 'ACTIVE');
@@ -293,6 +321,20 @@ void main() {
       await time.pass(const Duration(seconds: 10));
       expect((await ask('GET', 'holds/$id'))['status'], 'EXPIRED');
       await looking.cancel();
+    });
+
+    test('are safe from a crowd', () async {
+      server = DemoHttpClient(crowd: ValueNotifier(true));
+      final {'holdId': id} = await hold(event, [
+        (await freeSeatsIn(event)).first,
+      ]);
+
+      final looking = look(event);
+      await time.pass(const Duration(seconds: 90));
+      await looking.cancel();
+
+      expect(await freeSeatsIn(event), isEmpty);
+      expect((await ask('GET', 'holds/$id'))['status'], 'ACTIVE');
     });
 
     test('are one hold in each event', () async {

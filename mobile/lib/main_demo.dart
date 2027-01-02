@@ -15,14 +15,17 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final folder = await getApplicationSupportDirectory();
   final internet = ValueNotifier(true);
+  final crowd = ValueNotifier(false);
   final server = DemoHttpClient(
     memory: DemoMemory(File('${folder.path}/demo.json')),
     internet: internet,
+    crowd: crowd,
   );
   final loginPage = DemoLoginPageService();
   await startApp(
     AppConfig.demo(
       internet: internet,
+      crowd: crowd,
       hurryLines: server.hurryLines,
       callTheGate: loginPage.callTheGate,
       bank: (chargeId) => DemoBankPage(bank: server.bank, chargeId: chargeId),

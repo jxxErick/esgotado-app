@@ -17,6 +17,7 @@ import 'package:soldout/ui/core/widgets/switch_row.dart';
 import 'package:soldout/ui/features/account/view_models/account_view_model.dart';
 import 'package:soldout/ui/features/account/views/account_screen.dart';
 import 'package:soldout/ui/features/account/views/demo_note.dart';
+import 'package:soldout/ui/features/account/views/demo_switches.dart';
 
 import '../../../../fakes/event_reminder.dart';
 import '../../../../fakes/fake_check_in_repository.dart';
@@ -56,6 +57,7 @@ void main() {
   AccountScreen screenOf({
     Session? whoIsIn,
     ValueNotifier<bool>? demoInternet,
+    ValueNotifier<bool>? demoCrowd,
     void Function(AccountViewModel viewModel)? after,
   }) {
     sessions.session.value = whoIsIn;
@@ -93,11 +95,14 @@ void main() {
     after?.call(viewModel);
     return AccountScreen(
       viewModel: viewModel,
-      demoInternet: demoInternet,
-      onHurryDemoLines: demoInternet == null ? null : () => asked.add('hurry'),
-      onChangeDemoPerson: demoInternet == null
+      demo: demoInternet == null
           ? null
-          : () => asked.add('change'),
+          : DemoSwitches(
+              internet: demoInternet,
+              crowd: demoCrowd ?? ValueNotifier(false),
+              onHurryLines: () => asked.add('hurry'),
+              onChangePerson: () => asked.add('change'),
+            ),
       version: '0.1.0',
       onSeeOrders: () => asked.add('orders'),
       onSeeLicenses: () => asked.add('licenses'),
@@ -113,6 +118,13 @@ void main() {
     testForEveryone(
       'in the demo with no internet',
       () => screenOf(demoInternet: ValueNotifier(false)),
+    );
+    testForEveryone(
+      'in the demo with a crowd',
+      () => screenOf(
+        demoInternet: ValueNotifier(true),
+        demoCrowd: ValueNotifier(true),
+      ),
     );
     testForEveryone('in a line of the demo', () {
       pending.items = [somePendingPlace(somePlace())];
@@ -443,6 +455,37 @@ void main() {
     await touch(tester, 'Ligar a internet');
     expect(internet.value, isTrue);
     expectWords('são de mentira', areSaid: true);
+  });
+
+  testWidgets('a crowd comes to the demo, and goes away', (tester) async {
+    final internet = ValueNotifier(true);
+    final crowd = ValueNotifier(false);
+    await pumpScreen(
+      tester,
+      screenOf(demoInternet: internet, demoCrowd: crowd),
+    );
+
+    await touch(tester, 'Chamar uma multidão');
+    expect(crowd.value, isTrue);
+    expect(
+      tester.getSemantics(find.textContaining('uma multidão comprando')),
+      isSemantics(isLiveRegion: true),
+    );
+
+    // It could not buy either.
+    internet.value = false;
+    await tester.pumpAndSettle();
+    expect(find.textContaining('multidão'), findsNothing);
+    internet.value = true;
+    await tester.pumpAndSettle();
+
+    await touch(tester, 'Dispensar a multidão');
+    expect(crowd.value, isFalse);
+
+    // Who is at the gate has nothing to buy.
+    sessions.session.value = FakeSessionRepository.paula;
+    await tester.pumpAndSettle();
+    expect(find.text('Chamar uma multidão'), findsNothing);
   });
 
   testWidgets('a line of the demo may go faster, while there is one', (

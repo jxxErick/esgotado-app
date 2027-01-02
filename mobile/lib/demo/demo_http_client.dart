@@ -26,6 +26,9 @@ class DemoHttpClient({
   /// The switch that puts this server out of reach, as if the phone had no
   /// internet. Without it, there always is.
   final ValueNotifier<bool>? _internet,
+
+  /// While it is on, everybody wants a seat at the same time.
+  final ValueNotifier<bool>? _crowd,
 }) extends http.BaseClient {
   this {
     final memory = _memory?.read();
@@ -274,10 +277,19 @@ class DemoHttpClient({
       final changes = seats.changes.listen(
         (change) => say('event:seats-changed\ndata: ${jsonEncode(change)}'),
       );
-      final pace = Timer.periodic(_pace, (_) {
-        _catchUp();
-        if (!seats.change()) say(':keep-alive');
-      });
+      late Timer pace;
+      var isOver = false;
+      void goOn() {
+        final isCrowded = _crowd?.value ?? false;
+        pace = Timer(isCrowded && !isOver ? seats.rush : _pace, () {
+          _catchUp();
+          isOver = !seats.change(isCrowded: isCrowded);
+          if (isOver) say(':keep-alive');
+          goOn();
+        });
+      }
+
+      goOn();
       watcher.onCancel = () {
         pace.cancel();
         return changes.cancel();
