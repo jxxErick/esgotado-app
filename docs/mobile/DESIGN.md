@@ -400,7 +400,7 @@ Só antes do que não tem volta, como soltar os assentos. É a janela de cada si
 
 ### Event ticket (assinatura)
 
-O item da lista de eventos. Corpo branco com o título do cartaz, a data, o local e o preço, e canhoto vermelhão de 82 px com dia, mês e hora. O cartão inteiro é um botão só, e com o dedo em cima o papel escurece (`sand` no corpo, `vermilion-deep` no canhoto). Etiqueta vem depois do conteúdo, nunca em cima do título. Enquanto a lista não chega, o lugar dela são ingressos em `sand`, com o picote. Lado a lado, os da mesma linha ficam todos da altura do maior, como no site.
+O item da lista de eventos. Corpo branco com o título do cartaz, a data, o local e o preço, e canhoto vermelhão de 82 px com dia, mês e hora. O cartão inteiro é um botão só, e com o dedo em cima o papel escurece (`sand` no corpo, `vermilion-deep` no canhoto). Com o evento aberto ao lado da lista, o ingresso dele fica assim, e o leitor de tela diz que é o selecionado. Etiqueta vem depois do conteúdo, nunca em cima do título. Enquanto a lista não chega, o lugar dela são ingressos em `sand`, com o picote. Lado a lado, os da mesma linha ficam todos da altura do maior, como no site.
 
 Esgotado: o canhoto vira `ink`, com a palavra. Está desenhado, mas ainda não aparece: a lista de eventos do servidor não diz quando os lugares acabaram ([03 §15](03-architecture.md#15-o-que-o-backend-precisa)).
 
@@ -465,7 +465,7 @@ Faixa preta de 60 px colada em cima das abas: quadrado vermelhão com o ícone, 
 
 ### Navigation
 
-A tela que continua de outra tem uma barra com voltar, o nome e pouco mais. O que se toca nela é `vermilion-deep` no iPhone, `ink` no Android e branco em cima do cartaz. Quando não há para onde voltar, como no pedido aprovado, a seta vira um X.
+A tela que continua de outra tem uma barra com voltar, o nome e pouco mais. O que se toca nela é `vermilion-deep` no iPhone, `ink` no Android e branco em cima do cartaz. Quando não há para onde voltar, a seta vira um X: no pedido aprovado, porque o que veio antes acabou, e no evento aberto ao lado da lista, porque ela continua ali.
 
 Abas embaixo com ícone e nome. No iPhone, barra de abas com ícone e nome em `vermilion-deep` quando selecionada. No Android, barra de navegação do Material com o fundo `vermilion-tint` atrás do ícone. A partir de 600 dp, trilho do lado nos dois.
 

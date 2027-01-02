@@ -149,6 +149,7 @@ A segunda linha é a que mais importa aqui: dizer "deu erro" para quem acabou de
 - **Os parâmetros são conferidos.** `:id` que não é UUID vai para Eventos, e endereço que não existe também. O link pode ter vindo de qualquer lugar.
 - **Nenhuma tela conhece endereço.** Ela recebe da rota o que fazer quando a pessoa pede (`onSeeEvents`), e só o `config/router.dart` sabe para onde isso leva.
 - **Depois do pedido, `go` e não `push`:** a pilha vira Eventos e Pedido, e voltar não cai num pagamento que já fechou.
+- **Na janela larga, a página do evento tem dois lados** ([telas, §11](02-screens.md#11-telas-largas)). Tocar em outro evento é um `go` para o endereço dele, e a página troca só um dos lados, com o `EventViewModel` dele. A lista da aba e a do lado são duas telas com o mesmo `EventsViewModel`, que existe uma vez só no app: o que se procura numa vale na outra.
 
 ## 6. Rede
 
