@@ -170,9 +170,24 @@ Future<void> main() async {
   /// The two as the router opens them, some days before the event.
   Widget realScreen() {
     final some = [
-      someEvent(0, title: 'Riso Solto'),
-      someEvent(1, title: 'Noite do Rock', hasWaitingRoom: true),
-      someEvent(2, title: 'Contadores de Histórias', city: 'Olinda'),
+      // In the hour of who looks, for the days to be the same everywhere.
+      someEvent(
+        0,
+        title: 'Riso Solto',
+        startsAt: DateTime(2027, 1, 15, 20, 30),
+      ),
+      someEvent(
+        1,
+        title: 'Noite do Rock',
+        startsAt: DateTime(2027, 1, 16, 21),
+        hasWaitingRoom: true,
+      ),
+      someEvent(
+        2,
+        title: 'Contadores de Histórias',
+        startsAt: DateTime(2027, 1, 17, 17),
+        city: 'Olinda',
+      ),
     ];
     final events = FakeEventRepository(events: some)
       ..event = someDetails(
