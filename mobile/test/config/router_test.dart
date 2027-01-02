@@ -19,6 +19,7 @@ import 'package:soldout/data/services/database/app_database.dart';
 import 'package:soldout/data/services/link_service.dart';
 import 'package:soldout/data/services/screen_service.dart';
 import 'package:soldout/data/services/share_service.dart';
+import 'package:soldout/demo/demo_bank_page.dart';
 import 'package:soldout/demo/demo_events.dart';
 import 'package:soldout/demo/demo_http_client.dart';
 import 'package:soldout/demo/demo_login.dart';
@@ -540,11 +541,16 @@ void main() {
   group('the payment', () {
     /// Takes the first free seat of the list, signs in on the way, and goes on
     /// to pay for it.
-    Future<GoRouter> hold(WidgetTester tester, {AppConfig? config}) async {
+    Future<GoRouter> hold(
+      WidgetTester tester, {
+      AppConfig? config,
+      http.Client? network,
+    }) async {
       final router = await open(
         tester,
         address: '$sarau/assentos',
         config: config,
+        network: network,
       );
       await touch(tester, 'Ver em lista');
       await tester.tap(find.byType(SeatNumber).first);
@@ -556,8 +562,12 @@ void main() {
     }
 
     /// The bank takes a second to make the Pix.
-    Future<GoRouter> order(WidgetTester tester, {AppConfig? config}) async {
-      final router = await hold(tester, config: config);
+    Future<GoRouter> order(
+      WidgetTester tester, {
+      AppConfig? config,
+      http.Client? network,
+    }) async {
+      final router = await hold(tester, config: config, network: network);
       await tester.tap(find.text('Fechar pedido'));
       await waitFor(tester, find.byType(OrderScreen));
       await waitFor(tester, find.byType(PixOnOtherPhone));
@@ -680,14 +690,28 @@ void main() {
       );
     });
 
-    testWidgets('needs no bank in the demo, that says so', (tester) async {
-      await order(tester);
+    testWidgets('ends at the bank of the demo, which is on the phone', (
+      tester,
+    ) async {
+      final server = DemoHttpClient();
+      await order(
+        tester,
+        network: server,
+        config: AppConfig.demo(
+          bank: (id) => DemoBankPage(bank: server.bank, chargeId: id),
+        ),
+      );
 
-      await tester.tap(find.text('Abrir o app do banco (simulado)'));
-      await waitFor(tester, find.textContaining('Na demonstração'));
-
+      await touch(tester, 'Abrir o app do banco (simulado)');
+      expect(find.byType(DemoBankPage), findsOneWidget);
       expect(visited, isEmpty);
-    });
+
+      await tester.tap(find.textContaining('Pagar R'));
+      await settleForReal(tester);
+      await touch(tester, 'Voltar para o Esgotado');
+      expect(find.byType(DemoBankPage), findsNothing);
+      await waitFor(tester, find.text('Ver ingressos'));
+    }, variant: systems);
 
     for (final place in const ['checkout', 'pedidos']) {
       testWidgets('/$place opens from a link, and has a way out', (

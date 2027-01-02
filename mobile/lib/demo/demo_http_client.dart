@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:soldout/demo/demo_account.dart';
 import 'package:soldout/demo/demo_answer.dart';
+import 'package:soldout/demo/demo_bank.dart';
 import 'package:soldout/demo/demo_event.dart';
 import 'package:soldout/demo/demo_events.dart';
 import 'package:soldout/demo/demo_gate.dart';
@@ -71,6 +72,15 @@ class DemoHttpClient({
   late final _gate = DemoGate(
     issued: () => _accounts.expand((account) => account.orders.issued),
     seatsOf: _seatsOf,
+  );
+
+  /// Where what this server charges is paid.
+  late final bank = DemoBank(
+    orderOf: (chargeId) => _accounts
+        .map((account) => account.orders.withCharge(chargeId))
+        .nonNulls
+        .firstOrNull,
+    onPaid: _remember,
   );
 
   /// For whoever does not want to wait to see how a line ends.

@@ -17,6 +17,9 @@ class DemoOrders(
 
   /// Where the tickets would go.
   required final String _email,
+
+  /// The ones of other people: no two orders have the same number.
+  required final int _numbersTaken,
 }) {
   /// The oldest first.
   final _orders = <DemoOrder>[];
@@ -37,7 +40,7 @@ class DemoOrders(
       expiresAt: then.add(const Duration(minutes: 10)),
       ticketEmail: null,
     );
-    _orders.add(order..confirm(order.paidAt));
+    _orders.add(order..confirm(then));
   }
 
   List<Object?> toMemory() => [for (final order in _orders) order.toMemory()];
@@ -60,6 +63,7 @@ class DemoOrders(
         'ticketEmail': final String? ticketEmail,
         'status': final String status,
         'confirmedAt': final String? confirmedAt,
+        'sentAt': final String? sentAt,
       }) {
         final from = seatsOf(eventId);
         if (from == null) continue;
@@ -78,10 +82,10 @@ class DemoOrders(
               expiresAt: DateTime.parse(expiresAt),
               hasCoupon: hasCoupon,
               ticketEmail: ticketEmail,
-              reopenedAt: clock.now().toUtc(),
             )
             ..status = status
-            ..confirmedAt = DateTime.tryParse(confirmedAt ?? ''),
+            ..confirmedAt = DateTime.tryParse(confirmedAt ?? '')
+            ..sentAt = DateTime.tryParse(sentAt ?? ''),
         );
       }
     }
@@ -153,15 +157,20 @@ class DemoOrders(
         null => DemoAnswer.notFound('Pagamento não encontrado.'),
       };
 
-  /// The money comes by itself, if there is still time for it.
+  /// The one that the bank has this charge of.
+  DemoOrder? withCharge(String id) =>
+      _orders.where((order) => order.chargeId == id).firstOrNull;
+
+  /// Takes the money that came, and ends what nobody paid for in time.
   void settle() {
     final now = clock.now();
     for (final order in _orders.where((order) => order.isPending)) {
       final hold = _holds.withId(order.holdId);
       if (hold == null) continue;
-      if (order.paidAt.isBefore(hold.expiresAt)) {
-        if (now.isBefore(order.paidAt)) continue;
-        order.confirm(order.paidAt);
+      final paidAt = order.paidAt;
+      if (paidAt != null && paidAt.isBefore(hold.expiresAt)) {
+        if (now.isBefore(paidAt)) continue;
+        order.confirm(paidAt);
         hold.end('CONVERTED', isSold: true);
       } else if (hold.isPastDueAt(now)) {
         order.status = 'EXPIRED';
@@ -169,7 +178,7 @@ class DemoOrders(
     }
   }
 
-  int get _next => (_orders.lastOrNull?.number ?? 0) + 1;
+  int get _next => (_orders.lastOrNull?.number ?? _numbersTaken) + 1;
 
   DemoOrder? _withId(String id) =>
       _orders.where((order) => order.id == id).firstOrNull;

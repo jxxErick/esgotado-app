@@ -4,6 +4,7 @@ import 'package:soldout/demo/demo_gate.dart';
 import 'package:soldout/demo/demo_price.dart';
 import 'package:soldout/demo/demo_seats.dart';
 import 'package:soldout/demo/demo_ticket.dart';
+import 'package:soldout/domain/models/money.dart';
 
 /// Seats that the person of the demo bought, or is about to.
 class DemoOrder({
@@ -21,14 +22,19 @@ class DemoOrder({
   /// Null in the oldest ones, from before the tickets went by e-mail.
   required final String? ticketEmail,
   final bool hasCoupon = false,
-
-  /// When the app opened again, for an order from before it closed.
-  final DateTime? _reopenedAt,
 }) {
+  static const _aMoment = Duration(seconds: 1);
+
   String status = 'PENDING_PAYMENT';
   DateTime? confirmedAt;
 
+  /// When the person paid the Pix, at the bank of the demo.
+  DateTime? sentAt;
+
   String get id => _idWith('fffe');
+
+  /// What the bank knows it by.
+  String get chargeId => _idWith('fffc');
 
   bool get isPending => status == 'PENDING_PAYMENT';
 
@@ -38,13 +44,12 @@ class DemoOrder({
   }
 
   /// The bank of the demo takes a second to make a Pix.
-  DateTime get _chargedAt => createdAt.add(const Duration(seconds: 1));
+  DateTime get _chargedAt => createdAt.add(_aMoment);
 
-  /// It pays the Pix by itself a while later, and answers a card at once. But
-  /// not with the app closed: there would be nobody to see the money come.
-  DateTime get paidAt => (_reopenedAt ?? _chargedAt).add(
-    Duration(seconds: method == 'PIX' ? 25 : 1),
-  );
+  /// When the money gets here: a card is answered at once, and a Pix waits for
+  /// the person. Null while they have not paid it.
+  DateTime? get paidAt =>
+      (method == 'PIX' ? sentAt : _chargedAt)?.add(_aMoment);
 
   Map<String, Object?> toJson(DateTime today) => {
     'orderId': id,
@@ -54,7 +59,7 @@ class DemoOrder({
     'startsAt': event.startsAt(today).toIso8601String(),
     'status': status,
     'paymentMethod': method,
-    'totalAmount': _total / 100,
+    'totalAmount': total.reais,
     'couponCode': hasCoupon ? DemoCoupon.code : null,
     'ticketEmail': ticketEmail,
     'expiresAt': expiresAt.toIso8601String(),
@@ -119,6 +124,7 @@ class DemoOrder({
     'ticketEmail': ticketEmail,
     'status': status,
     'confirmedAt': confirmedAt?.toIso8601String(),
+    'sentAt': sentAt?.toIso8601String(),
   };
 
   /// Null until the bank has heard of it.
@@ -133,16 +139,16 @@ class DemoOrder({
         _ => 'EXPIRED',
       },
       'method': method,
-      'amount': _total / 100,
-      'chargeId': _idWith('fffc'),
+      'amount': total.reais,
+      'chargeId': chargeId,
       'pixCopyPaste': method == 'PIX' ? _pix : null,
       'expiresAt': expiresAt.toIso8601String(),
       'approvedAt': confirmedAt?.toIso8601String(),
     };
   }
 
-  int get _total =>
-      tickets.keys.fold(0, (sum, seat) => sum + _priceOf(seat).total);
+  Money get total =>
+      Money(tickets.keys.fold(0, (sum, seat) => sum + _priceOf(seat).total));
 
   DemoPrice _priceOf(DemoSeat seat) => DemoPrice.of(
     seat.price,
@@ -152,9 +158,9 @@ class DemoOrder({
 
   /// It has the looks of a Pix, and no bank would take it.
   String get _pix {
-    final amount = (_total / 100).toStringAsFixed(2);
+    final amount = total.reais.toStringAsFixed(2);
     return '00020101021226810014br.gov.bcb.pix2559pix.esgotado.invalid/qr/v2/'
-        '${_idWith('fffc').replaceAll('-', '')}5204000053039865'
+        '${chargeId.replaceAll('-', '')}5204000053039865'
         '4${'${amount.length}'.padLeft(2, '0')}$amount'
         '5802BR5918ESGOTADO INGRESSOS6009SAO PAULO62070503***63040000';
   }

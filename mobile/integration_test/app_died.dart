@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:soldout/main_demo.dart' as demo;
 
+import 'support/at_the_bank.dart';
 import 'support/on_the_phone.dart';
 import 'support/photographer.dart';
 
@@ -31,8 +32,7 @@ void appDied() =>
       await touch(tester, find.text('1 assento guardado'));
       await waitFor(_half);
       await touch(tester, find.text('Fechar pedido'));
-      // Only there once the code is.
-      await waitFor(find.text('Pagar com outro celular'));
+      await waitForCharge();
       await photo(tester, 'pix');
 
       await closeApp(tester);
@@ -40,7 +40,9 @@ void appDied() =>
       await waitFor(find.text('Pague o Pix'));
       await photo(tester, 'barra-pix');
       await touch(tester, find.text('Pague o Pix'));
-      // The bank of the demo pays by itself, half a minute after the app opens.
+      await openBank(tester);
+      await photo(tester, 'banco');
+      await payAtTheBank(tester);
       await waitFor(find.text('Ver ingressos'));
       // The stub is still falling.
       await Future<void>.delayed(const Duration(seconds: 2));

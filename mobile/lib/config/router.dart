@@ -496,17 +496,18 @@ Future<void> _share(
   from: from,
 );
 
-/// The app of the bank is a page of the site, that plays its part.
+/// The app of the bank is a page of the site, that plays its part. The demo has
+/// no site, and brings its own.
 Future<void> _openBank(
   BuildContext context,
   PixCharge pix, {
   required AppConfig config,
 }) async {
-  if (config.isDemo) {
-    return showPassingNotice(
-      context,
-      'Na demonstração, o Pix se paga sozinho em instantes.',
+  if (config.demoBank case final bank?) {
+    await Navigator.of(context, rootNavigator: true).push<void>(
+      MaterialPageRoute(builder: (_) => bank(pix.id), fullscreenDialog: true),
     );
+    return;
   }
   final page = config.siteUrl.resolve('/banco/${pix.id}');
   final hasOpened = await context.read<LinkService>().openPage(page);

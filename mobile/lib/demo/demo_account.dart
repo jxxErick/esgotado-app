@@ -8,7 +8,11 @@ import 'package:soldout/demo/demo_seats.dart';
 class DemoAccount(final DemoLogin who) {
   final lines = DemoLines();
   final holds = DemoHolds();
-  late final orders = DemoOrders(holds, email: who.email);
+  late final orders = DemoOrders(
+    holds,
+    email: who.email,
+    numbersTaken: who.index * 1000,
+  );
 
   /// What was bound to happen since somebody last asked.
   void catchUp() {

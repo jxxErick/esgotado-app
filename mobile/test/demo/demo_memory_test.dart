@@ -79,7 +79,7 @@ void main() {
           ))!
           as Map<String, Object?>;
 
-  Future<Map<String, Object?>> pay(Object? holdId, String seat) async =>
+  Future<Map<String, Object?>> order(Object? holdId, String seat) async =>
       (await ask(
             'POST',
             'booking/orders',
@@ -137,10 +137,10 @@ void main() {
     expect((await seatsIn(event))[seat], 'AVAILABLE');
   });
 
-  test('the money only comes with somebody to see it', () async {
+  test('a Pix waits for the person, and then gets there', () async {
     final seat = await freeSeatIn(event);
     final {'holdId': holdId} = await hold(event, seat);
-    final placed = await pay(holdId, seat);
+    final placed = await order(holdId, seat);
 
     elapsed = const Duration(minutes: 5);
     open();
@@ -150,7 +150,11 @@ void main() {
       containsPair('status', 'ACTIVE'),
     );
 
-    elapsed += const Duration(seconds: 25);
+    final payment = await ask('GET', 'payments/orders/${placed['orderId']}');
+    now(() => server.bank.pay('${(payment! as Map)['chargeId']}'));
+    // The app may close right after it, and the money does not go back.
+    open();
+    elapsed += const Duration(seconds: 1);
     expect(
       await ask('GET', 'booking/orders/${placed['orderId']}'),
       containsPair('status', 'CONFIRMED'),

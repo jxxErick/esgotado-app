@@ -340,16 +340,26 @@ void main() {
 
       Future<bool> isFree() async => (await freeSeatsIn(event)).contains(seat);
 
-      test('are paid by Pix, which goes by itself in a while', () async {
-        final {'orderId': id} = await place();
-        await time.pass(const Duration(seconds: 5));
+      Future<Map<String, Object?>> paymentOf(Object? orderId) async =>
+          jsonOf(await send('GET', 'payments/orders/$orderId'));
 
-        final payment = jsonOf(await send('GET', 'payments/orders/$id'));
+      Future<void> payAtTheBank(Object? orderId) async {
+        final {'chargeId': charge} = await paymentOf(orderId);
+        time.run(() => server.bank.pay('$charge'));
+      }
+
+      test('are paid by Pix, which waits for the person', () async {
+        final {'orderId': id} = await place();
+        await time.pass(const Duration(minutes: 5));
+
+        final payment = await paymentOf(id);
         expect(payment['status'], 'AWAITING_PAYMENT');
         expect(payment['pixCopyPaste'], contains('br.gov.bcb.pix'));
         expect(await statusOf(id), 'PENDING_PAYMENT');
 
-        await time.pass(const Duration(seconds: 25));
+        await payAtTheBank(id);
+        expect(await statusOf(id), 'PENDING_PAYMENT');
+        await time.pass(const Duration(seconds: 1));
         expect(await statusOf(id), 'CONFIRMED');
         expect((await ask('GET', 'holds/$holdId'))['status'], 'CONVERTED');
         expect(await isFree(), isFalse);
@@ -360,7 +370,7 @@ void main() {
         await time.pass(const Duration(seconds: 2));
 
         expect(await statusOf(id), 'CONFIRMED');
-        final payment = jsonOf(await send('GET', 'payments/orders/$id'));
+        final payment = await paymentOf(id);
         expect(payment['status'], 'APPROVED');
         expect(payment['pixCopyPaste'], isNull);
       });
@@ -372,9 +382,10 @@ void main() {
         }
 
         // The person had already bought two.
-        await place();
+        final {'orderId': id} = await place();
         expect(await tickets(), hasLength(2));
-        await time.pass(const Duration(seconds: 30));
+        await payAtTheBank(id);
+        await time.pass(const Duration(seconds: 1));
 
         final all = await tickets();
         expect(all, hasLength(3));
@@ -388,11 +399,12 @@ void main() {
         }
       });
 
-      test('go back when the money would come too late', () async {
-        await time.pass(const Duration(minutes: 9, seconds: 45));
+      test('go back when nobody pays in time', () async {
         final {'orderId': id} = await place();
 
-        await time.pass(const Duration(seconds: 20));
+        await time.pass(const Duration(minutes: 10));
+        await payAtTheBank(id);
+        await time.pass(const Duration(seconds: 1));
 
         expect(await statusOf(id), 'EXPIRED');
         expect((await ask('GET', 'holds/$holdId'))['status'], 'EXPIRED');

@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:soldout/config/app_config.dart';
 import 'package:soldout/config/start_app.dart';
+import 'package:soldout/demo/demo_bank_page.dart';
 import 'package:soldout/demo/demo_camera.dart';
 import 'package:soldout/demo/demo_http_client.dart';
 import 'package:soldout/demo/demo_login_page_service.dart';
@@ -24,6 +25,7 @@ Future<void> main() async {
       internet: internet,
       hurryLines: server.hurryLines,
       callTheGate: loginPage.callTheGate,
+      bank: (chargeId) => DemoBankPage(bank: server.bank, chargeId: chargeId),
     ),
     network: server,
     loginPage: loginPage,

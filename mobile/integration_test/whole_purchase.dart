@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:soldout/main_demo.dart' as demo;
 
+import 'support/at_the_bank.dart';
 import 'support/on_the_phone.dart';
 import 'support/photographer.dart';
 
@@ -34,7 +35,8 @@ void wholePurchase() =>
       await touch(tester, find.text('Reservar 2 assentos'));
       await touch(tester, find.text('Continuar o pagamento'));
       await touch(tester, find.text('Fechar pedido'));
-      // The bank of the demo pays by itself, half a minute later.
+      await openBank(tester);
+      await payAtTheBank(tester);
       await touch(tester, find.text('Ver ingressos'));
       await waitFor(named('Noite do Rock, .*, 2 ingressos'));
       await photo(tester, 'carteira-da-fila');

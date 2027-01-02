@@ -27,6 +27,9 @@ const ROCK = "/eventos/de300000-0000-4000-8000-000000000001";
 const LOWER_STALLS = "de300000-0000-4000-8002-000000000001";
 const HALF = "R$\u{a0}27,50";
 const TURN = "Chegou a sua vez: Noite do Rock";
+const BANK = "Abrir o app do banco (simulado)";
+/** At the bank of the demo, which is a page of its own. */
+const pay = (amount) => [`Pagar R$\u{a0}${amount}`, "Voltar para o Esgotado"];
 /** What a small phone only shows further down the page. */
 const below = (name) => ({ name, isBelow: true });
 const SCREENS = [
@@ -67,8 +70,8 @@ const SCREENS = [
   { name: "pagamento-de-volta", touch: ["1 assento guardado"], says: HALF, counts: true },
   { name: "pix", touch: ["Fechar pedido"], says: "Copiar código Pix", counts: true },
   { name: "barra-pix", dies: true, touch: [], says: "Pague o Pix", counts: true },
-  // The bank of the demo pays by itself, half a minute after the app opens
-  { name: "pago", touch: ["Pague o Pix"], says: "Ver ingressos" },
+  { name: "banco", touch: ["Pague o Pix", BANK], says: `Pagar ${HALF}` },
+  { name: "pago", touch: pay("27,50"), says: "Ver ingressos" },
   { name: "pedidos", touch: ["Fechar", "Conta", "Meus pedidos"], says: "Confirmado" },
   { name: "carteira", touch: ["Ingressos"], says: "Guardados neste aparelho" },
   { name: "fila", touch: ["Eventos", "Noite do Rock", "Entrar na fila"], says: "pessoas na sua frente" },
@@ -85,7 +88,7 @@ const SCREENS = [
   },
   {
     name: "pago-da-fila",
-    touch: ["Reservar 2 assentos", "Continuar o pagamento", "Fechar pedido"],
+    touch: ["Reservar 2 assentos", "Continuar o pagamento", "Fechar pedido", BANK, ...pay("264,00")],
     says: "Ver ingressos",
   },
   { name: "carteira-da-fila", touch: ["Ver ingressos"], says: "Arena Recife, Recife, 2 ingressos" },

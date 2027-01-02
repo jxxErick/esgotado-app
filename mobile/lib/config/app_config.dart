@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 
 /// How this copy of the app was built.
 class AppConfig({
@@ -14,6 +14,10 @@ class AppConfig({
   /// The next one to come in the demo works at the gate. In the real app, that
   /// is up to the account.
   final VoidCallback? callDemoGate,
+
+  /// The app of the bank, open at a charge. The real app opens the one that is
+  /// a page of the site.
+  final Widget Function(String chargeId)? demoBank,
 }) {
   /// The real app, on the server of `--dart-define=SITE_URL=…`.
   factory fromEnvironment() => AppConfig(
@@ -28,11 +32,13 @@ class AppConfig({
     ValueNotifier<bool>? internet,
     VoidCallback? hurryLines,
     VoidCallback? callTheGate,
+    Widget Function(String chargeId)? bank,
   }) => AppConfig(
     site: 'https://esgotado.invalid',
     demoInternet: internet ?? ValueNotifier(true),
     hurryDemoLines: hurryLines,
     callDemoGate: callTheGate,
+    demoBank: bank,
   );
 
   /// The one in pubspec.yaml.
