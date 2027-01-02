@@ -216,7 +216,7 @@ Só o `config/` conhece a coluna da direita.
 |---|---|---|
 | Unidade | View models, use cases, repositórios, leitura do SSE, relógio, prazos (`fake_async`) | Todo push |
 | Contrato | As respostas gravadas da API e as da demonstração, com o login e o ao vivo, viram os mesmos modelos (§3) | Todo push |
-| Tela | Cada estado que o [02-screens.md](02-screens.md) lista passa pelo `testForEveryone`: os dois sistemas, 360, 600 e 840 dp, letra em 200%, alvo, nome, contraste e aviso falado | Todo push |
+| Tela | Cada estado que o [02-screens.md](02-screens.md) lista passa pelo `testForEveryone`: os dois sistemas, um celular pequeno em pé e deitado, tablet de 600 e de 840 dp, letra em 200%, alvo, nome, contraste e aviso falado | Todo push |
 | Imagem (`alchemist`) | Canhoto, senha da fila, assentos e respostas da portaria | Todo push |
 | Banco | A migração de cada versão para a seguinte, e o arquivo ilegível sem a chave | Todo push |
 | Arquitetura | O §2 | Todo push |

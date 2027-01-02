@@ -5,6 +5,15 @@ import 'package:soldout/ui/core/theme/app_theme.dart';
 import 'each_on_its_own.dart';
 import 'readable_text.dart';
 
+/// A small phone standing and lying down, and two windows of a tablet: one that
+/// is as narrow as they get, and one with room for more than one column.
+const _windows = [
+  Size(360, 640),
+  Size(640, 360),
+  Size(600, 640),
+  Size(840, 640),
+];
+
 /// What every state of every screen has to do: fit, from a small phone to a
 /// tablet, with letters up to twice the size, and let anyone read, hear and
 /// touch it. What does not fit is an exception, and fails the test by itself.
@@ -16,16 +25,17 @@ void testForEveryone(
   bool isMoving = false,
 }) => group(state, () {
   for (final platform in const <TargetPlatform>[.android, .iOS]) {
-    for (final width in const [360.0, 600.0, 840.0]) {
+    for (final window in _windows) {
       for (final scale in const [1.0, 2.0]) {
-        final phone = '${platform.name}, ${width.toInt()} dp, letters × $scale';
+        final dp = '${window.width.toInt()} × ${window.height.toInt()} dp';
+        final phone = '${platform.name}, $dp, letters × $scale';
         testWidgets('is for everyone on $phone', (tester) async {
           final semantics = tester.ensureSemantics();
           await pumpScreen(
             tester,
             screen(),
             platform: platform,
-            size: Size(width, 640),
+            size: window,
             scale: scale,
             isMoving: isMoving,
           );
