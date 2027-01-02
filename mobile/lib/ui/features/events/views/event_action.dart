@@ -42,6 +42,7 @@ class const EventAction({
         SaidOnce(
           // Someone may take the last seat while the person reads the page.
           news: (situation, pending?.kind),
+          flickers: true,
           opening: label,
           child: Text(
             support,

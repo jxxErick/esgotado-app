@@ -100,6 +100,54 @@ void main() {
     expect(reader.heard(), isEmpty);
   });
 
+  group('of what flickers', () {
+    Future<void> change(WidgetTester tester, String? news) => pumpScreen(
+      tester,
+      SaidOnce(news: news, flickers: true, child: Text(news ?? 'nada')),
+    );
+
+    testWidgets('only the last one is news, once it stays', (tester) async {
+      await change(tester, '1 livre');
+      final reader = ListeningReader(tester);
+
+      for (final news in ['Esgotado', '2 livres', 'Esgotado']) {
+        await change(tester, news);
+        await tester.pump(const Duration(seconds: 3));
+      }
+      expect(reader.heard(), isEmpty);
+
+      await tester.pump(const Duration(seconds: 1));
+      expect(reader.heard(), ['Esgotado']);
+      await wait(tester);
+      expect(reader.heard(), isEmpty);
+    });
+
+    testWidgets('going back to what the person knows is none', (tester) async {
+      await change(tester, '1 livre');
+      final reader = ListeningReader(tester);
+
+      // They know how it was at first, and then the last that they heard.
+      for (final (blink, known) in [
+        ('Esgotado', '1 livre'),
+        ('Esgotado', 'Esgotado'),
+        ('1 livre', 'Esgotado'),
+      ]) {
+        await change(tester, blink);
+        await change(tester, known);
+        await wait(tester);
+        expect(reader.heard(), [
+          if (blink == known) known,
+        ], reason: '$blink, $known');
+      }
+    });
+
+    testWidgets('nothing is left running', (tester) async {
+      await change(tester, '1 livre');
+      await change(tester, 'Esgotado');
+      await pumpScreen(tester, const SizedBox());
+    });
+  });
+
   group('with a question over it', () {
     late ValueNotifier<String?> news;
 

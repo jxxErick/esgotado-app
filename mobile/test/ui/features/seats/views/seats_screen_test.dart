@@ -849,13 +849,27 @@ void main() {
     final reader = ListeningReader(tester);
 
     await hear(tester, live(someSeats(box: 0, stalls: 0)));
+    await tester.pump(const Duration(seconds: 4));
     expect(reader.heard(), [
       'Esgotado\nSe alguém desistir, o lugar volta a aparecer aqui.',
     ]);
 
-    await tester.pump(const Duration(seconds: 2));
     await hear(tester, live(mapOf()));
+    await tester.pump(const Duration(seconds: 4));
     expect(reader.heard(), ['Escolha seus assentos\nAté 4 por pedido']);
+  });
+
+  testWidgets('says nothing of a seat that is back only for a blink', (
+    tester,
+  ) async {
+    await open(tester, map: someSeats(box: 0, stalls: 0));
+    final reader = ListeningReader(tester);
+
+    await hear(tester, live(mapOf()));
+    await hear(tester, live(someSeats(box: 0, stalls: 0)));
+    await tester.pump(const Duration(seconds: 4));
+
+    expect(reader.heard(), isEmpty);
   });
 
   testWidgets('after it began, there is nothing to choose', (tester) async {

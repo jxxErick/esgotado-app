@@ -31,6 +31,7 @@ class const ChoiceWords({
           : SaidOnce(
               // But for the last seat, that others take and give back.
               news: situation == .soldOut,
+              flickers: true,
               opening: situation == .soldOut ? 'Esgotado' : null,
               child: words,
             ),

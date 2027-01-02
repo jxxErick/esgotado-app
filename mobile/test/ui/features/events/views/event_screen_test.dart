@@ -502,17 +502,26 @@ void main() {
       final reader = ListeningReader(tester);
       expect(reader.heard(), isEmpty);
 
-      seats.say(LiveSeats(isLive: true, map: someSeats(box: 0, stalls: 0)));
-      await tester.pump();
-      await tester.pump();
+      Future<void> change({required int box}) async {
+        seats.say(LiveSeats(isLive: true, map: someSeats(box: box, stalls: 0)));
+        await tester.pump();
+        await tester.pump();
+      }
+
+      await change(box: 0);
+      await tester.pump(const Duration(seconds: 4));
       expect(reader.heard(), [
         'Esgotado\nSe alguém desistir, o lugar volta a aparecer aqui.',
       ]);
 
-      await tester.pump(const Duration(seconds: 2));
-      seats.say(LiveSeats(isLive: true, map: someSeats(box: 1, stalls: 0)));
-      await tester.pump();
-      await tester.pump();
+      // Somebody takes the seat as soon as it is back.
+      await change(box: 1);
+      await change(box: 0);
+      await tester.pump(const Duration(seconds: 4));
+      expect(reader.heard(), isEmpty);
+
+      await change(box: 1);
+      await tester.pump(const Duration(seconds: 4));
       expect(reader.heard(), ['Escolher assentos\nAté 4 por pedido']);
     });
 
@@ -523,6 +532,7 @@ void main() {
 
       await pending.forget();
       await tester.pump();
+      await tester.pump(const Duration(seconds: 4));
 
       expect(reader.heard(), ['Escolher assentos\nAté 4 por pedido']);
     });

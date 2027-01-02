@@ -269,6 +269,8 @@ O `patrol`, que toca em janelas do sistema, estava nos planos e não entrou. No 
 
 **O que muda mais rápido do que a voz não entra na fila dela.** O TalkBack diz as novidades uma por uma, até o fim, e um lugar na fila virtual leva quase dez segundos para ser dito. Perto da vez eles chegam a cada poucos segundos: com a tela de assentos já aberta, ele ainda lia os números velhos, e o "Chegou a sua vez" esperava atrás deles. Agora, com dois minutos ou menos, ele diz "Falta pouco" com o lugar, uma vez, e se cala até a vez. Pelo mesmo motivo, uma fileira esgotada que ganha um lugar de volta não se anuncia: só o toque da pessoa é novidade.
 
+**E o que pisca espera se firmar** (`flickers`). No fim de uma venda, um lugar volta e some em meio segundo, e o TalkBack pula a frase igual a uma que ainda está na fila: depois de três idas e vindas, ele terminava em "Escolha seus assentos" com o evento esgotado. Agora essa situação só é dita quando fica quatro segundos sem mudar, e se não for a que a pessoa já conhece.
+
 **E o teste ouve como o Android** (`ListeningReader`). Ele só fala o texto que muda enquanto a região está viva. Reavivar a região depois, com o texto já trocado, não diz nada, e o teste que só olhava a marca passava com o celular mudo. O texto que esperou a sua hora muda nela, por um espaço que ninguém vê nem ouve.
 
 **Duas telas seguidas não têm o mesmo nome.** O Android só fala o nome da tela quando ele muda. Os assentos abriam com o título do evento, que era o da tela de trás, e o TalkBack dizia só "Voltar". O `name` da `AdaptiveBar` é o nome para quem ouve.

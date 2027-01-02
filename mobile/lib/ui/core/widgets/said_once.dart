@@ -22,6 +22,12 @@ class const SaidOnce({
   /// It is what came of a touch of the person. Of two that come together a
   /// reader only tells the last one, so this one lets the other go first.
   final bool isAnswer = false,
+
+  /// It may be back to what it was in a blink, as the last seat of an event.
+  /// TalkBack skips words that it is still saying, and of many changes it would
+  /// end on the wrong one. So this one waits for them to be over, and is only
+  /// said if the person does not know it yet.
+  final bool flickers = false,
   super.key,
 }) extends StatefulWidget {
   @override
@@ -34,6 +40,7 @@ class _SaidOnceState extends State<SaidOnce> {
   /// Back to the page, the reader says where it is, over anything else.
   static const _afterTheTitle = Duration(seconds: 1);
   static const _afterTheOthers = Duration(seconds: 2);
+  static const _untilSettled = Duration(seconds: 4);
 
   /// Android only tells the words that change while they are a live region. In
   /// the ones that had to wait, this is what does: nobody sees it or hears it.
@@ -49,6 +56,12 @@ class _SaidOnceState extends State<SaidOnce> {
   /// It changed when it could not be said.
   bool _isLate = false;
 
+  /// What the person found here, or the last that was said.
+  Object? _known;
+
+  /// Runs since the last change of what flickers.
+  Timer? _settling;
+
   /// Runs once the page is back, while it is too early for the news.
   Timer? _arrival;
   Timer? _telling;
@@ -58,6 +71,7 @@ class _SaidOnceState extends State<SaidOnce> {
   @override
   void initState() {
     super.initState();
+    _known = widget.news;
     _app = AppLifecycleListener(
       onStateChange: (app) => setState(() => _follow(app)),
     );
@@ -72,6 +86,14 @@ class _SaidOnceState extends State<SaidOnce> {
     super.didUpdateWidget(oldWidget);
     if (widget.news == oldWidget.news) return;
     _isDue = widget.news != null;
+    if (widget.flickers) {
+      _settling?.cancel();
+      _settling = Timer(_untilSettled, () {
+        _settling = null;
+        _isDue = _isDue && widget.news != _known;
+        setState(_sayIt);
+      });
+    }
     _sayIt();
   }
 
@@ -103,9 +125,11 @@ class _SaidOnceState extends State<SaidOnce> {
 
   void _sayIt() {
     _telling?.cancel();
-    _isNew = _isDue && !_isBehind && _arrival == null;
+    final canBeSaid = !_isBehind && _arrival == null && _settling == null;
+    _isNew = _isDue && canBeSaid;
     _isLate = _isDue && (_isLate || !_isNew);
     if (!_isNew) return;
+    _known = widget.news;
     _telling = Timer(
       _untilHeard,
       () => setState(() => _isNew = _isDue = _isLate = false),
@@ -116,6 +140,7 @@ class _SaidOnceState extends State<SaidOnce> {
   void dispose() {
     _app.dispose();
     _arrival?.cancel();
+    _settling?.cancel();
     _telling?.cancel();
     super.dispose();
   }
