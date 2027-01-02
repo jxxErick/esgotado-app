@@ -227,7 +227,7 @@ Tudo já vem escolhido: inteira em cada assento e Pix. Cada assento tem Inteira 
 
 **Para quê:** pagar e saber que deu certo.
 
-Quem compra no celular paga no celular, então o copia e cola vem primeiro e o QR fica recolhido em "Pagar com outro celular". O app do banco é simulado: abre a página do site no navegador. Ao voltar, o app pergunta na hora se já foi pago; com a tela aberta, pergunta a cada 2 segundos, ou a cada 1 enquanto o código não vem. Fechado o pedido, voltar leva aos eventos: atrás dele não há mais nada para pagar.
+Quem compra no celular paga no celular, então o copia e cola vem primeiro e o QR fica recolhido em "Pagar com outro celular". Num tablet ele já vem aberto: o app do banco costuma estar no celular. O app do banco é simulado: abre a página do site no navegador. Ao voltar, o app pergunta na hora se já foi pago; com a tela aberta, pergunta a cada 2 segundos, ou a cada 1 enquanto o código não vem. Fechado o pedido, voltar leva aos eventos: atrás dele não há mais nada para pagar.
 
 | Estado | O que aparece |
 |---|---|
@@ -410,7 +410,9 @@ Vale o tamanho da janela, e não o nome do aparelho: metade de um tablet pode se
 
 **Quem mais ganha com a coluna é o celular deitado.** Com 412 dp de altura, a área de baixo do mapa deixava uma única fileira à vista.
 
-**Na coluna vai tudo o que ajuda a decidir:** os setores com preço (T3), a miniatura, a legenda e o que foi escolhido (T4), a conta (T7), o resumo do pedido (T8). O botão fica parado no pé dela, e o que não couber rola por cima.
+**Na coluna vai tudo o que ajuda a decidir:** os setores com preço (T3), a miniatura e a legenda (T4), o resumo do pedido (T8). O botão fica parado no pé dela, e o que não couber rola por cima. O que foi escolhido (T4) e a conta (T7) ficam colados no botão: a soma se lê junto do total.
+
+**A coluna já está lá enquanto a tela carrega,** vazia: quando o resto chega, a página não muda de largura. Se não há o que fazer, como num evento que não existe ou num prazo que acabou, não há coluna.
 
 **O evento ao lado da lista** abre por cima das abas, como no celular: o trilho sai, e a lista entra no lugar dele com os mesmos filtros. Tocar em outro evento troca só o lado do evento. O X fecha o evento, e a lista volta a ocupar a tela inteira. O leitor de tela lê o evento primeiro. O celular deitado passa dos 840 dp, mas não tem altura para os dois; é dele que o limite de 480 fala.
 

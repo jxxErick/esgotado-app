@@ -333,13 +333,13 @@ A Archivo estreita e pesada é a voz do cartaz. Ela nunca escreve um parágrafo:
 
 ## Layout
 
-Uma coluna, com margem de 16 px, ou 24 px a partir de 600 dp. Listas e formulários não passam de 640 px de largura.
+Uma coluna, com margem de 16 px, ou 24 px a partir de 600 dp. Listas e formulários não passam de 640 px de largura; só os ingressos da lista de eventos vão lado a lado, quantos couberem ([telas, §11](02-screens.md#11-telas-largas)).
 
 A tela tem três andares, sempre na mesma ordem:
 
 1. **Em cima**, a barra do sistema e, quando algo vence, a faixa preta com o tempo.
 2. **No meio**, o que rola.
-3. **Embaixo**, numa área branca com fio preto, o resumo do que foi escolhido e a ação principal.
+3. **Embaixo**, numa área branca com fio preto, o resumo do que foi escolhido e a ação principal. Com a tela deitada, é da altura que se tem pouco, e a área vira uma coluna à direita, de cima a baixo.
 
 A escala de espaço é 4, 8, 12, 16, 24 e 32. Itens da mesma lista ficam a 12; blocos diferentes, a 24. O alvo de toque é de 44 px no iPhone e 48 px no Android, mesmo quando o desenho é menor, como nos filtros de 36 px.
 
@@ -347,13 +347,13 @@ O conteúdo vai de borda a borda e respeita a área segura dos dois sistemas: na
 
 ### Named Rules
 
-**The Thumb Rule.** A ação que faz a tela andar fica embaixo, ao alcance do dedão. Em cima só ficam voltar, fechar e compartilhar.
+**The Thumb Rule.** A ação que faz a tela andar fica embaixo, ao alcance do dedão; com a tela deitada, no pé da coluna da direita. Em cima só ficam voltar, fechar e compartilhar.
 
 **The Black Strip Rule.** Tempo que corre tem lugar fixo: a faixa preta embaixo do título, dentro do fluxo, e a barra de pendência, nas abas. Nunca há dois relógios na mesma tela.
 
 ## Elevation & Depth
 
-Não há sombra. O papel é plano, e quem separa os planos é o fio preto de 1,5 px: no contorno do ingresso, em cima das abas e em cima da área de ação. As listas usam o fio suave de 1 px.
+Não há sombra. O papel é plano, e quem separa os planos é o fio preto de 1,5 px: no contorno do ingresso, em cima das abas e em cima da área de ação, ou do lado dela. As listas usam o fio suave de 1 px.
 
 Uma folha que sobe da base (filtros, confirmação) tem fundo branco, fio preto em cima e escurece o que está atrás com 40% de preto. As barras são opacas nos dois sistemas: o vidro fosco do iPhone deixaria o cartaz vazar por trás do texto.
 
@@ -400,7 +400,7 @@ Só antes do que não tem volta, como soltar os assentos. É a janela de cada si
 
 ### Event ticket (assinatura)
 
-O item da lista de eventos. Corpo branco com o título do cartaz, a data, o local e o preço, e canhoto vermelhão de 82 px com dia, mês e hora. O cartão inteiro é um botão só, e com o dedo em cima o papel escurece (`sand` no corpo, `vermilion-deep` no canhoto). Etiqueta vem depois do conteúdo, nunca em cima do título. Enquanto a lista não chega, o lugar dela são ingressos em `sand`, com o picote.
+O item da lista de eventos. Corpo branco com o título do cartaz, a data, o local e o preço, e canhoto vermelhão de 82 px com dia, mês e hora. O cartão inteiro é um botão só, e com o dedo em cima o papel escurece (`sand` no corpo, `vermilion-deep` no canhoto). Etiqueta vem depois do conteúdo, nunca em cima do título. Enquanto a lista não chega, o lugar dela são ingressos em `sand`, com o picote. Lado a lado, os da mesma linha ficam todos da altura do maior, como no site.
 
 Esgotado: o canhoto vira `ink`, com a palavra. Está desenhado, mas ainda não aparece: a lista de eventos do servidor não diz quando os lugares acabaram ([03 §15](03-architecture.md#15-o-que-o-backend-precisa)).
 
@@ -436,7 +436,7 @@ As marcas são desenhadas pelo app, não são letras. Com o mapa afastado o núm
 
 - **Palco:** uma faixa `sand` de pé arredondado, com a palavra em `ink-soft`. Fica parada em cima do mapa, porque diz para que lado ele está.
 - **Letras das fileiras:** uma coluna de papel na borda esquerda, em `ink-soft` e negrito. Também é por ali que o iPhone volta de tela, sem o mapa andar junto. Com as fileiras apertadas, aparecem de duas em duas, de cinco em cinco, e assim por diante. Num setor mais estreito que a tela, vão para o lado do primeiro assento, porque na borda ficariam longe demais do que nomeiam.
-- **Miniatura:** o setor inteiro em até 120 por 88 px, só cores, com um quadro preto no pedaço que está na tela. O espaço é o mesmo em todo setor, e nele nenhum assento passa de um quarto do tamanho que tem no mapa.
+- **Miniatura:** o setor inteiro em até 120 por 88 px, só cores, com um quadro preto no pedaço que está na tela. O espaço é o mesmo em todo setor, e nele nenhum assento passa de um quarto do tamanho que tem no mapa. Com a tela deitada, ela e a legenda ficam no alto da coluna, com a largura toda e até 120 px de altura.
 - **Legenda:** o quadrado de 16 px com a marca, e a palavra. Com uma reserva aberta, "Guardado para você" entra no lugar de "Sua escolha". Com a letra grande ela desce para baixo do botão, que é o que não pode sair da tela.
 - **Na lista,** cada número é um quadrado do tamanho do dedo com o mesmo fio e as mesmas cores, e o escolhido leva o ✓ ao lado do número.
 - **Sem nada escolhido,** o que falta já está escrito logo acima do botão desligado, e a linha de baixo não repete.
@@ -453,11 +453,11 @@ Inteira ou Meia, Pix ou Cartão: dois retângulos colados, o escolhido em preto.
 
 ### Deadline strip
 
-Faixa preta de 44 px, de um lado ao outro da tela: à esquerda o que está correndo, à direita o relógio, os dois na margem da página. Fica parada embaixo da barra enquanto o resto rola. No último minuto o relógio fica sobre vermelhão, até a borda. Quando zera, a faixa dá lugar ao que fazer agora.
+Faixa preta de 44 px, de um lado ao outro da página, até o fio da coluna quando há uma: à esquerda o que está correndo, à direita o relógio, os dois na margem da página. Fica parada embaixo da barra enquanto o resto rola. No último minuto o relógio fica sobre vermelhão, até a borda. Quando zera, a faixa dá lugar ao que fazer agora.
 
 ### QR do Pix
 
-Preto no branco, com uma borda branca de 4 quadrados em volta, porque sem ela a câmera não acha o código. Cada quadrado ocupa pixels inteiros. Fica recolhido em "Pagar com outro celular": no próprio celular, o que serve é copiar.
+Preto no branco, com uma borda branca de 4 quadrados em volta, porque sem ela a câmera não acha o código. Cada quadrado ocupa pixels inteiros. Fica recolhido em "Pagar com outro celular": no próprio celular, o que serve é copiar. Num tablet já vem aberto, porque o app do banco costuma estar no celular.
 
 ### Pending bar
 
