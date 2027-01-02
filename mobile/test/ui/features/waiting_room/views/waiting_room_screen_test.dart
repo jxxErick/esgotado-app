@@ -499,6 +499,37 @@ Future<void> main() async {
     semantics.dispose();
   });
 
+  // The server lets the phone ask every few seconds then, and each place takes
+  // almost ten to be said.
+  testWidgets(
+    'close to the turn it is heard once, to leave room for the turn',
+    (tester) async {
+      PlaceInLine placeAt(int position, {required int left}) => somePlace(
+        position: position,
+        turnAt: now.add(const Duration(seconds: 118)),
+        heardAt: now.add(Duration(seconds: 118 - left)),
+        askAgainIn: const Duration(seconds: 10),
+      );
+      line.answers = [
+        Ok(somePlace(position: 912)),
+        for (final left in [90, 80, 70]) Ok(placeAt(left, left: left)),
+      ];
+      await show(tester);
+      final reader = ListeningReader(tester)..heard();
+
+      await tester.pump(const Duration(seconds: 30));
+      await tester.pump();
+      expect(reader.heard(), [startsWith('Falta pouco\nVocê é o número 90 ')]);
+
+      for (final position in [80, 70]) {
+        await tester.pump(const Duration(seconds: 10));
+        await tester.pump();
+        expect(find.text('$positionº'), findsOneWidget);
+        expect(reader.heard(), isEmpty);
+      }
+    },
+  );
+
   testWidgets('the hour comes after its words, at any size of letter', (
     tester,
   ) async {

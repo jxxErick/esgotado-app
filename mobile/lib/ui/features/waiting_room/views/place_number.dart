@@ -10,13 +10,18 @@ import 'package:soldout/ui/features/waiting_room/views/line_progress.dart';
 class const PlaceNumber({required final PlaceInLine place, super.key})
     extends StatelessWidget {
   static const _largest = 170.0;
+  static const _near = 'Falta pouco';
 
   @override
   Widget build(BuildContext context) {
     final support = AppText.supportOf(context);
+    // So close, the places go by faster than a voice can tell them. The ones
+    // that piled up would still be read out after the turn came.
+    final isNear = place.isNearAt(place.heardAt);
     return SaidOnce(
       // The place only changes when a whole batch goes in.
-      news: place.position,
+      news: isNear ? _near : place.position,
+      opening: isNear ? _near : null,
       isSaidAtFirst: true,
       child: Semantics(
         label: [
