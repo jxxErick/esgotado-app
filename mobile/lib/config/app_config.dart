@@ -48,7 +48,7 @@ class AppConfig({
   );
 
   /// The one in pubspec.yaml.
-  static const version = '0.1.0';
+  static const version = '1.0.0';
 
   /// The API and the login live under this address.
   final Uri siteUrl = _checked(site);
