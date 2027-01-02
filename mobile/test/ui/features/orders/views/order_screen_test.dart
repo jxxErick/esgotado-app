@@ -162,6 +162,7 @@ Future<void> main() async {
   for (final (name, platform, size) in const <(String, TargetPlatform, Size)>[
     ('android', .android, Size(402, 874)),
     ('iphone', .iOS, Size(402, 874)),
+    ('tablet', .iOS, Size(1000, 700)),
   ]) {
     await screenGoldenTest(
       'the Pix to pay, as it was drawn',
@@ -340,6 +341,16 @@ Future<void> main() async {
         isSemantics(label: words, isLiveRegion: false),
       );
       semantics.dispose();
+    });
+
+    testWidgets('on a tablet shows the code to the phone, until asked not to', (
+      tester,
+    ) async {
+      await show(tester, size: const Size(800, 1280));
+      expect(find.byType(QrDrawing), findsOneWidget);
+
+      await touch(tester, 'Pagar com outro celular');
+      expect(find.byType(QrDrawing), findsNothing);
     });
 
     testWidgets('shows the code to another phone only when asked', (
