@@ -30,7 +30,10 @@ class const TurnHour({
       children: [
         _hour(context, left),
         if (place.isNearAt(now()))
-          Text('Falta pouco. Fique por aqui.', style: AppText.bodyOf(context).strong)
+          Text(
+            'Falta pouco. Fique por aqui.',
+            style: AppText.bodyOf(context).strong,
+          )
         else
           meanwhile,
       ],
@@ -39,13 +42,8 @@ class const TurnHour({
 
   Widget _hour(BuildContext context, Duration left) {
     final hour = place.turnAt.hourWords;
-    final words = Column(
-      crossAxisAlignment: .start,
-      children: [
-        const Text('Sua vez, por volta das'),
-        Text(left.awayWords, style: AppText.supportOf(context)),
-      ],
-    );
+    const words = Text('Sua vez, por volta das');
+    final away = Text(left.awayWords, style: AppText.supportOf(context));
     final number = Text(
       hour,
       style: AppText.poster.copyWith(fontSize: _hourSize, height: 1),
@@ -56,11 +54,16 @@ class const TurnHour({
       label: 'Sua vez, por volta das $hour, ${left.awayWords}',
       excludeSemantics: true,
       child: AppText.isLargeOf(context)
-          ? Column(crossAxisAlignment: .start, children: [words, number])
+          ? Column(crossAxisAlignment: .start, children: [words, number, away])
           : Row(
               spacing: AppSpacing.md,
               children: [
-                Expanded(child: words),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: .start,
+                    children: [words, away],
+                  ),
+                ),
                 number,
               ],
             ),

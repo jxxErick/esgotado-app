@@ -499,6 +499,31 @@ Future<void> main() async {
     semantics.dispose();
   });
 
+  testWidgets('the hour comes after its words, at any size of letter', (
+    tester,
+  ) async {
+    for (final scale in [1.0, 2.0]) {
+      await pumpScreen(
+        tester,
+        screenOf(),
+        size: const Size(360, 1280),
+        isMoving: true,
+        scale: scale,
+      );
+
+      final words = tester.getRect(find.text('Sua vez, por volta das'));
+      final hour = tester.getRect(find.text(somePlace().turnAt.hourWords));
+      final away = tester.getRect(find.textContaining('daqui a'));
+      expect(away.top, greaterThanOrEqualTo(words.bottom));
+      if (scale == 1) {
+        expect(hour.left, greaterThan(words.left));
+      } else {
+        expect(hour.top, greaterThanOrEqualTo(words.bottom));
+        expect(away.top, greaterThanOrEqualTo(hour.bottom));
+      }
+    }
+  });
+
   testWidgets('close to the turn, nobody should leave', (tester) async {
     line.answers = [Ok(near)];
     await show(tester);
