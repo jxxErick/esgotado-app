@@ -10,10 +10,10 @@ import '../../listening_reader.dart';
 void main() {
   void touch() {}
 
-  Widget rowThat({required bool? isOpen}) => Scaffold(
+  Widget rowThat({required bool? isOpen, String left = '2 livres'}) => Scaffold(
     body: SaysIfOpen(
       isOpen: isOpen,
-      child: ListRow(label: 'Fileira C', value: '2 livres', onTap: touch),
+      child: ListRow(label: 'Fileira C', value: left, onTap: touch),
     ),
   );
 
@@ -46,6 +46,29 @@ void main() {
 
     await pumpScreen(tester, rowThat(isOpen: false));
     expect(reader.heard(), ['Fileira C\n2 livres\nrecolhido']);
+  });
+
+  testWidgets('of what nobody touched it says nothing by itself', (
+    tester,
+  ) async {
+    await pumpScreen(tester, rowThat(isOpen: null, left: 'nenhum livre'));
+    final reader = ListeningReader(tester);
+
+    await pumpScreen(tester, rowThat(isOpen: false, left: '1 livre'));
+    expect(reader.heard(), isEmpty);
+
+    await pumpScreen(tester, rowThat(isOpen: null, left: 'nenhum livre'));
+    expect(reader.heard(), isEmpty);
+  });
+
+  testWidgets('a touch that closes the last one is answered too', (
+    tester,
+  ) async {
+    await pumpScreen(tester, rowThat(isOpen: true, left: 'nenhum livre'));
+    final reader = ListeningReader(tester);
+
+    await pumpScreen(tester, rowThat(isOpen: null, left: 'nenhum livre'));
+    expect(reader.heard(), ['Fileira C\nnenhum livre']);
   });
 
   testWidgets('nobody sees it', (tester) async {

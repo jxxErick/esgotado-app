@@ -13,7 +13,9 @@ class const SaysIfOpen({
   @override
   Widget build(BuildContext context) => MergeSemantics(
     child: SaidOnce(
-      news: isOpen,
+      // Only a touch is news. A full row that gets a seat back was closed, and
+      // closed it stays: with many people buying, that is all the time.
+      news: isOpen ?? false,
       child: Stack(
         fit: .passthrough,
         children: [
