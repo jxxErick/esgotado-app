@@ -6,6 +6,8 @@ import 'package:soldout/domain/models/pending_item.dart';
 import 'package:soldout/domain/models/result.dart';
 import 'package:soldout/ui/core/failure_words.dart';
 import 'package:soldout/ui/core/theme/app_colors.dart';
+import 'package:soldout/ui/core/theme/app_metrics.dart';
+import 'package:soldout/ui/core/widgets/action_scaffold.dart';
 import 'package:soldout/ui/core/widgets/adaptive_bar.dart';
 import 'package:soldout/ui/core/widgets/adaptive_icon_button.dart';
 import 'package:soldout/ui/core/widgets/attention.dart';
@@ -17,6 +19,7 @@ import 'package:soldout/ui/features/events/view_models/event_view_model.dart';
 import 'package:soldout/ui/features/events/views/event_action.dart';
 import 'package:soldout/ui/features/events/views/event_page.dart';
 import 'package:soldout/ui/features/events/views/event_poster.dart';
+import 'package:soldout/ui/features/events/views/sector_list.dart';
 
 /// Everything it takes to decide, and the way in.
 class const EventScreen({
@@ -59,66 +62,81 @@ class _EventScreenState extends State<EventScreen> {
         _viewModel.load,
         _viewModel.joinLine,
       ]),
-      builder: (context, _) => _screen(),
+      builder: (context, _) => _screen(context),
     ),
   );
 
-  Widget _screen() {
+  Widget _screen(BuildContext context) {
     final event = _viewModel.state.event;
     final failure = _viewModel.state.failure;
-    return Scaffold(
-      appBar: AdaptiveBar(
+    final isBeside =
+        failure == null && AppSizes.hasActionBeside(MediaQuery.sizeOf(context));
+    final sectors = event == null ? null : _sectors(event);
+    return ActionScaffold(
+      bar: AdaptiveBar(
         title: event?.title ?? '',
         paper: failure == null ? AppColors.vermilion : null,
         showsTitle: _isTitleGone,
         onBack: widget.onBack,
         actions: [if (event != null) _shareButton(event)],
       ),
-      body: failure == null
-          ? PageMargins(builder: (_, margins) => _page(event, margins))
+      page: failure == null
+          ? PageMargins(
+              builder: (_, margins) =>
+                  _page(event, margins, sectors: isBeside ? null : sectors),
+            )
           : FailurePage(
               failure: failure,
               isTryingAgain: _viewModel.load.isRunning,
               onTryAgain: () => unawaited(_viewModel.load.execute()),
               onSeeEvents: widget.onBack,
             ),
-      bottomNavigationBar: event == null ? null : _action(event),
+      isBeside: isBeside,
+      aside: sectors,
+      action: event == null ? null : _action(event),
     );
   }
 
-  Widget _page(EventDetails? event, EdgeInsets margins) =>
-      NotificationListener<ScrollUpdateNotification>(
-        onNotification: _onScrolled,
-        // A list that fits does not cut the paper above it.
-        child: ClipRect(
-          child: ListView(
-            padding: .zero,
-            children: [
-              EventPoster(
-                event: event,
-                now: _viewModel.now,
-                margins: margins,
-                titleKey: _title,
-              ),
-              Padding(
-                padding: margins,
-                child: event == null
-                    ? const BlankLines(
-                        label: 'Carregando o evento',
-                        widths: [0.6, 0.4, 1, 1, 1],
-                      )
-                    : EventPage(
-                        event: event,
-                        seats: _viewModel.state.seats,
-                        isOver: _viewModel.situation == .over,
-                        onSeeOnMap: () => unawaited(_seeOnMap(event)),
-                        onChooseSector: widget.onChooseSeats,
-                      ),
-              ),
-            ],
+  Widget _page(
+    EventDetails? event,
+    EdgeInsets margins, {
+    required SectorList? sectors,
+  }) => NotificationListener<ScrollUpdateNotification>(
+    onNotification: _onScrolled,
+    // A list that fits does not cut the paper above it.
+    child: ClipRect(
+      child: ListView(
+        padding: .zero,
+        children: [
+          EventPoster(
+            event: event,
+            now: _viewModel.now,
+            margins: margins,
+            titleKey: _title,
           ),
-        ),
-      );
+          Padding(
+            padding: margins,
+            child: event == null
+                ? const BlankLines(
+                    label: 'Carregando o evento',
+                    widths: [0.6, 0.4, 1, 1, 1],
+                  )
+                : EventPage(
+                    event: event,
+                    onSeeOnMap: () => unawaited(_seeOnMap(event)),
+                    sectors: sectors,
+                  ),
+          ),
+        ],
+      ),
+    ),
+  );
+
+  SectorList _sectors(EventDetails event) => SectorList(
+    sectors: event.sectors,
+    seats: _viewModel.state.seats,
+    onChoose: _viewModel.situation == .over ? null : widget.onChooseSeats,
+  );
 
   Widget? _action(EventDetails event) => switch (_viewModel.situation) {
     null => null,

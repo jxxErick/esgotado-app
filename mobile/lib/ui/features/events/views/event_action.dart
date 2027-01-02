@@ -5,7 +5,6 @@ import 'package:soldout/ui/core/date_words.dart';
 import 'package:soldout/ui/core/theme/app_metrics.dart';
 import 'package:soldout/ui/core/theme/app_text.dart';
 import 'package:soldout/ui/core/widgets/action_button.dart';
-import 'package:soldout/ui/core/widgets/bottom_area.dart';
 
 /// The only thing to do on the page. It changes with the situation.
 class const EventAction({
@@ -30,27 +29,25 @@ class const EventAction({
       final pending? => _halfway(pending),
       null => _newOrder(),
     };
-    return BottomArea(
-      child: Column(
-        crossAxisAlignment: .stretch,
-        spacing: AppSpacing.sm,
-        children: [
-          ActionButton(
-            label: label,
-            working: isSigningIn ? 'Entrando…' : null,
-            onPressed: act,
+    return Column(
+      crossAxisAlignment: .stretch,
+      spacing: AppSpacing.sm,
+      children: [
+        ActionButton(
+          label: label,
+          working: isSigningIn ? 'Entrando…' : null,
+          onPressed: act,
+        ),
+        Semantics(
+          // Someone may take the last seat while the person reads the page.
+          liveRegion: true,
+          child: Text(
+            support,
+            style: AppText.supportOf(context),
+            textAlign: .center,
           ),
-          Semantics(
-            // Someone may take the last seat while the person reads the page.
-            liveRegion: true,
-            child: Text(
-              support,
-              style: AppText.supportOf(context),
-              textAlign: .center,
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 

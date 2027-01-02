@@ -15,8 +15,10 @@ import 'package:soldout/ui/core/widgets/adaptive_bar.dart';
 import 'package:soldout/ui/core/widgets/blank_lines.dart';
 import 'package:soldout/ui/core/widgets/long_wait_note.dart';
 import 'package:soldout/ui/core/widgets/poster_title.dart';
+import 'package:soldout/ui/core/widgets/side_area.dart';
 import 'package:soldout/ui/features/events/view_models/event_view_model.dart';
 import 'package:soldout/ui/features/events/views/event_screen.dart';
+import 'package:soldout/ui/features/events/views/sector_list.dart';
 
 import '../../../../fakes/fake_event_repository.dart';
 import '../../../../fakes/fake_pending_repository.dart';
@@ -212,6 +214,52 @@ void main() {
     expect(find.text('Arena Recife'), findsOneWidget);
     expect(find.text('Av. do Cais, 500, Recife'), findsOneWidget);
     expect(find.text('Três bandas e um palco.'), findsOneWidget);
+  });
+
+  group('with a column for the action', () {
+    const lying = Size(915, 412);
+
+    testWidgets('the sectors go to the top of it', (tester) async {
+      await pumpScreen(tester, screenOf(map: someSeats()), size: lying);
+
+      final column = tester.getRect(find.byType(SideArea));
+      final sectors = tester.getRect(find.byType(SectorList));
+      final action = tester.getRect(find.text('Escolher assentos'));
+      expect(column.contains(sectors.center), isTrue);
+      expect(column.contains(action.center), isTrue);
+      expect(sectors.top, lessThan(action.top));
+
+      await touch(tester, 'Escolher assentos');
+      expect(asked, ['seats of null']);
+    });
+
+    testWidgets('it is there before the event, for nothing to move', (
+      tester,
+    ) async {
+      events.delay = never();
+      await pumpScreen(tester, screenOf(), size: lying, isMoving: true);
+
+      expect(find.byType(BlankLines), findsOneWidget);
+      expect(find.byType(SideArea), findsOneWidget);
+    });
+
+    testWidgets('it is not there when the event is not', (tester) async {
+      events.failure = _notFound;
+      await pumpScreen(tester, screenOf(), size: lying);
+
+      expect(find.byType(SideArea), findsNothing);
+    });
+
+    testWidgets('a tablet has it only when it is lying down', (tester) async {
+      const standing = Size(800, 1280);
+      await pumpScreen(tester, screenOf(map: someSeats()), size: standing);
+      expect(find.byType(SideArea), findsNothing);
+
+      tester.view.physicalSize = standing.flipped;
+      await tester.pumpAndSettle();
+      expect(find.byType(SideArea), findsOneWidget);
+      expect(find.byType(SectorList), findsOneWidget);
+    });
   });
 
   testWidgets('goes back', (tester) async {
