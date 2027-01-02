@@ -64,6 +64,7 @@ void main() {
     DateTime? now,
     SeatMap? map,
     void Function(EventViewModel viewModel)? after,
+    bool isBesideList = false,
   }) {
     events.event = event ?? someDetails(startsAt: startsAt);
     final viewModel = EventViewModel(
@@ -91,6 +92,7 @@ void main() {
       onChooseSeats: (sector) => asked.add('seats of $sector'),
       onJoinLine: () => asked.add('line'),
       onContinue: (item) => asked.add('on with ${item.id}'),
+      isBesideList: isBesideList,
     );
   }
 
@@ -259,6 +261,31 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(SideArea), findsOneWidget);
       expect(find.byType(SectorList), findsOneWidget);
+    });
+  });
+
+  group('beside the list', () {
+    const side = Size(920, 800);
+
+    testWidgets('closes, and keeps the action below', (tester) async {
+      await pumpScreen(
+        tester,
+        screenOf(map: someSeats(), isBesideList: true),
+        size: side,
+      );
+      expect(find.byType(SideArea), findsNothing);
+      expect(find.text('Escolher assentos'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Fechar'));
+      expect(asked, ['back']);
+    });
+
+    testWidgets('keeps the color of the top, whatever happens', (tester) async {
+      events.failure = _notFound;
+      await pumpScreen(tester, screenOf(isBesideList: true), size: side);
+
+      final bar = tester.widget<AdaptiveBar>(find.byType(AdaptiveBar));
+      expect(bar.paper, AppColors.vermilion);
     });
   });
 

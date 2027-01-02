@@ -24,6 +24,7 @@ import 'package:soldout/ui/features/account/views/account_screen.dart';
 import 'package:soldout/ui/features/checkout/view_models/checkout_view_model.dart';
 import 'package:soldout/ui/features/checkout/views/checkout_screen.dart';
 import 'package:soldout/ui/features/events/view_models/event_view_model.dart';
+import 'package:soldout/ui/features/events/views/event_beside_list.dart';
 import 'package:soldout/ui/features/events/views/event_screen.dart';
 import 'package:soldout/ui/features/events/views/event_words.dart';
 import 'package:soldout/ui/features/events/views/events_screen.dart';
@@ -139,13 +140,17 @@ GoRoute _eventsRoute(ScrollController scroll, GoRoute event) => GoRoute(
   path: _events,
   builder: (context, _) => PrimaryScrollController(
     controller: scroll,
-    child: EventsScreen(
-      viewModel: context.read(),
-      onOpenEvent: (id) => context.go('$_events/$id'),
-      onSeeTickets: () => context.go(_tickets),
-    ),
+    child: _listOfEvents(context),
   ),
   routes: [event],
+);
+
+/// On its tab, or beside the event that is open.
+Widget _listOfEvents(BuildContext context, {String? openId}) => EventsScreen(
+  viewModel: context.read(),
+  onOpenEvent: (id) => context.go('$_events/$id'),
+  onSeeTickets: () => context.go(_tickets),
+  openId: openId,
 );
 
 /// From here on the tabs are gone: the person is on the way to buy.
@@ -154,39 +159,47 @@ GoRoute _eventRoute(AppConfig config, GlobalKey<NavigatorState> wholeScreen) =>
       path: ':id',
       parentNavigatorKey: wholeScreen,
       redirect: _onlyWithId,
-      builder: (_, state) => ChangeNotifierProvider(
-        key: ValueKey(_idIn(state)),
-        create: (context) {
-          final viewModel = EventViewModel(
-            eventId: _idIn(state),
-            events: context.read(),
-            seats: context.read(),
-            sessions: context.read(),
-            pending: context.read(),
-            followLine: context.read(),
-            clock: context.read(),
-          );
-          unawaited(viewModel.load.execute());
-          return viewModel;
-        },
-        builder: (context, _) => EventScreen(
-          viewModel: context.read(),
-          onBack: context.pop,
-          onShare: (event, from) =>
-              unawaited(_share(context, event, from: from, config: config)),
-          onSeeOnMap: (event) =>
-              context.read<LinkService>().openMap(event.placeOnMap),
-          onChooseSeats: (sectorId) => context.go(
-            Uri(
-              path: '$_events/${_idIn(state)}/assentos',
-              queryParameters: sectorId == null ? null : {'setor': sectorId},
-            ).toString(),
-          ),
-          onJoinLine: () => context.go(_lineOf(_idIn(state), isJoining: true)),
-          onContinue: (item) => _goOnWith(context, item),
-        ),
+      builder: (_, state) => EventBesideList(
+        list: (context) => _listOfEvents(context, openId: _idIn(state)),
+        event: ({required isBesideList}) =>
+            _openEvent(_idIn(state), config, isBesideList: isBesideList),
       ),
       routes: [_seatsRoute(wholeScreen), _lineRoute(wholeScreen)],
+    );
+
+Widget _openEvent(String id, AppConfig config, {required bool isBesideList}) =>
+    ChangeNotifierProvider(
+      key: ValueKey(id),
+      create: (context) {
+        final viewModel = EventViewModel(
+          eventId: id,
+          events: context.read(),
+          seats: context.read(),
+          sessions: context.read(),
+          pending: context.read(),
+          followLine: context.read(),
+          clock: context.read(),
+        );
+        unawaited(viewModel.load.execute());
+        return viewModel;
+      },
+      builder: (context, _) => EventScreen(
+        viewModel: context.read(),
+        onBack: context.pop,
+        onShare: (event, from) =>
+            unawaited(_share(context, event, from: from, config: config)),
+        onSeeOnMap: (event) =>
+            context.read<LinkService>().openMap(event.placeOnMap),
+        onChooseSeats: (sectorId) => context.go(
+          Uri(
+            path: '$_events/$id/assentos',
+            queryParameters: sectorId == null ? null : {'setor': sectorId},
+          ).toString(),
+        ),
+        onJoinLine: () => context.go(_lineOf(id, isJoining: true)),
+        onContinue: (item) => _goOnWith(context, item),
+        isBesideList: isBesideList,
+      ),
     );
 
 GoRoute _seatsRoute(GlobalKey<NavigatorState> wholeScreen) => GoRoute(

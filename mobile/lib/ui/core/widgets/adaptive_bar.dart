@@ -21,7 +21,8 @@ class const AdaptiveBar({
   /// Not while the same words are large on the screen.
   final bool showsTitle = true,
 
-  /// What came before it is over, so there is nothing to go back to.
+  /// There is nothing to go back to: what came before it is over, or is still
+  /// there beside it.
   final bool isEnd = false,
   super.key,
 }) extends StatelessWidget implements PreferredSizeWidget {

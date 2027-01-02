@@ -33,6 +33,7 @@ import 'package:soldout/ui/features/account/views/account_screen.dart';
 import 'package:soldout/ui/features/account/views/demo_note.dart';
 import 'package:soldout/ui/features/checkout/views/checkout_screen.dart';
 import 'package:soldout/ui/features/events/views/event_screen.dart';
+import 'package:soldout/ui/features/events/views/event_ticket.dart';
 import 'package:soldout/ui/features/events/views/events_screen.dart';
 import 'package:soldout/ui/features/gate/views/check_in_screen.dart';
 import 'package:soldout/ui/features/gate/views/gate_screen.dart';
@@ -54,6 +55,9 @@ import 'real_time.dart';
 void main() {
   const systems = TargetPlatformVariant({.android, .iOS});
   final rock = '/eventos/${demoEvents.first.id}';
+
+  /// The first one of the demo with no line. It has a single sector.
+  final sarau = '/eventos/${demoEvents[1].id}';
   final bought = demoEvents.singleWhere((event) => event.bought.isNotEmpty);
   late List<ShareParams> shared;
   late List<Uri> visited;
@@ -247,6 +251,40 @@ void main() {
       await settleForReal(tester);
       expect(find.byType(EventScreen), findsNothing);
       expect(find.byType(EventsScreen), findsOneWidget);
+    }, variant: systems);
+
+    testWidgets('opens beside the list, on a tablet', (tester) async {
+      addTearDown(tester.view.reset);
+      tester.view
+        ..devicePixelRatio = 1
+        ..physicalSize = const Size(1280, 800);
+      final router = await open(tester);
+      Future<void> touchTicket(String title) async {
+        await tester.tap(find.bySemanticsLabel(RegExp('^$title,')));
+        await settleForReal(tester);
+      }
+
+      await touchTicket('Noite do Rock');
+      expect(find.byType(EventsScreen), findsOneWidget);
+      expect(find.byType(EventScreen), findsOneWidget);
+      expect(find.text('Ingressos').hitTestable(), findsNothing);
+      final list = tester.state(find.byType(EventsScreen));
+
+      // Another one changes only the side of the event.
+      await tester.enterText(find.byType(TextField), 'sarau');
+      await tester.pump(const Duration(milliseconds: 300));
+      await settleForReal(tester);
+      await touchTicket('Sarau de Domingo');
+      expect('${router.state.uri}', sarau);
+      expect(tester.state(find.byType(EventsScreen)), list);
+
+      // And what was searched for beside it is still there when it closes.
+      await tester.tap(find.byTooltip('Fechar'));
+      await settleForReal(tester);
+      expect(find.byType(EventScreen), findsNothing);
+      expect(find.text('Ingressos').hitTestable(), findsOneWidget);
+      expect(find.text('sarau'), findsOneWidget);
+      expect(find.byType(EventTicket), findsOneWidget);
     }, variant: systems);
 
     testWidgets('opens from a link, with the list behind it', (tester) async {
@@ -453,8 +491,7 @@ void main() {
   });
 
   group('the seats', () {
-    /// The first ones of the demo with no line: a single sector, and two.
-    final sarau = '/eventos/${demoEvents[1].id}';
+    /// With no line either, and two sectors.
     final riso = demoEvents[2];
 
     testWidgets('open over the event, and go back to it', (tester) async {
@@ -501,8 +538,6 @@ void main() {
   });
 
   group('the payment', () {
-    final sarau = '/eventos/${demoEvents[1].id}';
-
     /// Takes the first free seat of the list, signs in on the way, and goes on
     /// to pay for it.
     Future<GoRouter> hold(WidgetTester tester, {AppConfig? config}) async {

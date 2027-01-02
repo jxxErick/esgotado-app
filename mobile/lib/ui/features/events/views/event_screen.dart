@@ -38,6 +38,9 @@ class const EventScreen({
   /// With somebody in.
   required final VoidCallback onJoinLine,
   required final ValueChanged<PendingItem> onContinue,
+
+  /// The list is still there, at the left of it.
+  final bool isBesideList = false,
   super.key,
 }) extends StatefulWidget {
   @override
@@ -69,15 +72,21 @@ class _EventScreenState extends State<EventScreen> {
   Widget _screen(BuildContext context) {
     final event = _viewModel.state.event;
     final failure = _viewModel.state.failure;
+    final isBesideList = widget.isBesideList;
+    // Two columns are enough.
     final isBeside =
-        failure == null && AppSizes.hasActionBeside(MediaQuery.sizeOf(context));
+        !isBesideList &&
+        failure == null &&
+        AppSizes.hasActionBeside(MediaQuery.sizeOf(context));
     final sectors = event == null ? null : _sectors(event);
     return ActionScaffold(
       bar: AdaptiveBar(
         title: event?.title ?? '',
-        paper: failure == null ? AppColors.vermilion : null,
+        // The top of the screen has one color, from side to side.
+        paper: failure == null || isBesideList ? AppColors.vermilion : null,
         showsTitle: _isTitleGone,
         onBack: widget.onBack,
+        isEnd: isBesideList,
         actions: [
           if (event != null)
             ShareButton(onShare: (from) => widget.onShare(event, from)),

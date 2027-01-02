@@ -57,4 +57,11 @@ abstract final class AppSizes {
   /// side. Standing, it is the width that is missing.
   static bool hasActionBeside(Size screen) =>
       screen.width >= wide && screen.width > screen.height;
+
+  /// A list beside what was opened from it.
+  static const sideList = 360.0;
+
+  /// A phone lying down is wide enough for the two, but not tall enough.
+  static bool hasListBeside(Size screen) =>
+      screen.width >= 840 && screen.height >= 480;
 }
