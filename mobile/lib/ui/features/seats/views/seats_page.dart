@@ -53,7 +53,6 @@ class const SeatsPage({
         child: switch ((view, drawing)) {
           (.map, final drawing?) => SafeArea(
             top: false,
-            bottom: false,
             child: SectorPanel(
               drawing: drawing,
               camera: camera,

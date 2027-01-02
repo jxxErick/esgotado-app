@@ -7,6 +7,8 @@ import 'package:soldout/domain/models/result.dart';
 import 'package:soldout/domain/models/seat.dart';
 import 'package:soldout/domain/models/seat_view.dart';
 import 'package:soldout/ui/core/failure_words.dart';
+import 'package:soldout/ui/core/theme/app_metrics.dart';
+import 'package:soldout/ui/core/widgets/action_scaffold.dart';
 import 'package:soldout/ui/core/widgets/adaptive_bar.dart';
 import 'package:soldout/ui/core/widgets/ask_to_release.dart';
 import 'package:soldout/ui/core/widgets/attention.dart';
@@ -15,9 +17,10 @@ import 'package:soldout/ui/core/widgets/passing_notice.dart';
 import 'package:soldout/ui/core/widgets/wait_builder.dart';
 import 'package:soldout/ui/features/seats/view_models/seats_view_model.dart';
 import 'package:soldout/ui/features/seats/views/live_sign.dart';
+import 'package:soldout/ui/features/seats/views/map_help.dart';
 import 'package:soldout/ui/features/seats/views/seat_camera.dart';
 import 'package:soldout/ui/features/seats/views/seat_notices.dart';
-import 'package:soldout/ui/features/seats/views/seats_bottom.dart';
+import 'package:soldout/ui/features/seats/views/seats_action.dart';
 import 'package:soldout/ui/features/seats/views/seats_page.dart';
 import 'package:soldout/ui/features/seats/views/sector_drawing.dart';
 import 'package:soldout/ui/features/seats/views/sector_drawing_builder.dart';
@@ -78,13 +81,16 @@ class const SeatsScreen({
     final view = state.viewFor(
       isListening: MediaQuery.accessibleNavigationOf(context),
     );
-    return Scaffold(
-      appBar: AdaptiveBar(
+    final isBeside =
+        state.failure == null &&
+        AppSizes.hasActionBeside(MediaQuery.sizeOf(context));
+    return ActionScaffold(
+      bar: AdaptiveBar(
         title: state.event?.title ?? '',
         onBack: onBack,
         actions: [if (state.seats.map != null) LiveSign(isDown: isDown)],
       ),
-      body: switch (state.failure) {
+      page: switch (state.failure) {
         final failure? => FailurePage(
           failure: failure,
           isTryingAgain: viewModel.load.isRunning,
@@ -101,14 +107,24 @@ class const SeatsScreen({
           onTouch: _touch,
         ),
       },
-      bottomNavigationBar: situation == null || view == null
+      isBeside: isBeside,
+      aside: view == .map
+          ? MapHelp(
+              hasHold: state.hold != null,
+              drawing: drawing,
+              camera: camera,
+            )
+          : null,
+      action: situation == null || view == null
           ? null
-          : SeatsBottom(
+          : SeatsAction(
               viewModel: viewModel,
               situation: situation,
               view: view,
               isDown: isDown,
-              miniature: SectorMiniature(drawing: drawing, camera: camera),
+              miniature: isBeside
+                  ? null
+                  : SectorMiniature(drawing: drawing, camera: camera),
               onShow: (view) => _show(view, camera),
               onPay: onPay,
               onRelease: (hold) => unawaited(_release(context, hold)),

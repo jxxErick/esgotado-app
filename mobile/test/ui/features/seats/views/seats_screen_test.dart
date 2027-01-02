@@ -21,11 +21,14 @@ import 'package:soldout/ui/core/money_words.dart';
 import 'package:soldout/ui/core/widgets/action_button.dart';
 import 'package:soldout/ui/core/widgets/deadline_strip.dart';
 import 'package:soldout/ui/core/widgets/long_wait_note.dart';
+import 'package:soldout/ui/core/widgets/side_area.dart';
 import 'package:soldout/ui/features/seats/view_models/seats_view_model.dart';
 import 'package:soldout/ui/features/seats/views/blank_seats.dart';
+import 'package:soldout/ui/features/seats/views/seat_legend.dart';
 import 'package:soldout/ui/features/seats/views/seat_list.dart';
 import 'package:soldout/ui/features/seats/views/seats_screen.dart';
 import 'package:soldout/ui/features/seats/views/sector_map.dart';
+import 'package:soldout/ui/features/seats/views/sector_miniature.dart';
 
 import '../../../../fakes/fake_event_repository.dart';
 import '../../../../fakes/fake_hold_repository.dart';
@@ -328,6 +331,64 @@ void main() {
     await tester.tap(find.byTooltip('Voltar'));
 
     expect(asked, ['back']);
+  });
+
+  group('with a column for the action', () {
+    const lying = Size(915, 412);
+
+    /// How many pieces of this kind there are, and all of them in the column.
+    void expectInColumn(WidgetTester tester, List<Type> types) {
+      final column = find.byType(SideArea);
+      for (final type in types) {
+        expect(find.byType(type), findsOneWidget);
+        expect(
+          find.descendant(of: column, matching: find.byType(type)),
+          findsOneWidget,
+        );
+      }
+    }
+
+    testWidgets('the map goes down to the end of the screen', (tester) async {
+      await pumpScreen(
+        tester,
+        screenOf(map: mapOf(), chosen: two),
+        size: lying,
+      );
+
+      expect(tester.getRect(find.byType(SectorMap)).bottom, lying.height);
+      expectInColumn(tester, [SeatLegend, SectorMiniature, ActionButton]);
+      await touch(tester, 'Reservar 2 assentos');
+      expect(find.text('Continuar o pagamento'), findsOneWidget);
+    });
+
+    testWidgets('the list needs nothing to be read', (tester) async {
+      settings = FakeSettingsRepository(seatView: .list);
+      await pumpScreen(tester, screenOf(map: mapOf()), size: lying);
+
+      expect(tester.getRect(find.byType(SeatList)).bottom, lying.height);
+      expectInColumn(tester, [ActionButton]);
+      expect(find.byType(SeatLegend), findsNothing);
+      expect(find.byType(SectorMiniature), findsNothing);
+    });
+
+    testWidgets('turning the phone keeps the choice', (tester) async {
+      await open(tester);
+      await touchSeat(tester, 'C7');
+
+      tester.view.physicalSize = lying;
+      await tester.pumpAndSettle();
+      await touchSeat(tester, 'C8');
+
+      expectInColumn(tester, [ActionButton]);
+      expect(find.text('Reservar 2 assentos'), findsOneWidget);
+    });
+
+    testWidgets('there is none when the seats did not come', (tester) async {
+      events.failure = const OfflineFailure();
+      await pumpScreen(tester, screenOf(), size: lying);
+
+      expect(find.byType(SideArea), findsNothing);
+    });
   });
 
   group('the choice', () {

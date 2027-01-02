@@ -46,7 +46,9 @@ class _SeatListState extends State<SeatList> {
   @override
   Widget build(BuildContext context) => PageMargins(
     builder: (context, margins) => SingleChildScrollView(
-      padding: margins.copyWith(bottom: AppSpacing.xl),
+      padding: margins.copyWith(
+        bottom: AppSpacing.xl + MediaQuery.paddingOf(context).bottom,
+      ),
       child: RuledList(
         children: [
           for (final (index, row) in widget.seats.rows.indexed)

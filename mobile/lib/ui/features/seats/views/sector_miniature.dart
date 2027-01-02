@@ -13,11 +13,15 @@ class const SectorMiniature({
   /// Null while the seats do not come.
   required final SectorDrawing? drawing,
   required final SeatCamera camera,
+
+  /// It takes the whole width of a column, and not a corner below the map.
+  final bool isInColumn = false,
   super.key,
 }) extends StatelessWidget {
   /// The same room for every sector: the rest of the screen stays still when
   /// another one opens.
-  static const _room = Size(120, 88);
+  static const _corner = Size(120, 88);
+  static const _inColumn = Size(.infinity, 120);
 
   /// A sector with few seats would be as large here as on the map.
   static const _largest = 0.25;
@@ -25,23 +29,22 @@ class const SectorMiniature({
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
     child: SizedBox.fromSize(
-      size: _room,
+      size: isInColumn ? _inColumn : _corner,
       child: switch (drawing) {
-        final drawing? => Align(
-          alignment: .centerLeft,
-          child: _sector(context, drawing),
+        final drawing? => LayoutBuilder(
+          builder: (context, room) => Align(
+            alignment: isInColumn ? .topLeft : .centerLeft,
+            child: _sector(context, drawing, room.biggest),
+          ),
         ),
         null => const ColoredBox(color: AppColors.sand),
       },
     ),
   );
 
-  Widget _sector(BuildContext context, SectorDrawing drawing) {
+  Widget _sector(BuildContext context, SectorDrawing drawing, Size room) {
     final Size(:width, :height) = drawing.size;
-    final scale = min(
-      _largest,
-      min(_room.width / width, _room.height / height),
-    );
+    final scale = min(_largest, min(room.width / width, room.height / height));
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTapUp: (touch) => camera.show(
