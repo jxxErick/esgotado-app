@@ -108,6 +108,28 @@ Future<void> main() async {
     expect(await ringOn(null), AppColors.ink);
   });
 
+  testWidgets('a screen may have a name that the eyes do not need', (
+    tester,
+  ) async {
+    Widget bar({String? detail}) => Scaffold(
+      appBar: AdaptiveBar(
+        title: 'Noite do Rock',
+        name: 'Assentos, Noite do Rock',
+        detail: detail,
+        onBack: touch,
+      ),
+    );
+
+    for (final detail in [null, 'Portão B']) {
+      await pumpScreen(tester, bar(detail: detail));
+      expect(find.text('Noite do Rock'), findsOneWidget);
+      expect(
+        find.semantics.byLabel(RegExp('^Assentos, Noite do Rock')),
+        isSemantics(namesRoute: true, isHeader: true),
+      );
+    }
+  });
+
   testWidgets('a hidden title is hidden from who listens too', (tester) async {
     Widget bar({required bool showsTitle}) => Scaffold(
       appBar: AdaptiveBar(

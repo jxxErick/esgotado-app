@@ -817,6 +817,18 @@ void main() {
     });
   });
 
+  testWidgets('has not the same name as the page of the event', (tester) async {
+    final isHere = isSemantics(namesRoute: true, isHeader: true);
+    await open(tester);
+    expect(find.text('Noite do Rock'), findsOneWidget);
+    expect(find.semantics.byLabel('Assentos, Noite do Rock'), isHere);
+
+    // It has one even before it knows of which event.
+    events.delay = never();
+    await pumpScreen(tester, screenOf(map: mapOf()), isMoving: true);
+    expect(find.semantics.byLabel('Assentos'), isHere);
+  });
+
   testWidgets('with no seat left, waits for one', (tester) async {
     await open(tester, map: someSeats(box: 0, stalls: 0));
     expect(isOff(tester), isTrue);

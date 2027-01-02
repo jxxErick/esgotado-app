@@ -86,7 +86,11 @@ class const SeatsScreen({
         AppSizes.hasActionBeside(MediaQuery.sizeOf(context));
     return ActionScaffold(
       bar: AdaptiveBar(
-        title: state.event?.title ?? '',
+        title: state.event?.title ?? 'Assentos',
+        name: switch (state.event) {
+          final event? => 'Assentos, ${event.title}',
+          null => null,
+        },
         onBack: onBack,
         actions: [if (state.seats.map != null) LiveSign(isDown: isDown)],
       ),

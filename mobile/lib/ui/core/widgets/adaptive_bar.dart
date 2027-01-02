@@ -11,6 +11,10 @@ class const AdaptiveBar({
   required final VoidCallback onBack,
   final List<Widget> actions = const [],
 
+  /// What a screen reader calls the screen, if the title is also the one of the
+  /// screen before it: Android says nothing when the name is the same.
+  final String? name,
+
   /// Under the title, for a screen that is open for hours.
   final String? detail,
 
@@ -61,7 +65,7 @@ class const AdaptiveBar({
           opacity: showsTitle ? 1 : 0,
           duration: AppMotion.change,
           child: switch (detail) {
-            null => Text(title),
+            null => Text(title, semanticsLabel: name),
             final detail => _withDetail(context, detail),
           },
         ),
@@ -76,7 +80,7 @@ class const AdaptiveBar({
       _ => .start,
     },
     children: [
-      Text(title, maxLines: 1, overflow: .ellipsis),
+      Text(title, semanticsLabel: name, maxLines: 1, overflow: .ellipsis),
       Text(
         detail,
         maxLines: 1,
