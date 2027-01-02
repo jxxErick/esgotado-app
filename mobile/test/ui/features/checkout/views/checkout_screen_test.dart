@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:alchemist/alchemist.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:soldout/domain/models/failure.dart';
@@ -10,11 +9,11 @@ import 'package:soldout/domain/models/result.dart';
 import 'package:soldout/domain/models/server_clock.dart';
 import 'package:soldout/domain/models/ticket_type.dart';
 import 'package:soldout/domain/use_cases/place_order_use_case.dart';
-import 'package:soldout/ui/core/theme/app_theme.dart';
 import 'package:soldout/ui/core/widgets/action_button.dart';
 import 'package:soldout/ui/core/widgets/alert_note.dart';
 import 'package:soldout/ui/core/widgets/deadline_strip.dart';
 import 'package:soldout/ui/core/widgets/long_wait_note.dart';
+import 'package:soldout/ui/core/widgets/side_area.dart';
 import 'package:soldout/ui/features/checkout/view_models/checkout_view_model.dart';
 import 'package:soldout/ui/features/checkout/views/checkout_screen.dart';
 
@@ -25,6 +24,7 @@ import '../../../../fakes/fake_session_repository.dart';
 import '../../../../fakes/some_orders.dart';
 import '../../../../fakes/some_seats.dart';
 import '../../../for_everyone.dart';
+import '../../../whole_screen.dart';
 
 const _c7 = 'stalls-C7';
 const _c8 = 'stalls-C8';
@@ -200,22 +200,20 @@ Future<void> main() async {
     });
   });
 
-  for (final (name, platform) in const <(String, TargetPlatform)>[
-    ('android', .android),
-    ('iphone', .iOS),
+  for (final (name, platform, size) in const <(String, TargetPlatform, Size)>[
+    ('android', .android, Size(402, 874)),
+    ('iphone', .iOS, Size(402, 874)),
+    ('lying', .android, Size(874, 402)),
   ]) {
-    await goldenTest(
+    await screenGoldenTest(
       'the payment, as it was drawn',
       fileName: 'checkout_$name',
-      constraints: const BoxConstraints.tightFor(width: 402, height: 874),
-      builder: () {
+      platform: platform,
+      size: size,
+      screen: () {
         start();
         unawaited(pending.keepDraft(_drawn));
-        return MaterialApp(
-          debugShowCheckedModeBanner: false,
-          theme: AppTheme.of(platform),
-          home: screenOf(),
-        );
+        return screenOf();
       },
     );
   }
@@ -265,6 +263,38 @@ Future<void> main() async {
       find.text('Na meia, leve o documento: a portaria confere.'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('with a column, the account is all together in it', (
+    tester,
+  ) async {
+    unawaited(pending.keepDraft(_drawn));
+    await pumpScreen(tester, screenOf(), size: const Size(915, 412));
+
+    final column = tester.getRect(find.byType(SideArea));
+    final lines = [
+      for (final words in const [
+        'Ingressos',
+        'Cupom ROCK10',
+        'Taxa de serviço',
+        'Total',
+        'Fechar pedido',
+      ])
+        tester.getRect(find.text(words)),
+    ];
+    expect(lines.every((line) => column.contains(line.center)), isTrue);
+    final tops = [for (final line in lines) line.top];
+    expect(tops, [...tops]..sort());
+  });
+
+  testWidgets('with nothing to pay for, there is no column', (tester) async {
+    holds.open.value = {
+      'event-1': someHold().copyWith(status: .expired, seats: const []),
+    };
+    await pumpScreen(tester, screenOf(), size: const Size(915, 412));
+
+    expect(find.text('Escolher assentos de novo'), findsOneWidget);
+    expect(find.byType(SideArea), findsNothing);
   });
 
   testWidgets('says the new total to who cannot see it change', (tester) async {

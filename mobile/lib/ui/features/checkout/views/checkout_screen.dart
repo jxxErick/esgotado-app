@@ -8,6 +8,7 @@ import 'package:soldout/domain/models/result.dart';
 import 'package:soldout/ui/core/failure_words.dart';
 import 'package:soldout/ui/core/seat_words.dart';
 import 'package:soldout/ui/core/theme/app_metrics.dart';
+import 'package:soldout/ui/core/widgets/action_scaffold.dart';
 import 'package:soldout/ui/core/widgets/adaptive_bar.dart';
 import 'package:soldout/ui/core/widgets/ask_to_release.dart';
 import 'package:soldout/ui/core/widgets/attention.dart';
@@ -18,7 +19,7 @@ import 'package:soldout/ui/core/widgets/page_margins.dart';
 import 'package:soldout/ui/core/widgets/passing_notice.dart';
 import 'package:soldout/ui/core/widgets/sign_in_first.dart';
 import 'package:soldout/ui/features/checkout/view_models/checkout_view_model.dart';
-import 'package:soldout/ui/features/checkout/views/checkout_bottom.dart';
+import 'package:soldout/ui/features/checkout/views/checkout_action.dart';
 import 'package:soldout/ui/features/checkout/views/checkout_page.dart';
 import 'package:soldout/ui/features/checkout/views/hold_over_page.dart';
 
@@ -66,25 +67,36 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
         _viewModel.submit,
         _viewModel.release,
       ]),
-      builder: (context, _) => Scaffold(
-        appBar: AdaptiveBar(title: 'Pagamento', onBack: widget.onBack),
-        body: switch (_viewModel.state.hold) {
-          final hold? when hold.isOpen => Column(
-            children: [
-              _timeLeft(hold),
-              Expanded(child: _page()),
-            ],
-          ),
-          _ => _page(),
-        },
-        bottomNavigationBar: switch (_viewModel.state.hold) {
-          Hold(isOpen: true) when _viewModel.state.failure == null =>
-            CheckoutBottom(viewModel: _viewModel),
-          _ => null,
-        },
+      builder: (context, _) => _screen(
+        isBeside:
+            _viewModel.state.failure == null &&
+            (_viewModel.state.hold?.isOpen ?? true) &&
+            AppSizes.hasActionBeside(MediaQuery.sizeOf(context)),
       ),
     ),
   );
+
+  Widget _screen({required bool isBeside}) {
+    final page = _page(hasSums: !isBeside);
+    return ActionScaffold(
+      bar: AdaptiveBar(title: 'Pagamento', onBack: widget.onBack),
+      page: switch (_viewModel.state.hold) {
+        final hold? when hold.isOpen => Column(
+          children: [
+            _timeLeft(hold),
+            Expanded(child: page),
+          ],
+        ),
+        _ => page,
+      },
+      isBeside: isBeside,
+      action: switch (_viewModel.state.hold) {
+        Hold(isOpen: true) when _viewModel.state.failure == null =>
+          CheckoutAction(viewModel: _viewModel, hasSums: isBeside),
+        _ => null,
+      },
+    );
+  }
 
   Widget _timeLeft(Hold hold) => DeadlineStrip(
     label: hold.seats.length == 1
@@ -94,32 +106,34 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
     now: () => _viewModel.now,
   );
 
-  Widget _page() => switch ((_viewModel.state.failure, _viewModel.state.hold)) {
-    (SessionEndedFailure(), _) => _inMargins(_signInFirst()),
-    (final failure?, _) => FailurePage(
-      failure: failure,
-      isTryingAgain: _viewModel.load.isRunning,
-      onTryAgain: () => unawaited(_viewModel.load.execute()),
-      onSeeEvents: widget.onSeeEvents,
-    ),
-    (null, final hold?) when hold.isOpen => CheckoutPage(
-      viewModel: _viewModel,
-      hold: hold,
-      onRelease: () => unawaited(_release(hold)),
-    ),
-    (null, final hold?) => HoldOverPage(
-      status: hold.status,
-      isLoading: _viewModel.load.isRunning,
-      onChooseAgain: () => widget.onChooseAgain(hold),
-      onSeeOrder: () => unawaited(_viewModel.load.execute()),
-    ),
-    (null, null) => _inMargins(
-      const BlankLines(
-        label: 'Carregando a reserva',
-        widths: [1, 0.6, 1, 0.6, 1],
-      ),
-    ),
-  };
+  Widget _page({required bool hasSums}) =>
+      switch ((_viewModel.state.failure, _viewModel.state.hold)) {
+        (SessionEndedFailure(), _) => _inMargins(_signInFirst()),
+        (final failure?, _) => FailurePage(
+          failure: failure,
+          isTryingAgain: _viewModel.load.isRunning,
+          onTryAgain: () => unawaited(_viewModel.load.execute()),
+          onSeeEvents: widget.onSeeEvents,
+        ),
+        (null, final hold?) when hold.isOpen => CheckoutPage(
+          viewModel: _viewModel,
+          hold: hold,
+          onRelease: () => unawaited(_release(hold)),
+          hasSums: hasSums,
+        ),
+        (null, final hold?) => HoldOverPage(
+          status: hold.status,
+          isLoading: _viewModel.load.isRunning,
+          onChooseAgain: () => widget.onChooseAgain(hold),
+          onSeeOrder: () => unawaited(_viewModel.load.execute()),
+        ),
+        (null, null) => _inMargins(
+          const BlankLines(
+            label: 'Carregando a reserva',
+            widths: [1, 0.6, 1, 0.6, 1],
+          ),
+        ),
+      };
 
   Widget _inMargins(Widget child) => PageMargins(
     builder: (_, margins) => SingleChildScrollView(

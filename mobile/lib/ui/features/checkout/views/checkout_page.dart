@@ -20,6 +20,9 @@ class const CheckoutPage({
   required final CheckoutViewModel viewModel,
   required final Hold hold,
   required final VoidCallback onRelease,
+
+  /// Not when they are in the column of the action.
+  required final bool hasSums,
   super.key,
 }) extends StatelessWidget {
   @override
@@ -34,10 +37,12 @@ class const CheckoutPage({
         ..._payment(context),
         const SizedBox(height: AppSpacing.lg),
         _coupon(),
-        const SizedBox(height: AppSpacing.lg),
-        const InkRule(),
-        const SizedBox(height: AppSpacing.lg),
-        CheckoutSums(state: viewModel.state),
+        if (hasSums) ...[
+          const SizedBox(height: AppSpacing.lg),
+          const InkRule(),
+          const SizedBox(height: AppSpacing.lg),
+          CheckoutSums(state: viewModel.state),
+        ],
         if (!viewModel.isLocked || viewModel.release.isRunning) ...[
           const SizedBox(height: AppSpacing.xl),
           _release(),
