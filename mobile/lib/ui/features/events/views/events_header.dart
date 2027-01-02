@@ -25,31 +25,36 @@ class const EventsHeader({
   required final bool canSearch,
   super.key,
 }) extends StatelessWidget {
+  /// From this width on, the search goes between the title and the city.
+  static const _oneLine = 620.0;
+
+  /// A longer one would only have more paper in it.
+  static const _longest = 480.0;
+
   @override
   Widget build(BuildContext context) => ColoredBox(
     color: AppColors.paper,
     child: Padding(
       // The chips already have some room around them.
       padding: const .only(top: AppSpacing.xs, bottom: 6),
-      child: Column(
-        crossAxisAlignment: .stretch,
-        children: [
-          Padding(padding: margins, child: _title()),
-          if (canSearch) ...[
-            const SizedBox(height: 6),
-            Padding(
-              padding: margins,
-              child: SearchField(
-                label: 'Buscar eventos',
-                hint: 'Banda, peça, festival…',
-                controller: search,
-                onChanged: onSearch,
-              ),
-            ),
-            const SizedBox(height: 6),
-            _categories(),
-          ],
-        ],
+      child: LayoutBuilder(
+        builder: (context, room) {
+          final width = room.maxWidth - margins.horizontal;
+          final isOneLine = width >= _oneLine * AppText.scaleOf(context);
+          return Column(
+            crossAxisAlignment: .stretch,
+            spacing: 6,
+            children: [
+              if (canSearch && isOneLine)
+                Padding(padding: margins, child: _titleAndSearch())
+              else ...[
+                Padding(padding: margins, child: _title()),
+                if (canSearch) Padding(padding: margins, child: _search()),
+              ],
+              if (canSearch) _categories(),
+            ],
+          );
+        },
       ),
     ),
   );
@@ -58,20 +63,48 @@ class const EventsHeader({
     alignment: .spaceBetween,
     crossAxisAlignment: .center,
     spacing: AppSpacing.md,
+    children: [_name(), _city()],
+  );
+
+  Widget _titleAndSearch() => Row(
+    spacing: AppSpacing.xl,
     children: [
-      Lettering('Esgotado', style: AppText.screenTitle, isTitle: true),
-      MergeSemantics(
-        child: Semantics(
-          label: filter.city.isEmpty ? null : 'Cidade',
-          child: PaperChip(
-            label: filter.city.isEmpty ? 'Cidade' : filter.city,
-            before: .place,
-            after: .options,
-            onPressed: onChooseCity,
+      _name(),
+      Expanded(
+        child: Align(
+          alignment: .centerLeft,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: _longest),
+            child: _search(),
           ),
         ),
       ),
+      _city(),
     ],
+  );
+
+  Widget _name() =>
+      Lettering('Esgotado', style: AppText.screenTitle, isTitle: true);
+
+  Widget _search() => SearchField(
+    // Turning the phone moves the field, and the keyboard stays with it.
+    key: GlobalObjectKey(search),
+    label: 'Buscar eventos',
+    hint: 'Banda, peça, festival…',
+    controller: search,
+    onChanged: onSearch,
+  );
+
+  Widget _city() => MergeSemantics(
+    child: Semantics(
+      label: filter.city.isEmpty ? null : 'Cidade',
+      child: PaperChip(
+        label: filter.city.isEmpty ? 'Cidade' : filter.city,
+        before: .place,
+        after: .options,
+        onPressed: onChooseCity,
+      ),
+    ),
   );
 
   /// The row goes from edge to edge: a chip cut in half says there is more.

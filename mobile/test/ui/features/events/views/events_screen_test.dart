@@ -469,6 +469,31 @@ void main() {
       expect(lines(tester), [1, 1, 1, 1, 1]);
     });
 
+    testWidgets('the search goes beside the title', (tester) async {
+      await openAt(tester, const Size(720, 1600));
+
+      final search = tester.getRect(find.byType(SearchField));
+      final title = tester.getRect(find.text('ESGOTADO'));
+      final city = tester.getRect(find.text('Cidade'));
+      expect(search.left, greaterThan(title.right));
+      expect(search.right, lessThan(city.left));
+      expect(search.top, lessThan(title.bottom));
+    });
+
+    testWidgets('turning the phone does not stop who is writing', (
+      tester,
+    ) async {
+      await openAt(tester, const Size(412, 915));
+      await tester.enterText(find.byType(TextField), 'rock');
+      expect(tester.testTextInput.hasAnyClients, isTrue);
+
+      tester.view.physicalSize = const Size(915, 412);
+      await tester.pumpAndSettle();
+
+      expect(find.text('rock'), findsOneWidget);
+      expect(tester.testTextInput.hasAnyClients, isTrue);
+    });
+
     testWidgets('what there is to read does not go from side to side', (
       tester,
     ) async {
