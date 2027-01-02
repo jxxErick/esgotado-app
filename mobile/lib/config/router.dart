@@ -24,7 +24,6 @@ import 'package:soldout/ui/features/account/views/account_screen.dart';
 import 'package:soldout/ui/features/checkout/view_models/checkout_view_model.dart';
 import 'package:soldout/ui/features/checkout/views/checkout_screen.dart';
 import 'package:soldout/ui/features/events/view_models/event_view_model.dart';
-import 'package:soldout/ui/features/events/view_models/events_view_model.dart';
 import 'package:soldout/ui/features/events/views/event_screen.dart';
 import 'package:soldout/ui/features/events/views/event_words.dart';
 import 'package:soldout/ui/features/events/views/events_screen.dart';
@@ -138,23 +137,12 @@ List<SingleChildWidget> _forAllTabs() => [
 
 GoRoute _eventsRoute(ScrollController scroll, GoRoute event) => GoRoute(
   path: _events,
-  builder: (_, _) => PrimaryScrollController(
+  builder: (context, _) => PrimaryScrollController(
     controller: scroll,
-    child: ChangeNotifierProvider(
-      create: (context) {
-        final viewModel = EventsViewModel(
-          events: context.read(),
-          settings: context.read(),
-          clock: context.read(),
-        );
-        unawaited(viewModel.open.execute());
-        return viewModel;
-      },
-      builder: (context, _) => EventsScreen(
-        viewModel: context.read(),
-        onOpenEvent: (id) => context.go('$_events/$id'),
-        onSeeTickets: () => context.go(_tickets),
-      ),
+    child: EventsScreen(
+      viewModel: context.read(),
+      onOpenEvent: (id) => context.go('$_events/$id'),
+      onSeeTickets: () => context.go(_tickets),
     ),
   ),
   routes: [event],

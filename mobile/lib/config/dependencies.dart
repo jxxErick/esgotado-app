@@ -48,6 +48,7 @@ import 'package:soldout/domain/use_cases/place_order_use_case.dart';
 import 'package:soldout/domain/use_cases/remind_of_events_use_case.dart';
 import 'package:soldout/domain/use_cases/schedule_turn_notice_use_case.dart';
 import 'package:soldout/domain/use_cases/sign_out_use_case.dart';
+import 'package:soldout/ui/features/events/view_models/events_view_model.dart';
 
 /// Everything that the screens ask for. They ask by the interface, and only
 /// here someone knows who answers.
@@ -205,6 +206,18 @@ Future<List<SingleChildWidget>> buildDependencies({
         checkIns: context.read(),
         notices: notices,
       ),
+    ),
+    // Wherever the list of events is, it is the same one.
+    ChangeNotifierProvider(
+      create: (context) {
+        final viewModel = EventsViewModel(
+          events: context.read(),
+          settings: context.read(),
+          clock: clock,
+        );
+        unawaited(viewModel.open.execute());
+        return viewModel;
+      },
     ),
     Provider(create: (_) => const LinkService()),
     Provider(create: (_) => const PhoneService()),
