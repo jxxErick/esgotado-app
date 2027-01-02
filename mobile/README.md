@@ -94,10 +94,34 @@ fvm flutter run --profile --flavor demo -t tool/measure_map.dart
 
 O app abre no maior setor da demonstração e mexe no mapa sozinho por meio minuto: arrasta, lança, aproxima e afasta, com gente comprando em volta. O resultado sai no terminal, nas linhas que começam com `RNFM06`. Montar e pintar um quadro são trabalhos de duas threads, ao mesmo tempo, então ele está no prazo quando nenhum dos dois passa de 16 ms.
 
-| | Quadros no prazo | Pintar um quadro: metade em até | 95% em até |
-|---|---|---|---|
-| Arrastar e lançar, com o assento do tamanho do dedo | 100% | 2,3 ms | 3,3 ms |
-| O mesmo, com o mapa afastado | 100% | 1,9 ms | 3,7 ms |
-| Aproximar e afastar | 100% | 2,1 ms | 4,5 ms |
+Em 02/01/2027, com o app em modo final, foram oito rodadas no emulador do Android 15 deste PC:
 
-Esses são de 27/12/2026, no emulador do Android 15 deste PC, e **a meta ainda não foi medida num celular**. No emulador quem pinta é a placa de vídeo do PC, então o número só serve para comparar duas versões, uma logo depois da outra: quando o emulador está ligado há muito tempo, as duas pioram juntas.
+| | Voltas da tela com um quadro novo | Quadros no prazo, na melhor e na pior rodada |
+|---|---|---|
+| Arrastar e lançar, com o assento do tamanho do dedo | 100% nas oito | 100% e 72% |
+| O mesmo, com o mapa afastado | 100% nas oito | 100% e 86% |
+| Aproximar e afastar | 100% em sete e 99,8% em uma | 100% e 96% |
+
+O mapa não engasgou em nenhuma, mas a conta do prazo só passou dos 95% nos três movimentos em duas das oito. Pintar um quadro leva 2 ms, e 95% deles saem em até 5 ms. Quando um se atrasa, porém, os seguintes ficam prontos cedo e esperam a tela, e o Flutter soma essa espera ao tempo de pintar.
+
+**A meta ainda não foi medida num celular.** No emulador quem pinta é a placa de vídeo do PC, então o número só serve para comparar duas versões, uma logo depois da outra.
+
+## Medir a partida
+
+A meta é de até 2 segundos do toque no ícone aos eventos na tela (RNFM07). Com a stack deste PC no ar e o celular no cabo, da raiz do repositório:
+
+```powershell
+cd mobile
+fvm flutter build apk --release --flavor soldout -t tool/measure_start.dart
+cd ..
+node scripts/measure-mobile-start.mjs mobile/build/app/outputs/flutter-apk/app-soldout-release.apk
+```
+
+O script instala o app, **apaga o que ele guardava** e o abre 20 vezes, sempre do zero: 10 como no primeiro dia e 10 com a lista da última vez guardada. O relógio começa quando o Android ouve que tem de abrir o app e para quando o quadro com os eventos fica pronto.
+
+| | Primeiro quadro, metade em até | Eventos na tela, metade em até | A pior das 10 |
+|---|---|---|---|
+| Como no primeiro dia | 0,72 s | 0,90 s | 1,31 s |
+| Com a lista da última vez | 0,52 s | 0,69 s | 0,80 s |
+
+São também de 02/01/2027 e do emulador. A folga é grande, mas o processador é o do PC, e falta o número de um celular.
