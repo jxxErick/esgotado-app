@@ -625,7 +625,8 @@ void main() {
       await open(tester);
 
       expect(find.byType(PosterTitle), findsNothing);
-      expect(find.text('Noite do Rock'), findsOneWidget);
+      // Hidden in the bar, it would be hidden from who listens too.
+      expect(find.semantics.byLabel('Noite do Rock'), findsOne);
     });
 
     testWidgets('with no internet, tries again when asked', (tester) async {
