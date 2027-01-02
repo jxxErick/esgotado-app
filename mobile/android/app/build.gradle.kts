@@ -44,9 +44,17 @@ android {
 
     buildTypes {
         release {
-            // Signed with this computer's debug key: it installs by cable, and no store takes it
+            // Signed with the debug key of whoever builds it: no store takes it, and the one of
+            // another computer does not install over it
             signingConfig = signingConfigs.getByName("debug")
         }
+    }
+}
+
+// The demo goes straight from GitHub to the phone, with no store to compress it on the way
+androidComponents {
+    onVariants(selector().withFlavor("app" to "demo")) {
+        it.packaging.jniLibs.useLegacyPackaging.set(true)
     }
 }
 
