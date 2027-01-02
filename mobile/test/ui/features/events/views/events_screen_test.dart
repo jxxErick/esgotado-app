@@ -442,6 +442,47 @@ void main() {
     });
   });
 
+  group('on a wide screen', () {
+    final long = [for (var i = 0; i < 5; i++) someEvent(i)];
+
+    Future<void> openAt(WidgetTester tester, Size size, {double scale = 1}) =>
+        pumpScreen(tester, screenOf(catalog(long)), size: size, scale: scale);
+
+    /// How many tickets there are in each line.
+    List<int> lines(WidgetTester tester) {
+      final tops = <double, int>{};
+      for (final ticket in find.byType(EventTicket).evaluate()) {
+        final top = tester.getTopLeft(find.byWidget(ticket.widget)).dy;
+        tops[top] = (tops[top] ?? 0) + 1;
+      }
+      return tops.values.toList();
+    }
+
+    testWidgets('the list has as many columns as fit', (tester) async {
+      await openAt(tester, const Size(1200, 1600));
+      expect(lines(tester), [3, 2]);
+
+      await openAt(tester, const Size(720, 1600));
+      expect(lines(tester), [2, 2, 1]);
+
+      await openAt(tester, const Size(720, 3200), scale: 2);
+      expect(lines(tester), [1, 1, 1, 1, 1]);
+    });
+
+    testWidgets('what there is to read does not go from side to side', (
+      tester,
+    ) async {
+      await pumpScreen(
+        tester,
+        screenOf(catalog([])),
+        size: const Size(1200, 800),
+      );
+
+      final words = find.textContaining('Nenhum evento à venda');
+      expect(tester.getSize(words).width, lessThanOrEqualTo(640));
+    });
+  });
+
   group('with no internet', () {
     testWidgets('shows the last list, and its hour', (tester) async {
       await open(tester, offline());

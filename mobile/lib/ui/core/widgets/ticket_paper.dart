@@ -45,6 +45,8 @@ class const TicketPaper({
           ],
         )
       : Stack(
+          // Beside a taller one, the paper grows with its place.
+          fit: .passthrough,
           children: [
             Positioned(
               top: 0,

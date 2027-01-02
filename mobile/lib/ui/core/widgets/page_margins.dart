@@ -8,6 +8,10 @@ import 'package:soldout/ui/core/theme/app_metrics.dart';
 class const PageMargins({
   required final Widget Function(BuildContext context, EdgeInsets margins)
   builder,
+
+  /// The widest that the page is written. What has columns of its own takes the
+  /// whole screen.
+  final double column = AppSizes.column,
   super.key,
 }) extends StatelessWidget {
   @override
@@ -18,7 +22,7 @@ class const PageMargins({
     final EdgeInsets(:left, :right) = MediaQuery.paddingOf(context);
     return LayoutBuilder(
       builder: (context, room) {
-        final spare = room.maxWidth - left - right - AppSizes.column;
+        final spare = room.maxWidth - left - right - column;
         final margin = max(least, spare / 2);
         return builder(
           context,

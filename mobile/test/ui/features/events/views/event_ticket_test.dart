@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:soldout/domain/models/event.dart';
 import 'package:soldout/domain/models/money.dart';
+import 'package:soldout/ui/core/widgets/even_line.dart';
 import 'package:soldout/ui/features/events/views/event_ticket.dart';
 
 import '../../../../fakes/some_events.dart';
@@ -41,6 +42,21 @@ Future<void> main() async {
       ),
       'still coming': const BlankTickets(),
     }, height: 540),
+  );
+
+  await goldenTest(
+    'the ticket beside a taller one',
+    fileName: 'event_ticket_in_columns',
+    builder: () => onBothPhones(
+      {
+        'in columns': EvenLine(
+          columns: 2,
+          children: [ticketOf(rock), ticketOf(soiree)],
+        ),
+      },
+      width: 760,
+      height: 220,
+    ),
   );
 
   await goldenTest(

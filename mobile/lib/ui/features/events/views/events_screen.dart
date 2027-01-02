@@ -47,6 +47,7 @@ class _EventsScreenState extends State<EventsScreen> {
         child: PullToRefresh(
           onRefresh: _viewModel.refresh.execute,
           child: PageMargins(
+            column: .infinity,
             builder: (context, margins) => ListenableBuilder(
               listenable: Listenable.merge([
                 _viewModel,

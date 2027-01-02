@@ -6,6 +6,7 @@ import 'package:soldout/ui/core/money_words.dart';
 import 'package:soldout/ui/core/theme/app_colors.dart';
 import 'package:soldout/ui/core/theme/app_metrics.dart';
 import 'package:soldout/ui/core/theme/app_text.dart';
+import 'package:soldout/ui/core/widgets/even_line.dart';
 import 'package:soldout/ui/core/widgets/poster_title.dart';
 import 'package:soldout/ui/core/widgets/status_badge.dart';
 import 'package:soldout/ui/core/widgets/ticket_paper.dart';
@@ -78,28 +79,39 @@ class const _Body({required final Event event, required final DateTime now})
 
 /// The place of the tickets, while they do not come.
 class const BlankTickets({super.key}) extends StatelessWidget {
-  static const _count = 3;
-
-  /// As tall as most of the tickets.
-  static const _height = 160.0;
+  static const _lines = 3;
 
   @override
   Widget build(BuildContext context) => Semantics(
     label: 'Carregando os eventos',
     liveRegion: true,
-    child: Column(
-      mainAxisSize: .min,
-      crossAxisAlignment: .stretch,
-      spacing: AppSpacing.md,
-      children: [
-        for (var i = 0; i < _count; i++)
-          const TicketPaper(
-            bodyColor: .blank,
-            stubColor: .blank,
-            body: SizedBox(height: _height),
-            stub: SizedBox.shrink(),
-          ),
-      ],
+    child: LayoutBuilder(
+      builder: (context, room) {
+        final columns = EvenLine.columnsIn(room.maxWidth, context);
+        final papers = List.filled(columns, const _BlankTicket());
+        return Column(
+          mainAxisSize: .min,
+          crossAxisAlignment: .stretch,
+          spacing: AppSpacing.md,
+          children: [
+            for (var i = 0; i < _lines; i++)
+              EvenLine(columns: columns, children: papers),
+          ],
+        );
+      },
     ),
+  );
+}
+
+class const _BlankTicket() extends StatelessWidget {
+  /// As tall as most of the tickets.
+  static const _height = 160.0;
+
+  @override
+  Widget build(BuildContext context) => const TicketPaper(
+    bodyColor: .blank,
+    stubColor: .blank,
+    body: SizedBox(height: _height),
+    stub: SizedBox.shrink(),
   );
 }
