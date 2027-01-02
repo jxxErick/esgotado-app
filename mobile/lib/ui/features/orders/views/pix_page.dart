@@ -20,6 +20,9 @@ class const PixPage({
 
   /// Why the last question had no answer.
   required final Failure? failure,
+
+  /// Not when it is in the column of the action.
+  required final bool hasSummary,
   super.key,
 }) extends StatelessWidget {
   @override
@@ -29,10 +32,12 @@ class const PixPage({
       children: [
         Lettering('Pague com Pix', style: AppText.screenTitle, isTitle: true),
         const SizedBox(height: AppSpacing.lg),
-        OrderSummary(order: order),
-        const SizedBox(height: AppSpacing.lg),
-        const InkRule(),
-        const SizedBox(height: AppSpacing.lg),
+        if (hasSummary) ...[
+          OrderSummary(order: order),
+          const SizedBox(height: AppSpacing.lg),
+          const InkRule(),
+          const SizedBox(height: AppSpacing.lg),
+        ],
         PixCode(pix: pix),
         const SizedBox(height: AppSpacing.lg),
         if (pix case final pix?) ...[

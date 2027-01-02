@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:alchemist/alchemist.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,14 +8,15 @@ import 'package:soldout/domain/models/order.dart';
 import 'package:soldout/domain/models/result.dart';
 import 'package:soldout/domain/models/server_clock.dart';
 import 'package:soldout/ui/core/theme/app_motion.dart';
-import 'package:soldout/ui/core/theme/app_theme.dart';
 import 'package:soldout/ui/core/widgets/action_button.dart';
 import 'package:soldout/ui/core/widgets/blank_lines.dart';
 import 'package:soldout/ui/core/widgets/deadline_strip.dart';
 import 'package:soldout/ui/core/widgets/qr_drawing.dart';
+import 'package:soldout/ui/core/widgets/side_area.dart';
 import 'package:soldout/ui/core/widgets/ticket_paper.dart';
 import 'package:soldout/ui/features/orders/view_models/order_view_model.dart';
 import 'package:soldout/ui/features/orders/views/order_screen.dart';
+import 'package:soldout/ui/features/orders/views/order_summary.dart';
 
 import '../../../../fakes/fake_order_repository.dart';
 import '../../../../fakes/fake_pending_repository.dart';
@@ -25,6 +25,7 @@ import '../../../../fakes/fake_ticket_repository.dart';
 import '../../../../fakes/some_orders.dart';
 import '../../../../fakes/some_seats.dart';
 import '../../../for_everyone.dart';
+import '../../../whole_screen.dart';
 
 Future<void> main() async {
   late FakeOrderRepository orders;
@@ -72,8 +73,11 @@ Future<void> main() async {
   }
 
   /// The screen asks again by itself every two seconds, so it never settles.
-  Future<void> show(WidgetTester tester, {DateTime? at}) =>
-      pumpScreen(tester, screenOf(at: at), isMoving: true);
+  Future<void> show(
+    WidgetTester tester, {
+    DateTime? at,
+    Size size = const Size(360, 640),
+  }) => pumpScreen(tester, screenOf(at: at), size: size, isMoving: true);
 
   Future<void> nextAnswer(WidgetTester tester) async {
     await tester.pump(const Duration(seconds: 2));
@@ -155,25 +159,22 @@ Future<void> main() async {
     });
   });
 
-  for (final (name, platform) in const <(String, TargetPlatform)>[
-    ('android', .android),
-    ('iphone', .iOS),
+  for (final (name, platform, size) in const <(String, TargetPlatform, Size)>[
+    ('android', .android, Size(402, 874)),
+    ('iphone', .iOS, Size(402, 874)),
   ]) {
-    await goldenTest(
+    await screenGoldenTest(
       'the Pix to pay, as it was drawn',
       fileName: 'order_pix_$name',
-      constraints: const BoxConstraints.tightFor(width: 402, height: 874),
+      platform: platform,
+      size: size,
       pumpBeforeTest: (tester) async {
         await tester.pump();
         await tester.pump();
       },
-      builder: () {
+      screen: () {
         start();
-        return MaterialApp(
-          debugShowCheckedModeBanner: false,
-          theme: AppTheme.of(platform),
-          home: screenOf(),
-        );
+        return screenOf();
       },
     );
   }
@@ -183,42 +184,35 @@ Future<void> main() async {
     ('iphone', .iOS, Size(402, 874)),
     ('small', .android, Size(360, 640)),
   ]) {
-    await goldenTest(
+    await screenGoldenTest(
       'the order that was paid, as it was drawn',
       fileName: 'order_paid_$name',
-      constraints: BoxConstraints.tight(size),
-      pumpBeforeTest: (tester) => tester.pumpAndSettle(),
-      builder: () {
+      platform: platform,
+      size: size,
+      screen: () {
         start();
         orders.orders = [
           someOrder(status: .confirmed, startsAt: DateTime(2027, 1, 16, 21)),
         ];
-        return MaterialApp(
-          debugShowCheckedModeBanner: false,
-          theme: AppTheme.of(platform),
-          home: screenOf(),
-        );
+        return screenOf();
       },
     );
   }
 
-  await goldenTest(
+  await screenGoldenTest(
     'the same, with the code for another phone',
     fileName: 'order_pix_qr',
-    constraints: const BoxConstraints.tightFor(width: 402, height: 1060),
+    platform: .android,
+    size: const Size(402, 1060),
     pumpBeforeTest: (tester) async {
       await tester.pump();
       await tester.pump();
       await tester.tap(find.text('Pagar com outro celular'));
       await tester.pump();
     },
-    builder: () {
+    screen: () {
       start();
-      return MaterialApp(
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.of(.android),
-        home: screenOf(),
-      );
+      return screenOf();
     },
   );
 
@@ -253,6 +247,27 @@ Future<void> main() async {
       expect(find.text('C7 inteira e C8 meia'), findsOneWidget);
       expect(find.text('R\$\u{a0}267,30'), findsOneWidget);
       expect(find.text('O Pix vence em'), findsOneWidget);
+    });
+
+    testWidgets('with a column, what is bought goes to the top of it', (
+      tester,
+    ) async {
+      await show(tester, size: const Size(915, 412));
+
+      final column = tester.getRect(find.byType(SideArea));
+      final summary = tester.getRect(find.byType(OrderSummary));
+      final copy = tester.getRect(find.text('Copiar código Pix'));
+      expect(column.contains(summary.center), isTrue);
+      expect(column.contains(copy.center), isTrue);
+      expect(summary.bottom, lessThan(copy.top));
+    });
+
+    testWidgets('with nothing to touch, there is no column', (tester) async {
+      orders.orders = [someOrder(method: .card)];
+      await show(tester, size: const Size(915, 412));
+
+      expect(find.text('Assentos guardados por'), findsOneWidget);
+      expect(find.byType(SideArea), findsNothing);
     });
 
     testWidgets('is copied with one touch, and says so', (tester) async {

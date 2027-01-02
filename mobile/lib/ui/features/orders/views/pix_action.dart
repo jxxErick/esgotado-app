@@ -5,20 +5,19 @@ import 'package:flutter/widgets.dart';
 import 'package:soldout/domain/models/pix_charge.dart';
 import 'package:soldout/ui/core/theme/app_metrics.dart';
 import 'package:soldout/ui/core/widgets/action_button.dart';
-import 'package:soldout/ui/core/widgets/bottom_area.dart';
 import 'package:soldout/ui/core/widgets/said_once.dart';
 
 /// The two ways to the app of the bank.
-class const PixBottom({
+class const PixAction({
   required final PixCharge? pix,
   required final ValueChanged<PixCharge> onOpenBank,
   super.key,
 }) extends StatefulWidget {
   @override
-  State<PixBottom> createState() => _PixBottomState();
+  State<PixAction> createState() => _PixActionState();
 }
 
-class _PixBottomState extends State<PixBottom> {
+class _PixActionState extends State<PixAction> {
   static const _untilSeen = Duration(seconds: 2);
 
   Timer? _seen;
@@ -46,29 +45,27 @@ class _PixBottomState extends State<PixBottom> {
   Widget build(BuildContext context) {
     final pix = widget.pix;
     final isCopied = _copies != null;
-    return BottomArea(
-      child: Column(
-        crossAxisAlignment: .stretch,
-        spacing: AppSpacing.md,
-        children: [
-          MergeSemantics(
-            child: SaidOnce(
-              news: _copies,
-              child: ActionButton(
-                label: isCopied ? 'Copiado' : 'Copiar código Pix',
-                icon: isCopied ? .chosen : .copy,
-                onPressed: pix == null ? null : () => unawaited(_copy(pix)),
-              ),
+    return Column(
+      crossAxisAlignment: .stretch,
+      spacing: AppSpacing.md,
+      children: [
+        MergeSemantics(
+          child: SaidOnce(
+            news: _copies,
+            child: ActionButton(
+              label: isCopied ? 'Copiado' : 'Copiar código Pix',
+              icon: isCopied ? .chosen : .copy,
+              onPressed: pix == null ? null : () => unawaited(_copy(pix)),
             ),
           ),
-          ActionButton(
-            label: 'Abrir o app do banco (simulado)',
-            kind: .secondary,
-            icon: .bank,
-            onPressed: pix == null ? null : () => widget.onOpenBank(pix),
-          ),
-        ],
-      ),
+        ),
+        ActionButton(
+          label: 'Abrir o app do banco (simulado)',
+          kind: .secondary,
+          icon: .bank,
+          onPressed: pix == null ? null : () => widget.onOpenBank(pix),
+        ),
+      ],
     );
   }
 }
