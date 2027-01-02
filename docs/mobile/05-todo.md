@@ -135,7 +135,7 @@ Falta a cena da frase lá em cima com dois celulares de verdade: um cartaz não 
 ## Marco A8 — Acabamento
 *Pronto quando:* quem abre o repositório vê as telas dos dois sistemas, os números medidos e baixa a demonstração.
 
-- [ ] **TA8.1** Demonstração completa: fila acelerada, assento tomado, banco de mentira e portaria **(RFM27)**
+- [x] **TA8.1** Demonstração completa: fila acelerada, assento tomado, banco de mentira e portaria **(RFM27)**
 - [ ] **TA8.2** Auditoria com a `impeccable`, TalkBack em todas as telas, letra em 200% e revisão dos textos. Já se sabe de um defeito: ao abrir um evento, o leitor diz "Voltar", e não o nome do evento **(RNFM05, RNFM11)**
 - [ ] **TA8.3** Telas largas em duas colunas: 600 e 840 dp **(RNFM01)**
 - [ ] **TA8.4** Medir a partida e o mapa em modo final, e escrever os números **(RNFM06, RNFM07)**

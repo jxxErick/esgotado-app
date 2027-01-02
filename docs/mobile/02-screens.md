@@ -227,7 +227,7 @@ Tudo já vem escolhido: inteira em cada assento e Pix. Cada assento tem Inteira 
 
 **Para quê:** pagar e saber que deu certo.
 
-Quem compra no celular paga no celular, então o copia e cola vem primeiro e o QR fica recolhido em "Pagar com outro celular". Num tablet ele já vem aberto: o app do banco costuma estar no celular. O app do banco é simulado: abre a página do site no navegador. Ao voltar, o app pergunta na hora se já foi pago; com a tela aberta, pergunta a cada 2 segundos, ou a cada 1 enquanto o código não vem. Fechado o pedido, voltar leva aos eventos: atrás dele não há mais nada para pagar.
+Quem compra no celular paga no celular, então o copia e cola vem primeiro e o QR fica recolhido em "Pagar com outro celular". Num tablet ele já vem aberto: o app do banco costuma estar no celular. O app do banco é simulado: é uma página do site, que abre no navegador. A demonstração não tem site, e traz a dela, com as mesmas cores. Ao voltar, o app pergunta na hora se já foi pago; com a tela aberta, pergunta a cada 2 segundos, ou a cada 1 enquanto o código não vem. Fechado o pedido, voltar leva aos eventos: atrás dele não há mais nada para pagar.
 
 | Estado | O que aparece |
 |---|---|
@@ -431,4 +431,4 @@ Nada disso trava o começo; se algum estiver errado, muda aqui antes de virar c�
 1. **Fechar pedido não pede confirmação.** O pedido sem pagamento vence sozinho, então errar não custa nada.
 2. **O lembrete do evento (RFM18) toca 3 horas antes.** Pode atrasar até 1 hora no Android, e tudo bem: não precisa da permissão de alarme.
 3. **O ícone do app é o ingresso vermelhão com o E branco**, o mesmo do site. A abertura é o papel com esse desenho no meio.
-4. **O modo demonstração (RFM27) diz que é demonstração** numa faixa na Conta, onde também se corta a internet, para ver o que sobra do app sem ela, se troca de cliente para portaria e se acelera a fila.
+4. **O modo demonstração (RFM27) diz que é demonstração** numa faixa na Conta. Dali também se corta a internet, para ver o que sobra do app sem ela; se chama uma multidão, para ver um evento esgotar; se acelera a fila; e se troca de cliente para portaria.

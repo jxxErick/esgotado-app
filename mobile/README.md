@@ -42,6 +42,10 @@ A conta é a mesma do site. Na demonstração não há senha: "Entrar" entra com
 
 Para ver o app sem internet, toque em "Cortar a internet" na aba Conta da demonstração, feche e abra de novo. Com o app de verdade, é pôr o celular em modo avião.
 
+Para ver um evento esgotar na sua frente, toque em "Chamar uma multidão", na aba Conta da demonstração, e abra os assentos de qualquer evento. Em cerca de um minuto não sobra nenhum, e quem demora perde o lugar que escolheu.
+
+Para pagar um Pix, toque em "Abrir o app do banco (simulado)" no pedido: na demonstração o banco é uma página dentro do app, e o pedido se confirma quando você volta.
+
 Para ver a fila e o aviso da vez, entre na fila da Noite do Rock, na demonstração, e toque em "Avise quando for a minha vez". Depois, "Acelerar a fila", na aba Conta, faz a vez chegar em 30 segundos: é o tempo de fechar o app e apagar a tela.
 
 Para ver a portaria, toque em "Trabalhar na portaria", na aba Conta da demonstração, e escolha o Riso Solto, para o qual a cliente já tem ingressos. No lugar da câmera há ingressos de exemplo: cada toque põe um na frente dela, e "Inteira" é o da cliente. Depois de "Voltar a comprar", ele aparece usado na carteira. Com o app de verdade, a aba Portaria é de quem tem o papel `gate`; na stack deste PC, a conta `portaria`.
