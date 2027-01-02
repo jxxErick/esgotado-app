@@ -52,4 +52,9 @@ abstract final class AppSizes {
 
   /// A list or a form wider than this is hard to follow with the eyes.
   static const column = 640.0;
+
+  /// A screen lying down has little height to give, and the action goes to the
+  /// side. Standing, it is the width that is missing.
+  static bool hasActionBeside(Size screen) =>
+      screen.width >= wide && screen.width > screen.height;
 }
