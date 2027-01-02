@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'on_the_phone.dart';
 
 /// The bank takes a moment to make the Pix. This is only there with its code.
-Future<void> waitForCharge() => waitFor(find.text('Pagar com outro celular'));
+Future<void> waitForCharge() => waitFor(find.text('Pagar com outro aparelho'));
 
 /// From the order, once there is something to pay.
 Future<void> openBank(WidgetTester tester) async {

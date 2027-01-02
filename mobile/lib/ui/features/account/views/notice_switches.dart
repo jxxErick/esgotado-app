@@ -48,7 +48,7 @@ class const NoticeSwitches({
       if (switches.any((it) => it.status == .blocked))
         AlertNote(
           kind: .problem,
-          title: 'Os avisos estão bloqueados neste celular',
+          title: 'Os avisos estão bloqueados neste aparelho',
           detail: 'Para receber, libere os avisos do Esgotado nos ajustes.',
           actions: [
             ActionButton(

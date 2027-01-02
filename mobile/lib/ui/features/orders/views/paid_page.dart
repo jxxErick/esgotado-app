@@ -113,8 +113,8 @@ class _PaidPageState extends State<PaidPage> with TickerProviderStateMixin {
     final Order(ticketEmail: email, :seats) = widget.order;
     final isOne = seats.length == 1;
     return switch (widget.hasTickets ?? true) {
-      true when isOne => 'Guardado no celular: abre sem internet.',
-      true => 'Guardados no celular: abrem sem internet.',
+      true when isOne => 'Guardado neste aparelho: abre sem internet.',
+      true => 'Guardados neste aparelho: abrem sem internet.',
       false when email == null => null,
       false when isOne => 'Ele também vai por e-mail para $email.',
       false => 'Eles também vão por e-mail para $email.',

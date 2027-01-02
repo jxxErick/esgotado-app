@@ -34,7 +34,7 @@ class _PixOnOtherPhoneState extends State<PixOnOtherPhone> {
               child: Semantics(
                 expanded: isOpen,
                 child: ListRow(
-                  label: 'Pagar com outro celular',
+                  label: 'Pagar com outro aparelho',
                   value: 'QR',
                   icon: isOpen ? .fold : .options,
                   onTap: () => setState(() => _isOpen = !isOpen),

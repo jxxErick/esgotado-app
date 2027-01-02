@@ -144,10 +144,10 @@ class const TicketsScreen({
     await viewModel.setReminder.execute(isWanted);
     if (!context.mounted) return;
     showPassingNotice(context, switch (viewModel.state.reminder) {
-      NoticeStatus(isComing: true) =>
-        'Combinado: o celular avisa 3 horas antes.',
+      NoticeStatus(isComing: true) => 'Combinado: o app avisa 3 horas antes.',
       .blocked =>
-        'Os avisos estão bloqueados neste celular. Dá para liberar pela Conta.',
+        'Os avisos estão bloqueados neste aparelho. Dá para liberar pela '
+            'Conta.',
       _ => 'Se mudar de ideia, é só ligar o aviso na Conta.',
     });
   }

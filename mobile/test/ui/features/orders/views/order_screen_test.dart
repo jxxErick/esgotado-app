@@ -208,7 +208,7 @@ Future<void> main() async {
     pumpBeforeTest: (tester) async {
       await tester.pump();
       await tester.pump();
-      await tester.tap(find.text('Pagar com outro celular'));
+      await tester.tap(find.text('Pagar com outro aparelho'));
       await tester.pump();
     },
     screen: () {
@@ -349,7 +349,7 @@ Future<void> main() async {
       await show(tester, size: const Size(800, 1280));
       expect(find.byType(QrDrawing), findsOneWidget);
 
-      await touch(tester, 'Pagar com outro celular');
+      await touch(tester, 'Pagar com outro aparelho');
       expect(find.byType(QrDrawing), findsNothing);
     });
 
@@ -359,10 +359,10 @@ Future<void> main() async {
       await show(tester);
       expect(find.byType(QrDrawing), findsNothing);
 
-      await touch(tester, 'Pagar com outro celular');
+      await touch(tester, 'Pagar com outro aparelho');
       expect(find.byType(QrDrawing), findsOneWidget);
 
-      await touch(tester, 'Pagar com outro celular');
+      await touch(tester, 'Pagar com outro aparelho');
       expect(find.byType(QrDrawing), findsNothing);
     });
 
@@ -574,7 +574,7 @@ Future<void> main() async {
         findsOneWidget,
       );
       expect(
-        find.text('Guardados no celular: abrem sem internet.'),
+        find.text('Guardados neste aparelho: abrem sem internet.'),
         findsOneWidget,
       );
       expect(find.byType(DeadlineStrip), findsNothing);
@@ -603,7 +603,7 @@ Future<void> main() async {
       tickets.delay = slow.future;
       orders.orders = [someOrder(status: .confirmed)];
       await show(tester);
-      final here = find.bySemanticsLabel(RegExp('^Guardados no celular'));
+      final here = find.bySemanticsLabel(RegExp('^Guardados neste aparelho'));
       double stub() => tester.getRect(find.byType(TearingTicket)).bottom;
       final before = stub();
       expect(here, findsNothing);
@@ -623,7 +623,7 @@ Future<void> main() async {
       ];
       await show(tester);
       expect(
-        find.text('Guardado no celular: abre sem internet.'),
+        find.text('Guardado neste aparelho: abre sem internet.'),
         findsOneWidget,
       );
 

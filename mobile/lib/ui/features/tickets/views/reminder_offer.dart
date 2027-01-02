@@ -14,7 +14,7 @@ class const ReminderOffer({
     kind: .info,
     title: 'Quer um lembrete no dia?',
     detail:
-        'O celular avisa 3 horas antes de cada evento, com o ingresso a um '
+        'O app avisa 3 horas antes de cada evento, com o ingresso a um '
         'toque.',
     actions: [
       ActionButton(

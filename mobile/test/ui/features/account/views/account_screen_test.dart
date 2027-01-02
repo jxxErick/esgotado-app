@@ -362,7 +362,7 @@ void main() {
     testWidgets('that the phone blocks say so, and lead to the settings', (
       tester,
     ) async {
-      const blocked = 'Os avisos estão bloqueados neste celular';
+      const blocked = 'Os avisos estão bloqueados neste aparelho';
       notices.allows = .denied;
       await pumpScreen(tester, screenOf(whoIsIn: FakeSessionRepository.ana));
       // Nobody asked for anything yet, so there is nothing to complain about.

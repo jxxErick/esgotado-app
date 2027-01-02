@@ -190,11 +190,11 @@ A escolha vale também para as próximas filas, e a mesma chave está na aba Con
 | Estado | O que aparece |
 |---|---|
 | Entrando | "Entrando na fila…" no lugar do número, e no canhoto "A hora da sua vez aparece aqui." |
-| Falta pouco (até 2 min) | Sem oferta de aviso: "É já. Fique por aqui." |
+| Falta pouco (até 2 min) | Sem oferta de aviso: "Falta pouco. Fique por aqui." |
 | Chegou a vez, tela aberta | Vibra e o mapa abre sozinho |
 | Chegou a vez, app fechado | O aviso, com até que horas o passe vale |
 | Chegou a vez, em outra tela | A barra de pendência muda e vibra |
-| A pessoa disse não à permissão | "Os avisos estão bloqueados neste celular. Volte às 10:20, ou deixe o app aberto nesta tela." e "Abrir os ajustes" |
+| A pessoa disse não à permissão | "Os avisos estão bloqueados neste aparelho. Volte às 10:20, ou deixe o app aberto nesta tela." e "Abrir os ajustes" |
 | Só falta a permissão de alarmes | "Aviso ligado para as 10:20", e embaixo "O Android pode atrasar o aviso em 1 hora ou mais, e o seu passe vale 15 minutos." e "Deixar avisar na hora" |
 | Sem internet | O último número, com a hora dele, e "Seu lugar continua guardado." |
 | Passe vencido sem uso | "Seu passe venceu às 10:35. Quer entrar na fila de novo?", avisando que volta para o fim |
@@ -227,7 +227,7 @@ Tudo já vem escolhido: inteira em cada assento e Pix. Cada assento tem Inteira 
 
 **Para quê:** pagar e saber que deu certo.
 
-Quem compra no celular paga no celular, então o copia e cola vem primeiro e o QR fica recolhido em "Pagar com outro celular". Num tablet ele já vem aberto: o app do banco costuma estar no celular. O app do banco é simulado: é uma página do site, que abre no navegador. A demonstração não tem site, e traz a dela, com as mesmas cores. Ao voltar, o app pergunta na hora se já foi pago; com a tela aberta, pergunta a cada 2 segundos, ou a cada 1 enquanto o código não vem. Fechado o pedido, voltar leva aos eventos: atrás dele não há mais nada para pagar.
+Quem compra no celular paga no celular, então o copia e cola vem primeiro e o QR fica recolhido em "Pagar com outro aparelho". Num tablet ele já vem aberto: o app do banco costuma estar no celular. O app do banco é simulado: é uma página do site, que abre no navegador. A demonstração não tem site, e traz a dela, com as mesmas cores. Ao voltar, o app pergunta na hora se já foi pago; com a tela aberta, pergunta a cada 2 segundos, ou a cada 1 enquanto o código não vem. Fechado o pedido, voltar leva aos eventos: atrás dele não há mais nada para pagar.
 
 | Estado | O que aparece |
 |---|---|
@@ -235,7 +235,7 @@ Quem compra no celular paga no celular, então o copia e cola vem primeiro e o Q
 | Copiou | O botão vira "Copiado" por 2 segundos, com vibração curta |
 | Sem internet | "Sem internet. Quando ela voltar, esta tela confirma sozinha.", com o código ainda lá para copiar |
 | Prazo acabou, sem resposta ainda | "O prazo acabou. Conferindo se o pagamento chegou a tempo…", e o código sai da tela |
-| Aprovado | O canhoto destaca (§9), e embaixo "Guardados no celular: abrem sem internet." e "Ver ingressos". A frase só aparece quando os ingressos chegaram mesmo ao aparelho; se não vieram, fica "Eles também vão por e-mail para …". No canhoto cada assento leva a letra da fileira, "A2 inteira, A3 meia": no desenho era só o número, e "2 inteira, 3 meia" parecia a quantidade |
+| Aprovado | O canhoto destaca (§9), e embaixo "Guardados neste aparelho: abrem sem internet." e "Ver ingressos". A frase só aparece quando os ingressos chegaram mesmo ao aparelho; se não vieram, fica "Eles também vão por e-mail para …". No canhoto cada assento leva a letra da fileira, "A2 inteira, A3 meia": no desenho era só o número, e "2 inteira, 3 meia" parecia a quantidade |
 | Cartão em análise | "Esperando o banco responder sobre o cartão…" |
 | Recusado | "O banco recusou o pagamento. Os assentos voltaram à venda." e "Tentar de novo" |
 | Venceu | "O prazo para pagar acabou. Os assentos voltaram à venda." e "Escolher de novo" |
@@ -257,7 +257,7 @@ O próximo evento é um cartaz; os outros, ingressos em lista; os que passaram f
 | Só de eventos que passaram | "Nenhum evento pela frente." e "Ver eventos", com os que passaram recolhidos embaixo |
 | Sem internet | Tudo igual, com a hora da última atualização. Não é erro, então não há aviso. Só quem puxa a lista ouve "Sem internet. Os ingressos guardados continuam valendo." |
 | Já usado | O canhoto vira `ink`: "Entrou às 20:14". Quando só parte entrou, "1 de 2 já entrou" |
-| O celular nunca perguntou se pode avisar | Embaixo do próximo evento: "Quer um lembrete no dia?", "O celular avisa 3 horas antes de cada evento, com o ingresso a um toque.", com "Quero" e "Não precisa" |
+| O celular nunca perguntou se pode avisar | Embaixo do próximo evento: "Quer um lembrete no dia?", "O app avisa 3 horas antes de cada evento, com o ingresso a um toque.", com "Quero" e "Não precisa" |
 
 **O lembrete** diz "Daqui a pouco: Noite do Rock" e "Às 21:00, Arena Recife.", com o botão "Abrir ingresso", que leva direto ao QR. Ele já vem ligado para quem deixou o app avisar da fila. Aos outros a carteira oferece uma vez só: qualquer resposta encerra a pergunta, e a chave fica na Conta. Ela também não aparece quando faltam menos de 3 horas, porque aí não há mais o que lembrar.
 
@@ -283,7 +283,7 @@ Setor, fileira e assento em letra de cartaz, e o QR com a largura toda. A tela v
 
 **Sem login:** "Entrar" e "Criar conta", que abrem a página do Keycloak no navegador do sistema, com uma linha que diz que a conta é a do site e que o app nunca vê a senha. **Com login:** o nome no título, o e-mail, pedidos e avisos. Nos dois casos, a versão do app e as licenças.
 
-**Avisos** são duas chaves: "A sua vez na fila" ("Toca quando chega a hora de escolher os assentos") e "O dia do evento" ("Toca 3 horas antes de começar"). Uma chave só fica ligada quando o aviso vai mesmo sair. Ligar pede as mesmas permissões da fila (T6). Bloqueados nos ajustes do celular, elas aparecem desligadas, com "Os avisos estão bloqueados neste celular" e "Abrir os ajustes" embaixo. Sem a de alarmes, a da fila diz "Sem a permissão de alarmes, pode atrasar 1 hora ou mais".
+**Avisos** são duas chaves: "A sua vez na fila" ("Toca quando chega a hora de escolher os assentos") e "O dia do evento" ("Toca 3 horas antes de começar"). Uma chave só fica ligada quando o aviso vai mesmo sair. Ligar pede as mesmas permissões da fila (T6). Bloqueados nos ajustes do celular, elas aparecem desligadas, com "Os avisos estão bloqueados neste aparelho" e "Abrir os ajustes" embaixo. Sem a de alarmes, a da fila diz "Sem a permissão de alarmes, pode atrasar 1 hora ou mais".
 
 **Sair** fica sozinho no pé da tela: "Sair deste aparelho" e, embaixo, o que isso apaga (o login, os ingressos guardados e os avisos marcados) e o que continua ("Em outros aparelhos, você continua na conta."). Do site a tela não fala, porque no navegador do mesmo celular ele pode sair junto ([03 §7](03-architecture.md#7-login)). A tela volta às duas portas e avisa "Você saiu da conta neste aparelho."
 
@@ -344,7 +344,7 @@ A última existe porque a internet pode cair **depois** de o servidor marcar a e
 |---|---|
 | Sem permissão | "O app não pode usar a câmera" e "Abrir os ajustes". Na volta ela liga sozinha |
 | Ocupada ou com defeito | "A câmera não abriu", "Outro app pode estar usando a câmera. Feche os outros e tente de novo.", com "Tentar de novo" |
-| Não existe | "Este aparelho não tem câmera", "Use outro celular para ler os ingressos." |
+| Não existe | "Este aparelho não tem câmera", "Use outro aparelho para ler os ingressos." |
 
 Não há campo para digitar, porque o código tem 221 letras; leitor externo, que digita sozinho, é o RFM22.
 

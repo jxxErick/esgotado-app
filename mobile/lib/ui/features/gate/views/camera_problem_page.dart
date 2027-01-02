@@ -49,7 +49,7 @@ class const CameraProblemPage({
     ),
     .missing => (
       title: 'Este aparelho não tem câmera',
-      detail: 'Use outro celular para ler os ingressos.',
+      detail: 'Use outro aparelho para ler os ingressos.',
     ),
     .broken => (
       title: 'A câmera não abriu',

@@ -111,7 +111,7 @@ class _TurnNoticeAreaState extends State<TurnNoticeArea> {
       ],
     ),
     .blocked => Text(
-      'Os avisos estão bloqueados neste celular. Volte às ${widget.hour}, ou '
+      'Os avisos estão bloqueados neste aparelho. Volte às ${widget.hour}, ou '
       'deixe o app aberto nesta tela.',
     ),
   };

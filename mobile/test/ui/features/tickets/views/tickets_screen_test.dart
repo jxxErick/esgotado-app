@@ -223,7 +223,7 @@ Future<void> main() async {
       await answer(tester, 'Quero');
 
       expect(
-        find.text('Combinado: o celular avisa 3 horas antes.'),
+        find.text('Combinado: o app avisa 3 horas antes.'),
         findsOneWidget,
       );
       expect(find.text(offer), findsNothing);
@@ -247,7 +247,7 @@ Future<void> main() async {
       expect(notices.asked, ['to notify']);
       expect(
         find.text(
-          'Os avisos estão bloqueados neste celular. Dá para liberar pela '
+          'Os avisos estão bloqueados neste aparelho. Dá para liberar pela '
           'Conta.',
         ),
         findsOneWidget,

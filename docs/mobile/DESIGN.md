@@ -457,7 +457,7 @@ Faixa preta de 44 px, de um lado ao outro da página, até o fio da coluna quand
 
 ### QR do Pix
 
-Preto no branco, com uma borda branca de 4 quadrados em volta, porque sem ela a câmera não acha o código. Cada quadrado ocupa pixels inteiros. Fica recolhido em "Pagar com outro celular": no próprio celular, o que serve é copiar. Num tablet já vem aberto, porque o app do banco costuma estar no celular.
+Preto no branco, com uma borda branca de 4 quadrados em volta, porque sem ela a câmera não acha o código. Cada quadrado ocupa pixels inteiros. Fica recolhido em "Pagar com outro aparelho": no próprio celular, o que serve é copiar. Num tablet já vem aberto, porque o app do banco costuma estar no celular.
 
 ### Pending bar
 

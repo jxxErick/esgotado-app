@@ -376,7 +376,7 @@ Future<void> main() async {
       await touch(tester, 'Avise quando for a minha vez');
       expect(
         find.text(
-          'Os avisos estão bloqueados neste celular. Volte às $hour, ou deixe '
+          'Os avisos estão bloqueados neste aparelho. Volte às $hour, ou deixe '
           'o app aberto nesta tela.',
         ),
         findsOneWidget,
@@ -503,7 +503,7 @@ Future<void> main() async {
     line.answers = [Ok(near)];
     await show(tester);
 
-    expect(find.text('É já. Fique por aqui.'), findsOneWidget);
+    expect(find.text('Falta pouco. Fique por aqui.'), findsOneWidget);
     expect(find.textContaining('Pode fechar o app'), findsNothing);
   });
 

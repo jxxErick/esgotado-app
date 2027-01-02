@@ -30,7 +30,7 @@ class const TurnHour({
       children: [
         _hour(context, left),
         if (place.isNearAt(now()))
-          Text('É já. Fique por aqui.', style: AppText.bodyOf(context).strong)
+          Text('Falta pouco. Fique por aqui.', style: AppText.bodyOf(context).strong)
         else
           meanwhile,
       ],
