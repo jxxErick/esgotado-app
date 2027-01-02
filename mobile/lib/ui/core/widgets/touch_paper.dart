@@ -8,6 +8,10 @@ class const TouchPaper({
   required final String label,
   required final VoidCallback onTap,
   required final Widget Function({required bool isPressed}) builder,
+
+  /// One of many, and what it leads to is open beside it. Null when nothing
+  /// ever is.
+  final bool? isSelected,
   super.key,
 }) extends StatefulWidget {
   @override
@@ -27,6 +31,7 @@ class _TouchPaperState extends State<TouchPaper> {
   Widget build(BuildContext context) => Semantics(
     container: true,
     button: true,
+    selected: widget.isSelected,
     label: widget.label,
     onTap: widget.onTap,
     excludeSemantics: true,

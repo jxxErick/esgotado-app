@@ -19,6 +19,12 @@ class const EventsList({
   required final ValueChanged<String> onOpenEvent,
   required final VoidCallback onSeeTickets,
   required final VoidCallback onClearFilters,
+
+  /// The event that is open beside the list. Null when the list is alone.
+  required final String? openId,
+
+  /// For a ticket to be found in the middle of the others.
+  required final Key Function(String eventId) keyOf,
   super.key,
 }) extends StatelessWidget {
   @override
@@ -93,10 +99,11 @@ class const EventsList({
     builder: (_, index) {
       final event = events[index];
       return EventTicket(
-        key: ValueKey(event.id),
+        key: keyOf(event.id),
         event: event,
         now: _now,
         onTap: () => onOpenEvent(event.id),
+        isOpen: openId == null ? null : event.id == openId,
       );
     },
   );

@@ -19,14 +19,18 @@ class const EventTicket({
   required final Event event,
   required final DateTime now,
   required final VoidCallback onTap,
+
+  /// Whether the event is open beside the list. Null where it never is.
+  final bool? isOpen,
   super.key,
 }) extends StatelessWidget {
   @override
   Widget build(BuildContext context) => TouchPaper(
     label: event.spoken(now: now),
     onTap: onTap,
+    isSelected: isOpen,
     builder: ({required isPressed}) => TicketPaper(
-      isPressed: isPressed,
+      isPressed: isPressed || (isOpen ?? false),
       body: _Body(event: event, now: now),
       stub: TicketStub(
         day: event.startsAt.dayNumber,

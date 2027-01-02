@@ -46,8 +46,8 @@ void main() {
     askedForTickets = 0;
   });
 
-  /// The screen as the router opens it, on January 10th, 2027.
-  Widget screenOf(FakeEventRepository repository) {
+  /// The list as the app opens it, on January 10th, 2027.
+  EventsViewModel listOf(FakeEventRepository repository) {
     events = repository;
     final viewModel = EventsViewModel(
       events: repository,
@@ -57,12 +57,19 @@ void main() {
     );
     addTearDown(viewModel.dispose);
     unawaited(viewModel.open.execute());
-    return EventsScreen(
-      viewModel: viewModel,
-      onOpenEvent: opened.add,
-      onSeeTickets: () => askedForTickets++,
-    );
+    return viewModel;
   }
+
+  Widget screenWith(EventsViewModel viewModel, {String? openId}) =>
+      EventsScreen(
+        viewModel: viewModel,
+        onOpenEvent: opened.add,
+        onSeeTickets: () => askedForTickets++,
+        openId: openId,
+      );
+
+  Widget screenOf(FakeEventRepository repository) =>
+      screenWith(listOf(repository));
 
   FakeEventRepository catalog([List<Event>? list]) =>
       FakeEventRepository(events: list ?? some);
@@ -519,6 +526,140 @@ void main() {
 
       final words = find.textContaining('Nenhum evento à venda');
       expect(tester.getSize(words).width, lessThanOrEqualTo(640));
+    });
+  });
+
+  group('beside an open event', () {
+    final many = [for (var i = 0; i < 20; i++) someEvent(i)];
+
+    /// What the screen reader hears of the tickets in sight that are open.
+    Iterable<String> marked() => find.semantics
+        .byPredicate((node) => node.flagsCollection.isSelected == .isTrue)
+        .evaluate()
+        .map((node) => node.label)
+        .where((label) => label.startsWith('Noite'));
+
+    double howFar(WidgetTester tester) => tester
+        .state<ScrollableState>(
+          find
+              .descendant(
+                of: find.byType(CustomScrollView),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        )
+        .position
+        .pixels;
+
+    testWidgets('its ticket is marked, and no other', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final list = listOf(catalog(many));
+      await pumpScreen(tester, screenWith(list, openId: 'event-1'));
+      expect(marked().single, startsWith('Noite 1,'));
+
+      await tester.tap(ticketOf('Noite 2'));
+      expect(opened, ['event-2']);
+      await pumpScreen(tester, screenWith(list, openId: 'event-2'));
+      expect(marked().single, startsWith('Noite 2,'));
+      expect(howFar(tester), 0);
+
+      await pumpScreen(tester, screenWith(list));
+      expect(marked(), isEmpty);
+      semantics.dispose();
+    });
+
+    testWidgets('its ticket is in sight, however far it is', (tester) async {
+      await pumpScreen(
+        tester,
+        screenWith(listOf(catalog(many)), openId: 'event-11'),
+      );
+
+      final ticket = tester.getRect(ticketOf('Noite 11'));
+      expect(ticket.top, greaterThan(0));
+      expect(ticket.bottom, lessThan(640));
+    });
+
+    testWidgets('from there on, only the person moves the list', (
+      tester,
+    ) async {
+      await pumpScreen(
+        tester,
+        screenWith(listOf(catalog(many)), openId: 'event-11'),
+      );
+      expect(howFar(tester), greaterThan(0));
+      await goDown(tester, -5000);
+
+      await tester.enterText(find.byType(TextField), 'n');
+      await tester.pump();
+
+      expect(howFar(tester), 0);
+      await tester.pumpAndSettle(const Duration(milliseconds: 300));
+    });
+
+    testWidgets('the list may come after it', (tester) async {
+      final answer = Completer<void>();
+      await pumpScreen(
+        tester,
+        screenWith(
+          listOf(catalog(many)..delay = answer.future),
+          openId: 'event-11',
+        ),
+        isMoving: true,
+      );
+
+      answer.complete();
+      await tester.pumpAndSettle();
+
+      expect(ticketOf('Noite 11').hitTestable(), findsOneWidget);
+    });
+
+    testWidgets('that is not in the list, the list stays at its start', (
+      tester,
+    ) async {
+      await pumpScreen(
+        tester,
+        screenWith(listOf(catalog(many)), openId: 'event-99'),
+      );
+
+      expect(howFar(tester), 0);
+      expect(ticketOf('Noite 0'), findsOneWidget);
+    });
+
+    testWidgets('what is asked for there is asked for on the tab too', (
+      tester,
+    ) async {
+      final list = listOf(
+        catalog([...some, for (var i = 0; i < 20; i++) someEvent(i + 10)]),
+      );
+      await pumpScreen(
+        tester,
+        Row(
+          children: [
+            for (final openId in [null, 'event-1'])
+              Expanded(
+                child: PrimaryScrollController(
+                  controller: ScrollController(),
+                  child: screenWith(list, openId: openId),
+                ),
+              ),
+          ],
+        ),
+        size: const Size(800, 640),
+      );
+      await tester.drag(
+        find.byType(CustomScrollView).first,
+        const Offset(0, -900),
+      );
+      await tester.pumpAndSettle();
+      expect(howFar(tester), greaterThan(0));
+
+      await tester.enterText(find.byType(TextField).last, 'rock');
+      await tester.pumpAndSettle(const Duration(milliseconds: 300));
+
+      expect(howFar(tester), 0);
+      expect(find.text('rock'), findsNWidgets(2));
+      expect(ticketOf('Rock de Garagem'), findsNWidgets(2));
+      expect(find.byType(EventTicket), findsNWidgets(4));
     });
   });
 

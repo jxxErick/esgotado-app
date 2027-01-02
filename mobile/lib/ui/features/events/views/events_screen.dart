@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:soldout/domain/models/event_filter.dart';
 import 'package:soldout/domain/models/failure.dart';
+import 'package:soldout/ui/core/roll_into_sight.dart';
 import 'package:soldout/ui/core/theme/app_metrics.dart';
 import 'package:soldout/ui/core/widgets/floating_header.dart';
 import 'package:soldout/ui/core/widgets/page_margins.dart';
@@ -19,6 +20,9 @@ class const EventsScreen({
   required final EventsViewModel viewModel,
   required final ValueChanged<String> onOpenEvent,
   required final VoidCallback onSeeTickets,
+
+  /// The event that is open beside the list. Null when the list is alone.
+  final String? openId,
   super.key,
 }) extends StatefulWidget {
   @override
@@ -34,6 +38,12 @@ class _EventsScreenState extends State<EventsScreen> {
   /// What the list on the screen was asked for.
   late EventFilter _filter;
 
+  /// The event that the list came with, and where its ticket is. It is brought
+  /// into sight once: the others are opened from the list itself.
+  late final String? _cameWith;
+  final GlobalKey _ticket = GlobalKey();
+  var _isInSight = false;
+
   EventsViewModel get _viewModel => widget.viewModel;
 
   @override
@@ -41,7 +51,9 @@ class _EventsScreenState extends State<EventsScreen> {
     super.initState();
     _search.text = _viewModel.state.typed;
     _filter = _viewModel.state.filter;
+    _cameWith = widget.openId;
     _viewModel.addListener(_onNews);
+    _showOpen();
   }
 
   @override
@@ -101,6 +113,8 @@ class _EventsScreenState extends State<EventsScreen> {
           onOpenEvent: widget.onOpenEvent,
           onSeeTickets: widget.onSeeTickets,
           onClearFilters: _viewModel.clearFilters,
+          openId: widget.openId,
+          keyOf: (id) => id == _cameWith ? _ticket : ValueKey(id),
         ),
       ),
     ],
@@ -126,6 +140,8 @@ class _EventsScreenState extends State<EventsScreen> {
     return false;
   }
 
+  /// The list may be in two places, with an event open beside one of them, and
+  /// what is asked for in one is asked for in both.
   void _onNews() {
     final EventsState(:typed, :filter) = _viewModel.state;
     if (typed != _search.text) _search.text = typed;
@@ -133,6 +149,7 @@ class _EventsScreenState extends State<EventsScreen> {
       _filter = filter;
       _toTheTop();
     }
+    _showOpen();
   }
 
   void _askForCity() {
@@ -146,9 +163,24 @@ class _EventsScreenState extends State<EventsScreen> {
     );
   }
 
+  ScrollController? get _scroll => PrimaryScrollController.maybeOf(context);
+
   /// Another list is read from its start.
   void _toTheTop() {
-    final scroll = PrimaryScrollController.maybeOf(context);
+    final scroll = _scroll;
     if (scroll != null && scroll.hasClients) scroll.jumpTo(0);
+  }
+
+  /// As soon as there is a list, and if the event is in it.
+  void _showOpen() {
+    final events = _viewModel.state.answer?.events;
+    if (_isInSight || _cameWith == null || events == null) return;
+    _isInSight = true;
+    if (!events.any((event) => event.id == _cameWith)) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scroll case final scroll? when mounted) {
+        unawaited(rollIntoSight(_ticket, scroll));
+      }
+    });
   }
 }
