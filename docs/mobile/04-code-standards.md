@@ -269,6 +269,10 @@ O `patrol`, que toca em janelas do sistema, estava nos planos e não entrou. No 
 
 **E o teste ouve como o Android** (`ListeningReader`). Ele só fala o texto que muda enquanto a região está viva. Reavivar a região depois, com o texto já trocado, não diz nada, e o teste que só olhava a marca passava com o celular mudo. O texto que esperou a sua hora muda nela, por um espaço que ninguém vê nem ouve.
 
+**Duas telas seguidas não têm o mesmo nome.** O Android só fala o nome da tela quando ele muda. Os assentos abriam com o título do evento, que era o da tela de trás, e o TalkBack dizia só "Voltar". O `name` da `AdaptiveBar` é o nome para quem ouve.
+
+**O que abre e fecha diz como está em palavras** (`SaysIfOpen`). O Flutter tem uma marca para isso (`expanded`), mas ela só chega ao leitor no Android 16 em diante, e no iPhone nunca. A fileira aberta e a fechada soavam iguais.
+
 **Um botão que dá lugar a outro continua o mesmo para o leitor.** "Avise quando for a minha vez" vira "Desligar", em outro canto da tela. Sem uma `GlobalKey` em comum o botão tocado some, o leitor perde o lugar e volta ao topo da página.
 
 **Nem tudo que lê a tela é leitor de tela** (`ScreenReaderService`). No Android, o Flutter liga o `accessibleNavigation` para qualquer serviço que olhe a tela, e um gerenciador de senhas olha: o mapa virava lista na frente de quem enxerga. Quem sabe a verdade é o Android, que diz se a tela está sendo explorada com o toque, como faz quem usa o TalkBack. O `app.dart` corrige o `MediaQuery` com essa resposta, e o resto do app pergunta a ele como sempre. No iPhone, o Flutter já acerta.
