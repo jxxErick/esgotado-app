@@ -15,6 +15,7 @@ import 'package:soldout/ui/core/widgets/link_button.dart';
 import 'package:soldout/ui/core/widgets/said_once.dart';
 import 'package:soldout/ui/features/seats/view_models/seats_view_model.dart';
 import 'package:soldout/ui/features/seats/views/seat_legend.dart';
+import 'package:soldout/ui/features/seats/views/seat_view_link.dart';
 
 /// What the person chose, or has already, and what to do about it.
 class const SeatsAction({
@@ -63,18 +64,7 @@ class const SeatsAction({
 
   Widget _choice(BuildContext context) {
     final words = _words(context);
-    final otherWay = switch (view) {
-      .map => LinkButton(
-        label: 'Ver em lista',
-        icon: .list,
-        onPressed: () => onShow(.list),
-      ),
-      .list => LinkButton(
-        label: 'Ver no mapa',
-        icon: .seats,
-        onPressed: () => onShow(.map),
-      ),
-    };
+    final otherWay = SeatViewLink(view: view, onShow: onShow);
     final column = Column(
       crossAxisAlignment: .start,
       children: [words, otherWay],

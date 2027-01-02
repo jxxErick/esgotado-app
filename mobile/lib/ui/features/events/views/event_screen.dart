@@ -9,7 +9,6 @@ import 'package:soldout/ui/core/theme/app_colors.dart';
 import 'package:soldout/ui/core/theme/app_metrics.dart';
 import 'package:soldout/ui/core/widgets/action_scaffold.dart';
 import 'package:soldout/ui/core/widgets/adaptive_bar.dart';
-import 'package:soldout/ui/core/widgets/adaptive_icon_button.dart';
 import 'package:soldout/ui/core/widgets/attention.dart';
 import 'package:soldout/ui/core/widgets/blank_lines.dart';
 import 'package:soldout/ui/core/widgets/failure_page.dart';
@@ -20,6 +19,7 @@ import 'package:soldout/ui/features/events/views/event_action.dart';
 import 'package:soldout/ui/features/events/views/event_page.dart';
 import 'package:soldout/ui/features/events/views/event_poster.dart';
 import 'package:soldout/ui/features/events/views/sector_list.dart';
+import 'package:soldout/ui/features/events/views/share_button.dart';
 
 /// Everything it takes to decide, and the way in.
 class const EventScreen({
@@ -78,7 +78,10 @@ class _EventScreenState extends State<EventScreen> {
         paper: failure == null ? AppColors.vermilion : null,
         showsTitle: _isTitleGone,
         onBack: widget.onBack,
-        actions: [if (event != null) _shareButton(event)],
+        actions: [
+          if (event != null)
+            ShareButton(onShare: (from) => widget.onShare(event, from)),
+        ],
       ),
       page: failure == null
           ? PageMargins(
@@ -150,18 +153,6 @@ class _EventScreenState extends State<EventScreen> {
       onContinue: widget.onContinue,
     ),
   };
-
-  Widget _shareButton(EventDetails event) => Builder(
-    builder: (context) => AdaptiveIconButton(
-      .share,
-      label: 'Compartilhar',
-      onPressed: () =>
-          widget.onShare(event, switch (context.findRenderObject()) {
-            final RenderBox button => button.localToGlobal(.zero) & button.size,
-            _ => Rect.zero,
-          }),
-    ),
-  );
 
   bool _onScrolled(ScrollUpdateNotification scroll) {
     final height = _title.currentContext?.size?.height ?? .infinity;
